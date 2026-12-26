@@ -1,6 +1,8 @@
 // The player's hands and butterfly knife. Drawn in their own small scene over
 // the course, with their own camera, in centimetres. Purely for looks.
 import * as THREE from 'three';
+import { glove as GLOVE_MESH, sleeve as SLEEVE_MESH } from './handmesh.js';
+import { DIGITS, WRIST } from './skeleton.js';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const GLOVE = '#33203f';
@@ -16,37 +18,61 @@ const REST = { blade: 0, bite: 0, spin: 0, open: 0, wave: 0, x: 0, y: 0, z: 0, t
 const ANGLES = ['blade', 'bite', 'spin'];
 const clip = (keys) => ({ keys: keys.map(([t, pose]) => [t, { ...REST, ...pose }]) });
 
+// The loose handle and the blade only ever swing over the left, where the open
+// fingers are behind them, and never through the palm.
 const DRAW = clip([
-  [0, { blade: 1, bite: 4, spin: -0.5, open: 0.6, x: 4, y: -14, tip: 0.7, turn: -1.1, roll: -1.1 }],
-  [0.2, { blade: 1, bite: 3.6, spin: -0.3, open: 0.8, wave: 0.6, x: 0, y: -2, z: 2, tip: 0.3, turn: -0.9, roll: -0.9 }],
-  [0.36, { blade: 0.1, bite: 2.7, spin: 0, open: 1, wave: 1, x: -2.5, y: 3.5, z: 3, tip: -0.35, turn: 0.2, roll: 0.75 }],
-  [0.54, { blade: 0, bite: 1.5, spin: 0, open: 0.8, wave: 0.8, x: -1, y: 1.5, z: 2, tip: 0.15, turn: 0.75, roll: 0.1 }],
-  [0.68, { bite: 0.15, open: 0.3, x: 0.6, y: 2.4, z: 0.5, tip: -0.25, turn: -0.35, roll: 0.45 }],
-  [0.78, { x: 0.4, y: -1.8, tip: 0.3, turn: 0.1, roll: -0.35 }],
-  [1.05, {}],
+  [0, { blade: 1, open: 1, x: 4, y: -16, tip: 0.5, turn: -0.5, roll: -0.7 }],
+  [0.3, { blade: 1, open: 1, x: -1, y: 0, z: 1, tip: 0.05, turn: -0.1, roll: -0.15 }],
+  [0.58, { blade: 0, bite: -1, open: 1, x: -1.5, y: 1.6, z: 1.5, tip: -0.12, turn: 0.05, roll: 0.12 }],
+  [0.84, { open: 1, x: -0.6, y: 1, z: 1, tip: 0.02, turn: 0, roll: -0.08 }],
+  [1.1, {}],
 ]);
 
 // Now and then in the air: fold the knife shut, flip it open, then show one
 // side and the other. Every move eases to a stop before the next begins, so the
 // eye can follow it, and nothing cuts it short.
-const UP = { x: -4, y: 6, z: 5 };
-const OPEN = { blade: 0, bite: -4 };
+const UP = { x: -4, y: 6, z: 3 };
 const FLOURISH = {
   steady: true,
   ...clip([
     [0, {}],
-    [0.4, { ...UP, open: 0.3, tip: 0.12, turn: -0.3, roll: -0.25 }],
-    [1.05, { ...UP, blade: 1, bite: -2, open: 1, tip: -0.12, turn: 0.1, roll: 0.35 }],
-    [1.35, { ...UP, blade: 1, bite: -2, open: 0.4, tip: -0.12, turn: 0.1, roll: 0.35 }],
-    [2, { ...UP, ...OPEN, open: 0.9, tip: 0.05, turn: 0, roll: -0.15 }],
-    [2.2, { ...UP, ...OPEN, y: 4.5, tip: 0.18, turn: 0, roll: -0.05 }],
-    [2.7, { ...UP, ...OPEN, tip: -0.15, turn: 0.3, roll: 0.6 }],
-    [3.15, { ...UP, ...OPEN, tip: -0.15, turn: 0.3, roll: 0.6 }],
-    [3.75, { ...UP, ...OPEN, tip: -0.05, turn: -0.85, roll: 0.3 }],
-    [4.2, { ...UP, ...OPEN, tip: -0.05, turn: -0.85, roll: 0.3 }],
-    [4.8, OPEN],
+    [0.45, { ...UP, open: 1, roll: -0.1 }],
+    [0.95, { ...UP, open: 1, bite: -1, roll: -0.18 }],
+    [1.45, { ...UP, open: 1, blade: 1, roll: 0.05 }],
+    [1.75, { ...UP, open: 1, blade: 1, y: 5, roll: 0.1 }],
+    [2.2, { ...UP, open: 1, bite: -1, roll: -0.18 }],
+    [2.65, { ...UP, open: 1, roll: 0 }],
+    [2.95, { ...UP, roll: 0 }],
+    [3.4, { ...UP, tip: -0.1, turn: 0.4, roll: 0.35 }],
+    [3.75, { ...UP, tip: -0.1, turn: 0.4, roll: 0.35 }],
+    [4.3, { ...UP, tip: -0.05, turn: -0.6, roll: 0.2 }],
+    [4.65, { ...UP, tip: -0.05, turn: -0.6, roll: 0.2 }],
+    [5.2, {}],
   ]),
 };
+// How the hands are held. Bends are in radians: three joints from the knuckle
+// to the tip, then a lean sideways, gripping the knife and letting it swing.
+const SLANT = 0.42;
+const HELD = [0.4, -1.9, 2.55]; // where in the hand the knife's axis passes
+const ARM = [7, -14, 17];
+const LEFT_ARM = [-8, -9, 20];
+const GRIP = [
+  [[1.01, 1.85, 0.59, -0.05], [0.35, 0.35, 0.2, 0]],
+  [[1.6, 1.74, 1.0, 0.1], [0.35, 0.35, 0.2, 0]],
+  [[1.6, 1.53, 0.84, 0.1], [0.35, 0.35, 0.2, 0]],
+  [[1.6, 1.22, 0.58, 0], [0.35, 0.35, 0.2, 0]],
+  [[-0.36, 1, 1.3, -0.08], [-0.45, 0.68, 1.3, 0.17]],
+];
+const RELAXED = [
+  [0.02, 0.3, 0.2, 0.05],
+  [0.16, 0.38, 0.24, 0],
+  [0.22, 0.42, 0.26, -0.03],
+  [0.16, 0.4, 0.26, -0.1],
+  [-0.05, 0.12, 0.25, 0],
+];
+const BEND = new THREE.Quaternion();
+const EULER = new THREE.Euler();
+
 const CHANCE = 0.12; // of a flourish at each take-off, which fills about a fifth of a run
 const TAKEOFF = 0.12; // seconds off the ramp before it counts as flying
 const SETTLE = 0.16; // seconds to blend from one animation into another
@@ -57,13 +83,14 @@ function sample({ keys, steady }, t) {
   const [t0, a] = keys[i];
   const [t1, b] = keys[i + 1];
   const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  // Curves through the keys, so spins keep their speed across them.
+  // Curves through the keys, so the arm keeps its speed across them.
   const before = keys[Math.max(0, i - 1)][1];
   const after = keys[Math.min(keys.length - 1, i + 2)][1];
   const out = {};
   for (const k in REST) {
-    const m0 = steady || i === 0 ? 0 : (b[k] - before[k]) / 2;
-    const m1 = steady || i === keys.length - 2 ? 0 : (after[k] - a[k]) / 2;
+    const still = steady || ANGLES.includes(k); // an overshoot would swing a handle into the palm
+    const m0 = still || i === 0 ? 0 : (b[k] - before[k]) / 2;
+    const m1 = still || i === keys.length - 2 ? 0 : (after[k] - a[k]) / 2;
     const u2 = u * u;
     const u3 = u2 * u;
     out[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * m1;
@@ -71,67 +98,175 @@ function sample({ keys, steady }, t) {
   return out;
 }
 
-/** A rounded, tapering limb through some points: fingers and forearms. */
-function limb(points, from, to, sides = 9) {
-  const curve = new THREE.CatmullRomCurve3(points);
-  const steps = points.length * 4;
-  const geo = new THREE.TubeGeometry(curve, steps, 1, sides, false);
-  const p = geo.attributes.position;
-  const c = v(0, 0, 0);
-  const q = v(0, 0, 0);
-  for (let i = 0; i <= steps; i++) {
-    curve.getPointAt(i / steps, c);
-    const r = from + ((to - from) * i) / steps;
-    for (let j = 0; j <= sides; j++) {
-      const k = i * (sides + 1) + j;
-      q.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c);
-      p.setXYZ(k, q.x, q.y, q.z);
-    }
+/** Unpacks what scripts/sculpt.mjs wrote. */
+function unpack(mesh) {
+  const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(mesh.position)), (c) => c / 800), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(mesh.normal)), 3, true));
+  geo.setAttribute('looks', new THREE.BufferAttribute(new Int8Array(bytes(mesh.looks)), 3, true));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(mesh.index)), 1));
+  if (mesh.bones) {
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(bytes(mesh.bones)), 4));
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(bytes(mesh.weights)), 4, true));
   }
-  geo.computeVertexNormals();
-  const tip = new THREE.SphereGeometry(to, sides, 7).translate(...points.at(-1));
-  const root = new THREE.SphereGeometry(from, sides, 7).translate(...points[0]);
-  return [geo, tip, root];
+  return geo;
 }
 
-const ball = (at, size, turn = [0, 0, 0]) =>
-  new THREE.SphereGeometry(1, 14, 10).scale(...size).rotateX(turn[0]).rotateY(turn[1]).rotateZ(turn[2]).translate(...at);
-
-/** Many shapes as one mesh, so each colour costs one draw call. loose: the same shapes in other poses. */
-function solid(geos, material, loose) {
-  const join = (list, name) => {
-    const all = [];
-    for (const g of list.flat()) {
-      const flat = g.index ? g.toNonIndexed() : g;
-      for (const x of flat.attributes[name].array) all.push(x);
-    }
-    return new THREE.Float32BufferAttribute(all, 3);
+/**
+ * Cloth with sewn-on patches. looks holds, for every point, how far it is
+ * inside a trim patch and a leather patch, and how much light gets to it.
+ */
+function cloth(color, trim, weave) {
+  const material = new THREE.MeshLambertMaterial({ color });
+  material.trim = { value: new THREE.Color(trim) };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.trim = material.trim;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 looks;\nvarying vec3 vLooks;\nvarying vec3 vRest;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLooks = looks;\nvRest = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 trim;\nvarying vec3 vLooks;\nvarying vec3 vRest;')
+      .replace(
+        '#include <color_fragment>',
+        `
+        vec2 patches = clamp(vLooks.xy / max(fwidth(vLooks.xy), 1e-4) + 0.5, 0.0, 1.0);
+        vec3 fabric = diffuseColor.rgb;
+        // A knit that fades out before it would shimmer.
+        vec2 knit = vRest.xy * ${weave.toFixed(1)};
+        float seen = 1.0 - smoothstep(0.25, 0.9, max(fwidth(knit.x), fwidth(knit.y)));
+        fabric *= 1.0 + 0.16 * seen * sin(knit.x + 1.2 * sin(knit.y)) * sin(knit.y * 0.5);
+        vec3 leather = mix(fabric * 0.5, vec3(0.03, 0.02, 0.035), 0.3);
+        // A seam runs round the leather, with stitches beside it.
+        float seam = 1.0 - smoothstep(0.02, 0.07, abs(vLooks.y));
+        vec3 look = mix(fabric, leather, patches.y);
+        look *= 1.0 - 0.45 * seam;
+        look = mix(look, trim * (0.82 + 0.18 * smoothstep(0.0, 0.3, vLooks.x)), patches.x);
+        look *= 1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.09, abs(vLooks.x)));
+        diffuseColor.rgb = look * mix(vec3(0.3, 0.24, 0.4), vec3(1.0), smoothstep(0.1, 1.0, vLooks.z));`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+        float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+        outgoingLight += (0.05 + diffuseColor.rgb * 0.9) * edge * smoothstep(-0.4, 0.8, normal.y) * vLooks.z;
+        // Leather and trim catch a soft highlight.
+        float gloss = pow(saturate(dot(normal, normalize(vec3(-0.35, 0.75, 0.55)))), 18.0);
+        outgoingLight += gloss * vLooks.z * vec3(1.0, 0.86, 0.7) * mix(0.03, 0.16, max(patches.x, patches.y));
+        #include <opaque_fragment>`,
+      );
   };
+  material.customProgramCacheKey = () => `cloth${weave}`;
+  return material;
+}
+
+/** Many shapes as one mesh, so each colour costs one draw call. */
+function solid(geos, material) {
+  const join = (name) => new THREE.Float32BufferAttribute(geos.flatMap((g) => [...(g.index ? g.toNonIndexed() : g).attributes[name].array]), 3);
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', join(geos, 'position'));
-  out.setAttribute('normal', join(geos, 'normal'));
-  if (loose) {
-    out.morphAttributes.position = loose.map((l) => join(l, 'position'));
-    out.morphAttributes.normal = loose.map((l) => join(l, 'normal'));
-  }
+  out.setAttribute('position', join('position'));
+  out.setAttribute('normal', join('normal'));
   return new THREE.Mesh(out, material);
 }
 
-const extrude = (shape, depth) =>
-  new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -depth / 2);
+/**
+ * Brushed metal. There is no room to reflect, so the shader makes one up: a sky,
+ * a floor and two soft lights that slide over the steel as it turns.
+ */
+function metal(color, { brush = 0, flat = false } = {}) {
+  const material = new THREE.MeshLambertMaterial({ color, vertexColors: flat });
+  material.polish = { value: 1 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.polish = material.polish;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float polish;\nvarying vec3 vRest;').replace(
+      '#include <opaque_fragment>',
+      `
+      float grain = vRest.y * 46.0;
+      float fine = 1.0 - smoothstep(0.3, 1.2, fwidth(grain));
+      float scratch = (sin(grain + sin(vRest.x * 2.0)) + sin(grain * 2.7 + 1.3)) * 0.5 * fine * ${brush.toFixed(2)};
+      // Real steel is never quite flat, so the light runs along it.
+      vec3 n = normalize(normal + vec3(vRest.x * 0.12, scratch * 0.06 + (vRest.y - 4.0) * 0.035, 0.0));
+      vec3 r = reflect(-normalize(vViewPosition), n);
+      float room = mix(0.2, 0.62, smoothstep(-0.7, 0.5, r.y));
+      room += 0.75 * smoothstep(0.2, 0.0, abs(r.x * 0.8 + r.y * 0.5 - 0.42)) + 0.5 * smoothstep(0.12, 0.0, abs(r.x * 0.9 - r.y * 0.3 + 0.55));
+      vec3 warm = mix(vec3(0.86, 0.8, 1.05), vec3(1.12, 1.0, 0.86), smoothstep(-0.4, 0.8, r.y));
+      float rim = pow(1.0 - saturate(dot(n, normalize(vViewPosition))), 4.0);
+      outgoingLight = diffuseColor.rgb * (warm * (room * 1.25 + scratch * 0.05) * polish + 0.12) + rim * 0.22;
+      #include <opaque_fragment>`,
+    );
+  };
+  material.customProgramCacheKey = () => `metal${brush}${flat}`;
+  return material;
+}
 
-/** Handle hangs down from its pivot at the origin. */
-function handle(material, dark) {
+const mix = (a, b, t) => a + (b - a) * t;
+const ease01 = (t) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+const LONG = 10.9; // from the pivot to the point
+
+/**
+ * The blade, as strips running from base to point: the spine, the flats and the
+ * ground bevels. Each strip is smooth along itself, with a crisp line between.
+ */
+function bladeShape() {
+  const at = (y) => {
+    const clip = Math.max(0, (y - 6.6) / (LONG - 6.6));
+    const belly = Math.max(0, (y - 5.6) / (LONG - 5.6));
+    const spine = mix(-0.84, -0.42, clip ** 1.6);
+    const edge = y < 0.9 ? 0.8 : mix(0.8 + 0.14 * ease01((y - 0.9) / 0.5), -0.42, belly ** 2.5);
+    const wide = edge - spine;
+    const grind = y < 0.9 ? edge : edge - wide * 0.6 * ease01((y - 0.9) / 0.9);
+    const swedge = spine + wide * 0.26 * ease01((y - 6.2) / 0.9);
+    const thick = 0.17 * (1 - 0.75 * belly ** 2);
+    return { y, spine, edge, grind, swedge, thick, top: mix(thick, 0.025, ease01((y - 6.2) / 0.9)), keen: y < 0.9 ? thick : mix(thick, 0.012, ease01((y - 0.9) / 0.9)) };
+  };
+  const rows = Array.from({ length: 73 }, (_, i) => at(mix(-0.75, LONG, i / 72)));
+  const lines = [
+    (a) => [a.spine, -a.top], (a) => [a.spine, a.top], (a) => [a.swedge, a.thick], (a) => [a.grind, a.thick],
+    (a) => [a.edge, a.keen], (a) => [a.edge, -a.keen], (a) => [a.grind, -a.thick], (a) => [a.swedge, -a.thick],
+  ];
+  const strips = lines.map((line, k) => {
+    const next = lines[(k + 1) % lines.length];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(rows.flatMap((a) => [line(a), next(a)].flatMap(([x, z]) => [x, a.y, z])), 3));
+    geo.setIndex(rows.slice(1).flatMap((_, i) => [0, 1, 2, 2, 1, 3].map((c) => i * 2 + c)));
+    geo.computeVertexNormals();
+    return geo;
+  });
+  return strips;
+}
+
+const slab = (shape, depth, z, bevel) =>
+  new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 14 }).translate(0, 0, z - depth / 2 + bevel);
+
+/** One handle, hanging down from its pivot at the origin: two plates with room for the blade between. */
+function handle(material, dark, latch) {
   const s = new THREE.Shape();
-  s.moveTo(-0.5, 0.45).lineTo(0.5, 0.45).lineTo(0.55, -9.4).quadraticCurveTo(0.5, -10.4, 0, -10.4).quadraticCurveTo(-0.5, -10.4, -0.55, -9.4).lineTo(-0.5, 0.45);
+  s.moveTo(-0.3, 0.52).lineTo(0.3, 0.52).quadraticCurveTo(0.52, 0.52, 0.52, 0.3).lineTo(0.5, -0.9);
+  s.bezierCurveTo(0.42, -2.6, 0.42, -4, 0.5, -5.6).bezierCurveTo(0.56, -7, 0.54, -8.4, 0.5, -9.6).quadraticCurveTo(0.44, -10.4, 0, -10.4);
+  s.quadraticCurveTo(-0.44, -10.4, -0.5, -9.6).bezierCurveTo(-0.54, -8.4, -0.56, -7, -0.5, -5.6).bezierCurveTo(-0.42, -4, -0.42, -2.6, -0.5, -0.9).lineTo(-0.52, 0.3).quadraticCurveTo(-0.52, 0.52, -0.3, 0.52);
   for (let i = 0; i < 5; i++) {
+    const y = -1.75 - i * 1.6;
+    const [w, h] = [0.2, 0.36];
     const hole = new THREE.Path();
-    hole.absellipse(0, -1.7 - i * 1.8, 0.24, 0.55, 0, Math.PI * 2);
+    hole.moveTo(w, y + h).absarc(0, y + h, w, 0, Math.PI, false).lineTo(-w, y - h).absarc(0, y - h, w, Math.PI, Math.PI * 2, false).lineTo(w, y + h);
     s.holes.push(hole);
   }
   const g = new THREE.Group();
-  const pin = new THREE.CylinderGeometry(0.22, 0.22, 1.2, 10).rotateX(Math.PI / 2);
-  g.add(solid([extrude(s, 0.75)], material), solid([pin], dark));
+  const spacer = new THREE.CylinderGeometry(0.3, 0.3, 0.4, 20).rotateX(Math.PI / 2).translate(0, -9.55, 0);
+  const parts = [slab(s, 0.19, 0.29, 0.045), slab(s, 0.19, -0.29, 0.045), spacer];
+  if (latch) {
+    const bar = new THREE.Shape();
+    bar.moveTo(-0.16, 0).lineTo(0.16, 0).lineTo(0.2, -1.05).quadraticCurveTo(0, -1.3, -0.2, -1.05).lineTo(-0.16, 0);
+    parts.push(slab(bar, 0.22, 0, 0.05).translate(0, -10.2, 0));
+  }
+  // Screws: a head proud of the plate, with a dark socket in it.
+  const both = (make) => [1, -1].flatMap((side) => [0, -9.55].map((y) => make(y ? 0.72 : 1).rotateX(Math.PI / 2).translate(0, y, side * 0.41)));
+  parts.push(...both((k) => new THREE.CylinderGeometry(0.27 * k, 0.27 * k, 0.1, 24)));
+  g.add(solid(parts, material), solid(both((k) => new THREE.CylinderGeometry(0.13 * k, 0.13 * k, 0.115, 6)), dark));
   return g;
 }
 
@@ -146,16 +281,16 @@ export class Hands {
     this.scene.add(sun);
 
     const lambert = (color) => new THREE.MeshLambertMaterial({ color });
-    const glove = lambert(GLOVE);
-    const trim = lambert(TRIM);
-    const sleeve = lambert(SLEEVE);
-    const steel = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#ffffff', shininess: 60, flatShading: true });
-    const grip = new THREE.MeshPhongMaterial({ color: '#8b93a3', specular: '#ffe2b0', shininess: 40 });
+    const glove = cloth(GLOVE, TRIM, 34);
+    const sleeve = cloth(SLEEVE, TRIM, 22);
+    const steel = metal('#ffffff', { brush: 1, flat: true });
+    const grip = metal('#8b93a3', { brush: 0.4 });
     const dark = lambert('#2b2233');
 
-    this.paint = { glove, trim, sleeve, steel, grip };
-    this.right = this.fist(glove, trim, sleeve);
-    this.left = this.open(glove, trim, sleeve);
+    this.paint = { glove, sleeve, steel, grip };
+    this.shapes = [unpack(GLOVE_MESH), unpack(SLEEVE_MESH)];
+    this.right = this.fist();
+    this.left = this.open();
     this.knife = this.balisong(steel, grip, dark);
     this.hand.add(this.knife);
     this.scene.add(this.right, this.left);
@@ -175,60 +310,104 @@ export class Hands {
     this.wasRiding = false;
   }
 
-  arm(from, to, trim, sleeve) {
-    const at = (t) => from.clone().lerp(to, t);
-    return [solid([limb([at(0.12), at(0.17)], 3.15, 3.25, 14)], trim), solid([limb([at(0.19), at(0.6), at(1)], 3.05, 4.4, 14)], sleeve)];
+  /**
+   * A gloved hand and its sleeve. still holds the arm and moving the hand, both
+   * in the skeleton's own axes. The arm runs from the wrist towards toward.
+   */
+  limb(still, moving, toward) {
+    const joint = new THREE.Group();
+    joint.position.set(...WRIST);
+    joint.quaternion.setFromUnitVectors(v(0, -1, 0), toward.clone().normalize());
+    const arm = new THREE.Bone();
+    arm.position.set(...WRIST).negate();
+    joint.add(arm);
+    still.add(joint);
+    const palm = new THREE.Bone();
+    moving.add(palm);
+    const bones = [arm, palm];
+    const inverses = [new THREE.Matrix4(), new THREE.Matrix4()];
+    const digits = DIGITS.map(({ axes, joints, bones: lengths }) => {
+      const base = new THREE.Matrix4().makeBasis(...axes.map((a) => v(...a)));
+      return joints.slice(0, 3).map((at, k) => {
+        const bone = new THREE.Bone();
+        if (k === 0) {
+          bone.position.set(...at);
+          bone.quaternion.setFromRotationMatrix(base);
+          bone.userData.rest = bone.quaternion.clone();
+          palm.add(bone);
+        } else {
+          bone.position.y = lengths[k - 1];
+          bones.at(-1).add(bone);
+        }
+        bones.push(bone);
+        inverses.push(base.clone().setPosition(...at).invert());
+        return bone;
+      });
+    });
+    const mesh = new THREE.SkinnedMesh(this.shapes[0], this.paint.glove);
+    mesh.frustumCulled = false;
+    mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+    still.add(mesh);
+    const sleeve = new THREE.Mesh(this.shapes[1], this.paint.sleeve);
+    sleeve.frustumCulled = false;
+    arm.add(sleeve);
+    return digits;
   }
 
-  /** Right hand, closed around the vertical axis. */
-  fist(glove, trim, sleeve) {
+  /** Right hand, closed around the knife, which stands on the vertical axis. */
+  fist() {
     const g = new THREE.Group();
-    const palm = ball([1.9, -0.2, 0.7], [1.5, 3.6, 2.1], [0, 0.4, 0]);
-    const fingers = []; // each as [closed, loose]
-    for (let i = 0; i < 4; i++) {
-      const y = 2.6 - i * 1.75;
-      const r = [1, 1.06, 1, 0.86][i];
-      const closed = limb([v(2.2, y, -0.7), v(0.9, y + 0.1, -2.1 * r), v(-1, y, -1.9 * r), v(-1.9 * r, y - 0.1, -0.4), v(-1.3, y - 0.1, 0.95)], 0.98 * r, 0.76 * r);
-      fingers.push([closed, limb([v(2.2, y, -0.7), v(1.3, y + 0.3, -2.9 * r), v(-0.4, y + 0.5, -4 * r), v(-2.4 * r, y + 0.5, -3.9 * r), v(-3.9 * r, y + 0.2, -2.9 * r)], 0.98 * r, 0.76 * r)]);
-    }
-    fingers.push([
-      limb([v(2, 1.2, 2.2), v(1.3, 3, 2.3), v(0.1, 3.5, 1.9), v(-1.1, 3.1, 1.5)], 1.15, 0.8),
-      limb([v(2, 1.2, 2.2), v(1.9, 3, 2.9), v(1.3, 4.4, 3), v(0.5, 5.3, 2.7)], 1.15, 0.8),
-    ]);
-    const wrist = v(2, -2.4, 1.6);
-    // The hand bends at the wrist; the forearm only follows.
+    // Fingers go away from the eye, the palm faces left, and the wrist sits
+    // lower than the knuckles, so the handles cross the palm at a slant.
+    const frame = new THREE.Matrix4()
+      .makeRotationX(SLANT)
+      .multiply(new THREE.Matrix4().makeBasis(v(0, 1, 0), v(0, 0, -1), v(-1, 0, 0)))
+      .multiply(new THREE.Matrix4().makeTranslation(...HELD.map((c) => -c)));
+    const place = (o) => {
+      frame.decompose(o.position, o.quaternion, o.scale);
+      return o;
+    };
+    const wrist = v(...WRIST).applyMatrix4(frame);
+    // The hand bends at the wrist; the arm only follows.
     this.wrist = new THREE.Group();
     this.wrist.position.copy(wrist);
     this.hand = new THREE.Group();
     this.hand.position.copy(wrist).negate();
     this.wrist.add(this.hand);
-    const closed = fingers.map(([c]) => c);
-    // One loose version per finger, so they can move one after another.
-    const loose = fingers.map(([, l], i) => [palm, ...closed.map((c, j) => (i === j ? l : c))].flat());
-    this.fingers = solid([palm, ...closed], glove, loose);
-    this.hand.add(this.fingers, solid([0, 1, 2, 3].map((i) => ball([2.6, 2.6 - i * 1.75, -1.1], [0.62, 0.66, 0.62])), trim));
-    g.add(this.wrist, solid([limb([wrist, v(2.2, -3.4, 2.2), v(2.6, -5, 3.4)], 2.05, 2.3, 12)], glove));
-    g.add(...this.arm(wrist, v(9, -20, 17), trim, sleeve));
+    const still = place(new THREE.Group());
+    const moving = place(new THREE.Group());
+    this.hand.add(moving);
+    g.add(this.wrist, still);
+    const toward = v(...ARM).transformDirection(frame.clone().invert());
+    this.fingers = this.limb(still, moving, toward);
+    this.curl(this.fingers, [0, 0, 0, 0, 0]);
     return g;
   }
 
+  /** Bends the fingers of the knife hand, each from gripping (0) to loose (1). */
+  curl(digits, loose) {
+    digits.forEach((bones, i) => {
+      const [grip, free] = GRIP[i];
+      bones.forEach((bone, k) => {
+        const [a, side = 0] = [grip[k] + (free[k] - grip[k]) * loose[i], k === 0 ? grip[3] + (free[3] - grip[3]) * loose[i] : 0];
+        BEND.setFromEuler(EULER.set(a, 0, side, 'ZXY'));
+        if (k === 0) bone.quaternion.copy(bone.userData.rest).multiply(BEND);
+        else bone.quaternion.copy(BEND);
+      });
+    });
+  }
+
   /** Left hand, palm down and open for balance. */
-  open(glove, trim, sleeve) {
+  open() {
     const g = new THREE.Group();
-    const parts = [ball([0, 0, 0], [3.3, 1.25, 3.5])];
-    const knuckles = [];
-    for (let i = 0; i < 4; i++) {
-      const x = 2.4 - i * 1.6;
-      const long = [0.92, 1.05, 1, 0.8][i];
-      const spread = (1.5 - i) * 0.55;
-      const z = -2.3 - [0.1, 0.4, 0.3, -0.2][i];
-      parts.push(limb([v(x, 0.1, z), v(x + spread * 0.5, 0.65, z - 2.2 * long), v(x + spread, 0.2, z - 4.2 * long), v(x + spread * 1.2, -1, z - 5.6 * long)], 0.95, 0.68));
-      knuckles.push(ball([x, 0.75, z], [0.66, 0.5, 0.66]));
-    }
-    parts.push(limb([v(2.3, -0.2, 1.4), v(4.1, -0.1, -0.2), v(5, -0.2, -2), v(5, -0.7, -3.4)], 1.2, 0.78));
-    const wrist = v(-0.4, -0.3, 3.8);
-    parts.push(limb([v(0, 0, 1.6), wrist, v(-1.4, -1.8, 7)], 2.1, 2.3, 12));
-    g.add(solid(parts, glove), solid(knuckles, trim), ...this.arm(wrist, v(-9, -13, 23), trim, sleeve));
+    // The same hand, mirrored.
+    const still = new THREE.Group();
+    const frame = new THREE.Matrix4().makeBasis(v(1, 0, 0), v(0, 0, -1), v(0, -1, 0)).multiply(new THREE.Matrix4().makeTranslation(0, 4.5, 0));
+    still.matrixAutoUpdate = false;
+    still.matrix.copy(frame);
+    g.add(still);
+    const toward = v(...LEFT_ARM).transformDirection(frame.clone().invert());
+    this.spread = this.limb(still, still, toward);
     return g;
   }
 
@@ -236,13 +415,11 @@ export class Hands {
   balisong(steel, grip, dark) {
     const g = new THREE.Group();
     this.blade = new THREE.Group();
-    const s = new THREE.Shape();
-    s.moveTo(-0.85, -0.5).lineTo(0.85, -0.5).lineTo(0.8, 1.2).lineTo(0.95, 1.6).lineTo(0.95, 6.4).quadraticCurveTo(0.7, 8.6, -0.75, 10.4).lineTo(-0.7, 7).lineTo(-0.85, 1.4).lineTo(-0.85, -0.5);
-    this.edge = solid([extrude(s, 0.16)], steel);
+    this.edge = solid(bladeShape(), steel);
     this.blade.add(this.edge);
     this.wear();
     this.safe = handle(grip, dark);
-    this.bite = handle(grip, dark);
+    this.bite = handle(grip, dark, true);
     this.safe.position.x = 0.62;
     this.bite.position.x = -0.62;
     g.add(this.blade, this.safe, this.bite);
@@ -255,15 +432,16 @@ export class Hands {
     const paint = this.paint;
     paint.grip.color.set(grip);
     paint.glove.color.set(glove);
-    paint.trim.color.set(trim);
+    paint.glove.trim.value.set(trim);
+    paint.sleeve.trim.value.set(trim);
     paint.sleeve.color.set(sleeve);
-    paint.steel.emissive.set(shine ? '#4a3a3a' : '#000000');
+    paint.steel.polish.value = shine ? 1.35 : 1;
     const p = this.edge.geometry.attributes.position;
     const stops = blade.map((c) => new THREE.Color(c));
     const c = new THREE.Color();
     const out = [];
     for (let i = 0; i < p.count; i++) {
-      const t = Math.max(0, Math.min(0.9999, (p.getY(i) + 0.5) / 10.9)) * (stops.length - 1);
+      const t = Math.max(0, Math.min(0.9999, p.getY(i) / LONG)) * (stops.length - 1);
       const k = Math.floor(t);
       c.copy(stops[k]).lerp(stops[Math.min(k + 1, stops.length - 1)], t - k);
       out.push(c.r, c.g, c.b);
@@ -360,9 +538,19 @@ export class Hands {
     this.blade.rotation.z = p.blade * Math.PI;
     this.bite.rotation.z = p.bite * Math.PI;
     this.knife.rotation.z = p.spin * Math.PI;
-    this.fingers.morphTargetInfluences.forEach((_, i, all) => {
-      const ripple = p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
-      all[i] = Math.max(0, Math.min(1, p.open + ripple));
+    const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
+    this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + ripple(i)))));
+    // The free hand is never quite still, and spreads as the player falls.
+    this.bendLeft();
+  }
+  bendLeft() {
+    this.spread.forEach((bones, i) => {
+      const idle = this.calm ? 0 : Math.sin(this.clock * 1.3 - i * 0.5) * 0.05 + this.bump * 0.25 - this.lift * 0.12;
+      bones.forEach((bone, k) => {
+        BEND.setFromEuler(EULER.set(RELAXED[i][k] + idle, 0, k ? 0 : RELAXED[i][3] * (1 + Math.max(0, this.lift)), 'ZXY'));
+        if (k === 0) bone.quaternion.copy(bone.userData.rest).multiply(BEND);
+        else bone.quaternion.copy(BEND);
+      });
     });
   }
 }

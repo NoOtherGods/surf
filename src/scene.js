@@ -103,7 +103,7 @@ export class View {
     this.canvas = canvas;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.ratio = Math.min(devicePixelRatio || 1, 1.5);
+    this.ratio = Math.min(devicePixelRatio || 1, 2);
     this.window = [];
     this.capped = false;
     this.fps = 0;

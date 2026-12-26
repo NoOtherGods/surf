@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
@@ -614,4 +615,42 @@ test('the knife flourish starts in the air, survives landings and fills about a 
   }
   const share = on / 8000;
   assert.ok(share > 0.12 && share < 0.28, `${share}`);
+});
+
+test('the swinging knife never cuts through the hand', () => {
+  const hands = new Hands(false);
+  hands.resize(0.6);
+  hands.random = () => 0;
+  let glove;
+  hands.right.traverse((o) => (glove = o.isSkinnedMesh ? o : glove));
+  const p = new THREE.Vector3();
+  const inverse = new THREE.Matrix4();
+  /** How far any of the glove is inside a box round a part of the knife. */
+  const depth = (part, x, y, z) => {
+    hands.scene.updateMatrixWorld(true);
+    glove.skeleton.update();
+    inverse.copy(part.matrixWorld).invert();
+    let deep = 0;
+    for (let i = 0; i < glove.geometry.attributes.position.count; i += 2) {
+      glove.getVertexPosition(i, p).applyMatrix4(glove.matrixWorld).applyMatrix4(inverse);
+      deep = Math.max(deep, Math.min(p.x - x[0], x[1] - p.x, p.y - y[0], y[1] - p.y, z - Math.abs(p.z)));
+    }
+    return deep;
+  };
+  const watch = (seconds) => {
+    for (let t = 0; t < seconds; t += 0.1) {
+      for (let i = 0; i < 5; i++) hands.update({ rampNormal: t > 0.2 ? [1, 0, 0] : null, vel: [0, 0, 0], state: 'running' }, 0, 0.02);
+      const { blade, bite } = hands.pose;
+      const swinging = Math.abs(blade % 1) > 0.05 || Math.abs(bite % 1) > 0.05;
+      // Held tight the soft fingers may press in a little.
+      assert.ok(depth(hands.bite, [-0.5, 0.5], [-10.4, 0.5], 0.38) < (swinging ? 0.1 : 0.4), `handle at ${t}`);
+      assert.ok(depth(hands.blade, [-0.84, 0.94], [-0.7, 10], 0.08) < 0.081, `blade at ${t}`);
+      if (swinging) assert.ok(depth(hands.blade, [-0.84, 0.94], [1, 10], 0.08) < 0.05, `blade at ${t}`);
+    }
+  };
+  hands.draw();
+  watch(1.5);
+  hands.clip = null;
+  hands.air = 0;
+  watch(6);
 });
