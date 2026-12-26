@@ -10,12 +10,15 @@ const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.
 const cloud = `https://api.cloudflare.com/client/v4/accounts/${account}`;
 const base = `${cloud}/pages/projects`;
 const root = new URL('../', import.meta.url);
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', webmanifest: 'application/manifest+json' };
 
 const files = {};
 const list = (d) => readdirSync(new URL(d, root)).filter((f) => f.endsWith('.js')).map((f) => d + f);
-for (const f of ['index.html', 'style.css', ...list('src/'), ...list('vendor/')]) {
+for (const f of ['index.html', 'style.css', 'manifest.webmanifest', ...list('src/'), ...list('vendor/')]) {
   files['/' + f] = [`${types[f.split('.').pop()]}; charset=utf-8`, readFileSync(new URL(f, root), 'utf8')];
+}
+for (const f of readdirSync(new URL('icons/', root)).filter((f) => f.endsWith('.png'))) {
+  files['/icons/' + f] = ['image/png', readFileSync(new URL('icons/' + f, root), 'base64'), 'base64'];
 }
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const build = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain') ? '-dirty' : '');

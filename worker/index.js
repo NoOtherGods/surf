@@ -50,7 +50,8 @@ export default {
     if (path.startsWith('/api/')) return api(request, env, path);
     if (path === '/') path = '/index.html';
     if (!Object.hasOwn(files, path)) return reply(404, 'Not found');
-    const [type, body] = files[path];
+    const [type, text, encoding] = files[path];
+    const body = encoding === 'base64' ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0)) : text;
     const cache = path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
     return new Response(body, {
       headers: { 'content-type': type, 'cache-control': cache, 'x-content-type-options': 'nosniff' },

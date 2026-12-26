@@ -87,3 +87,5 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 [data-world=arcadia]{--tile:#f3b48e;--on:#3a1230}[data-world=saltwind]{--tile:#9fd8ec;--on:#123048}[data-world=nightline]{--tile:#2c2466;--on:#e9e4ff}[data-world=ember]{--tile:#8a2c34;--on:#ffe9d2}
 #won:empty{display:none}
 #won{font-weight:700;font-size:18px}
+/* Opened from the home screen, iPhones can leave a strip the height of the status bar unless told the full height. */
+@media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}body{bottom:auto}}
