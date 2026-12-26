@@ -1,0 +1,238 @@
+import { buildMap } from './map.js';
+import { Game, GHOST_EVERY } from './game.js';
+import { TICK } from './physics.js';
+import { Input } from './input.js';
+import { Sound } from './sound.js';
+import { View } from './scene.js';
+
+const $ = (id) => document.getElementById(id);
+const KEY = 'thumbsurf.v1.';
+const load = (k, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY + k)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const save = (k, v) => {
+  try {
+    localStorage.setItem(KEY + k, JSON.stringify(v));
+  } catch {}
+};
+const buzz = (ms) => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {}
+};
+
+const prefs = { mode: 'one', sens: 0.22, sound: true, ghost: true, learned: false, ...load('prefs', {}) };
+const map = buildMap();
+const sound = new Sound();
+const view = new View($('view'), map);
+const bests = { one: load('best.one', null), pro: load('best.pro', null) };
+let splits = [];
+let topSpeed = 0;
+let paused = false;
+let lastContact = -1;
+let splitTimer = 0;
+
+const game = new Game(map, (event, data) => {
+  if (event === 'restart') {
+    splits = [];
+    topSpeed = 0;
+    lastContact = -1;
+    $('split').textContent = '';
+    showState();
+    hint('');
+  } else if (event === 'launch') {
+    showState();
+    teach(prefs.mode === 'one' ? 'Drag left or right to steer. Keep your thumb down.' : 'Hold D to stick to a ramp on your right.');
+  } else if (event === 'ramp') {
+    if (game.time - lastContact > 0.3) buzz(12);
+    lastContact = game.time;
+  } else if (event === 'stage') {
+    stage(data);
+  } else if (event === 'fall') {
+    buzz(40);
+    if (!prefs.learned) hint(prefs.mode === 'one' ? 'Aim for the painted line, and hold on.' : 'Hold the key that points into the ramp.');
+  } else if (event === 'finish') {
+    finish(data);
+  }
+});
+
+const input = new Input($('view'), {
+  ready: () => game.state === 'ready',
+  press: () => game.launch(),
+  second: () => game.checkpoint(),
+  release: () => sound.unlock(),
+});
+
+function showState() {
+  document.body.dataset.state = game.state;
+  $('result').hidden = game.state !== 'finished';
+  if (game.state !== 'ready') return;
+  const best = bests[prefs.mode];
+  $('prompt').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
+  $('best').textContent = best ? `Best ${best.time.toFixed(2)}` : '';
+}
+
+function hint(text) {
+  $('hint').replaceChildren();
+  if (!text) return;
+  const s = document.createElement('span');
+  s.textContent = text;
+  $('hint').append(s);
+}
+const teach = (text) => hint(prefs.learned ? '' : text);
+
+function stage({ stage: n, time }) {
+  splits[n] = time;
+  const best = bests[prefs.mode]?.splits?.[n];
+  if (best != null) {
+    const d = time - best;
+    $('split').textContent = `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
+    splitTimer = 2;
+  }
+  if (prefs.mode === 'one') {
+    teach(['Steer into the ramp to climb, away to drop and speed up.', 'Fly to the next painted line.', 'Smooth turns in the air build speed.'][n] ?? '');
+  } else {
+    teach(['Ride off the end, then switch to A.', 'Turn left with A, right with D.'][n] ?? '');
+  }
+}
+
+function finish({ time, falls }) {
+  const old = bests[prefs.mode];
+  const record = !old || time < old.time;
+  if (record) {
+    bests[prefs.mode] = { time, splits, track: game.track };
+    save('best.' + prefs.mode, bests[prefs.mode]);
+  }
+  prefs.learned = true;
+  save('prefs', prefs);
+  hint('');
+  $('verdict').textContent = !old
+    ? 'First finish'
+    : record
+      ? `New best, by ${(old.time - time).toFixed(2)} s`
+      : `${(time - old.time).toFixed(2)} s off your best`;
+  $('final').textContent = time.toFixed(2);
+  $('detail').textContent = `Top speed ${Math.round(topSpeed)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
+  document.exitPointerLock?.();
+  buzz([20, 40, 60]);
+  showState();
+}
+
+function restart() {
+  input.clear();
+  game.restart();
+}
+
+function applyPrefs() {
+  document.body.dataset.mode = input.mode = prefs.mode;
+  input.sens = prefs.sens;
+  sound.enabled = prefs.sound;
+  $('mode-' + prefs.mode).checked = true;
+  $('sens').value = prefs.sens;
+  $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
+  $('sound').checked = prefs.sound;
+  $('ghost').checked = prefs.ghost;
+  save('prefs', prefs);
+}
+
+function openPanel(open) {
+  paused = open;
+  $('panel').hidden = !open;
+  if (open) document.exitPointerLock?.();
+  input.clear();
+}
+
+$('restart').addEventListener('click', restart);
+$('again').addEventListener('click', restart);
+$('settings').addEventListener('click', () => openPanel($('panel').hidden));
+$('close').addEventListener('click', () => openPanel(false));
+for (const mode of ['one', 'pro']) {
+  $('mode-' + mode).addEventListener('change', () => {
+    prefs.mode = mode;
+    applyPrefs();
+    restart(); // a run belongs to one mode only
+  });
+}
+$('sens').addEventListener('input', (e) => {
+  prefs.sens = Number(e.target.value);
+  applyPrefs();
+});
+for (const k of ['sound', 'ghost']) {
+  $(k).addEventListener('change', (e) => {
+    prefs[k] = e.target.checked;
+    applyPrefs();
+    sound.unlock();
+  });
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Escape' && paused) openPanel(false);
+  if (paused || e.target.closest?.('button')) return;
+  if (e.code === 'KeyR') restart();
+  if (e.code === 'KeyE') game.checkpoint();
+  if (e.code === 'Space') game.launch();
+});
+
+$('dots').innerHTML = map.ramps.map(() => '<i></i>').join('');
+const dots = [...$('dots').children];
+
+function ghostAt(time) {
+  const track = prefs.ghost && game.state === 'running' ? bests[prefs.mode]?.track : null;
+  if (!track) return null;
+  const f = time / (TICK * GHOST_EVERY);
+  const i = Math.floor(f) * 3;
+  if (i + 5 >= track.length) return null;
+  const t = f % 1;
+  return [0, 1, 2].map((k) => track[i + k] + (track[i + 3 + k] - track[i + k]) * t);
+}
+
+let last = performance.now();
+let bank = 0;
+let previous = game.pos;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  last = now;
+
+  if (!paused) {
+    bank += dt;
+    const ticks = Math.floor(bank / TICK);
+    if (ticks > 0) {
+      bank -= ticks * TICK;
+      // Spread the thumb's movement over the ticks it covers, so air strafing
+      // is as smooth at 60 fps as at 120.
+      const dyaw = input.takeTurn() / ticks;
+      for (let i = 0; i < ticks; i++) {
+        previous = game.pos;
+        game.teleported = false;
+        game.tick({ dyaw, touching: input.touching, keys: input.keys });
+        if (game.teleported) previous = game.pos;
+      }
+      if (game.state === 'running') topSpeed = Math.max(topSpeed, game.speed);
+    }
+  }
+
+  if (game.teleported) previous = game.pos;
+  const a = bank / TICK;
+  const pos = game.pos.map((c, i) => previous[i] + (c - previous[i]) * a);
+  view.render(game, pos, game.yaw + input.turn, ghostAt(game.time), dt || 0.001);
+
+  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal);
+  $('time').textContent = game.time.toFixed(2);
+  $('speed').textContent = Math.round(game.speed);
+  $('glow').style.opacity = game.state === 'running' ? Math.max(0, Math.min(0.8, game.gain / 120)).toFixed(2) : 0;
+  dots.forEach((d, i) => d.classList.toggle('on', i <= game.stage));
+  $('padA').classList.toggle('on', input.keys === -1);
+  $('padD').classList.toggle('on', input.keys === 1);
+  if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';
+}
+
+applyPrefs();
+showState();
+window.surf = { game, map, input }; // for tests and the console
+requestAnimationFrame(frame);

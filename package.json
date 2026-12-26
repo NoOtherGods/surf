@@ -1,0 +1,22 @@
+{
+  "name": "thumb-surf",
+  "version": "0.1.0",
+  "description": "Counter-Strike style surfing with one thumb",
+  "scripts": {
+    "test": "node --test test/surf.test.js",
+    "start": "npx --yes http-server -c-1 ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NoOtherGods/surf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NoOtherGods/surf/issues"
+  },
+  "homepage": "https://github.com/NoOtherGods/surf#readme",
+  "type": "module",
+  "devDependencies": {
+    "three": "0.187.0"
+  },
+  "private": true
+}

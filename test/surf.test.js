@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { airTick, rightOf, dot } from '../src/physics.js';
+import { buildMap } from '../src/map.js';
+import { Game } from '../src/game.js';
+import { AutoStrafe } from '../src/autostrafe.js';
+import { playRun } from './bot.js';
+
+const map = buildMap();
+
+test('air strafing gains speed at the right turn rate and not when overturning', () => {
+  const run = (degPerSec) => {
+    const p = { pos: [0, 0, 0], vel: [0, 0, -1000] };
+    let yaw = 0;
+    for (let i = 0; i < 100; i++) {
+      yaw += (degPerSec * Math.PI) / 180 / 100;
+      airTick([], p, yaw, -1);
+    }
+    return Math.hypot(p.vel[0], p.vel[2]);
+  };
+  assert.ok(run(90) > 1020);
+  assert.ok(run(400) < 1000);
+  const still = { pos: [0, 0, 0], vel: [0, 0, -1000] };
+  for (let i = 0; i < 100; i++) airTick([], still, 0, 0);
+  assert.equal(Math.hypot(still.vel[0], still.vel[2]), 1000);
+});
+
+test('auto-strafe holds into the ramp whichever way the thumb turns', () => {
+  for (const ramp of map.ramps) {
+    for (const dyaw of [-0.02, 0, 0.02]) {
+      const auto = new AutoStrafe();
+      const key = auto.update({ dyaw, touching: true, rampNormal: ramp.normal, vel: [0, 0, -900], yaw: ramp.yaw }, 0.01);
+      assert.equal(key, ramp.side);
+      assert.ok(dot(rightOf(ramp.yaw), ramp.normal) * key < 0);
+    }
+  }
+});
+
+test('lifting the thumb keeps strafe for a re-grip, then lets go', () => {
+  const auto = new AutoStrafe();
+  const base = { dyaw: 0, rampNormal: map.ramps[0].normal, vel: [0, 0, -900], yaw: 0 };
+  auto.update({ ...base, touching: true }, 0.01);
+  for (let i = 0; i < 12; i++) assert.equal(auto.update({ ...base, touching: false }, 0.01), 1);
+  for (let i = 0; i < 6; i++) auto.update({ ...base, touching: false }, 0.01);
+  assert.equal(auto.key, 0);
+});
+
+test('every ramp is steep enough to surf, and its respawn is rideable', () => {
+  for (const ramp of map.ramps) {
+    assert.ok(ramp.normal[1] < 0.7);
+    const game = new Game(map);
+    game.launch();
+    game.stage = ramp.index;
+    game.checkpoint();
+    for (let i = 0; i < 100; i++) game.tick();
+    assert.equal(game.falls, 1);
+    assert.ok(game.speed > 450, `ramp ${ramp.index}: ${game.speed}`);
+  }
+});
+
+test('a clean one-thumb run finishes in 20 to 45 seconds without falling', () => {
+  const r = playRun(map);
+  assert.ok(r.finished);
+  assert.equal(r.falls, 0);
+  assert.ok(r.time > 20 && r.time < 45, `${r.time}`);
+});
+
+test('late, shaky thumbs still finish', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    assert.ok(playRun(map, { delay: 0.2, wobble: 0.1, seed: seed * 977 }).finished);
+  }
+});
+
+test('falling returns to the current ramp without stopping the clock', () => {
+  const game = new Game(map);
+  game.launch();
+  for (let i = 0; i < 160; i++) game.tick();
+  assert.equal(game.stage, 0);
+  const t = game.time;
+  game.pos = [0, -9000, 0];
+  game.rampNormal = null;
+  game.tick();
+  assert.equal(game.falls, 1);
+  assert.ok(game.time > t);
+  assert.ok(game.pos[1] > map.ramps[0].killY);
+});
