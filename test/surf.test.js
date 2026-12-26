@@ -536,20 +536,20 @@ for (const level of LEVELS) {
 test('levels open two at a time and medals follow the par time', () => {
   const finished = new Set();
   const done = (id) => finished.has(id);
-  assert.deepEqual([...openLevels(done)], ['w1-1', 'w1-2']);
-  finished.add('w1-1');
-  assert.equal(nextLevel('w1-1', done).id, 'w1-2');
+  assert.deepEqual([...openLevels(done)], ['w3-1', 'w3-2']);
+  finished.add('w3-1');
+  assert.equal(nextLevel('w3-1', done).id, 'w3-2');
   finished.add('arcadia'); // finished before there was a campaign
-  assert.equal(nextLevel('arcadia', done).id, 'w1-2');
+  assert.equal(nextLevel('arcadia', done).id, 'w3-2');
   for (const l of LEVELS) finished.add(l.id);
   assert.equal(nextLevel(LEVELS.at(-1).id, done), undefined);
-  const { par } = baked['w1-1'];
-  assert.equal(medal('w1-1', par), 'gold');
-  assert.equal(nextMedal('w1-1', par), null);
-  const up = nextMedal('w1-1', par * 3);
+  const { par } = baked['w3-1'];
+  assert.equal(medal('w3-1', par), 'gold');
+  assert.equal(nextMedal('w3-1', par), null);
+  const up = nextMedal('w3-1', par * 3);
   assert.equal(up.name, 'silver');
-  assert.equal(medal('w1-1', up.time), 'silver');
-  assert.equal(medal('w1-1', null), null);
+  assert.equal(medal('w3-1', up.time), 'silver');
+  assert.equal(medal('w3-1', null), null);
 });
 
 test('a shaky player still gets through Arcadia, and its replay matches', () => {

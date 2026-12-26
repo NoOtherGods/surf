@@ -237,7 +237,7 @@ function showLevels(open) {
   $('worlds').replaceChildren(
     ...WORLDS.map((world, w) => {
       const box = document.createElement('div');
-      box.dataset.world = w;
+      box.dataset.world = world.theme;
       const grid = document.createElement('div');
       grid.className = 'grid';
       for (const level of LEVELS.filter((l) => l.world === w)) {

@@ -32,14 +32,30 @@ const ARCADIA = [
   { type: 'end', len: 1600 },
 ];
 
+// key: names the levels in saved times, so it stays when worlds move. from: how
+// hard the first level is, counted in levels.
 export const WORLDS = [
   {
-    name: 'Arcadia', theme: 'arcadia', about: 'Great halls at sunset. Ridges and curves.',
+    name: 'Nightline', key: 'w3', from: 0, theme: 'nightline', about: 'Neon after dark. Striped ramps boost you.',
     levels: [
-      ['First light', 'P N S N', 'Ride either side of each ridge.'],
-      ['Colonnade', 'P N <60 N', 'Banked curves turn for you. Hold the middle of the bank.'],
+      ['Switch on', 'P B N <70 N', 'Ride either side of a ridge. Striped ramps push you faster.'],
+      ['Express', 'P B S >90 B N', 'Banked curves turn for you. Hold the middle of the bank.'],
+      ['Transfer', 'P T B <90 T N B N', 'Twin ridges ahead. Pick one early.'],
+      ['Ring road', 'P B <180 S B >90 N'],
+      ['Last train', 'P N B >60 <60 B >60 <60 N'],
+      ['Overpass', 'P S B S <120 S B S >120 N'],
+      ['Signal loss', 'P B >150 T B <150 S N'],
+      ['Interchange', 'P B <90 T >90 B T <90 S >90 N'],
+      ['Nightline', 'P B N <180 S B T >120 N B <90 S S >90 B N'],
+    ],
+  },
+  {
+    name: 'Arcadia', key: 'w1', from: 0, theme: 'arcadia', about: 'Great halls at sunset. Ridges and curves.',
+    levels: [
+      ['First light', 'P N S N'],
+      ['Colonnade', 'P N <60 N'],
       ['Side door', 'P S >70 N S N'],
-      ['Two minds', 'P N T N <60 N', 'Twin ridges ahead. Pick one early.'],
+      ['Two minds', 'P N T N <60 N'],
       ['Long gallery', 'P N <90 N N >90 N'],
       ['The steps', 'P N L L <80 L N'],
       ['Rotunda', 'P N >180 N T N'],
@@ -48,7 +64,7 @@ export const WORLDS = [
     ],
   },
   {
-    name: 'Saltwind', theme: 'saltwind', about: 'No walls, only sea. Longer curves.',
+    name: 'Saltwind', key: 'w2', from: 9, theme: 'saltwind', about: 'No walls, only sea. Longer curves.',
     levels: [
       ['Open water', 'P N <90 N N', 'No walls out here. Stay on the ramps.'],
       ['Gull road', 'P >60 <60 N >60 <60 N'],
@@ -62,21 +78,7 @@ export const WORLDS = [
     ],
   },
   {
-    name: 'Nightline', theme: 'nightline', about: 'Neon after dark. Striped ramps boost you.',
-    levels: [
-      ['Switch on', 'P B N <70 N', 'Striped ramps push you faster.'],
-      ['Express', 'P B S >90 B N'],
-      ['Transfer', 'P T B <90 T N B N'],
-      ['Ring road', 'P B <180 S B >90 N'],
-      ['Last train', 'P N B >60 <60 B >60 <60 N'],
-      ['Overpass', 'P S B S <120 S B S >120 N'],
-      ['Signal loss', 'P B >150 T B <150 S N'],
-      ['Interchange', 'P B <90 T >90 B T <90 S >90 N'],
-      ['Nightline', 'P B N <180 S B T >120 N B <90 S S >90 B N'],
-    ],
-  },
-  {
-    name: 'Ember', theme: 'ember', about: 'Red canyons. Big drops and long flights.',
+    name: 'Ember', key: 'w4', from: 27, theme: 'ember', about: 'Red canyons. Big drops and long flights.',
     levels: [
       ['Kindling', 'P D N <80 N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
       ['Chute', 'P D >70 D N S N'],
@@ -148,11 +150,10 @@ function read(recipe, hard, tune) {
   return pieces;
 }
 
-const total = WORLDS.reduce((s, w) => s + w.levels.length, 0);
 export const LEVELS = WORLDS.flatMap((w, world) =>
   w.levels.map(([name, recipe, tip], n) => {
     const index = WORLDS.slice(0, world).reduce((s, x) => s + x.levels.length, 0) + n;
-    return { id: Array.isArray(recipe) ? 'arcadia' : `w${world + 1}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard: index / (total - 1) };
+    return { id: Array.isArray(recipe) ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard: (w.from + n) / 35 };
   }),
 );
 

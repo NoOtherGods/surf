@@ -84,6 +84,6 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 .grid .medal{position:absolute;right:8px;bottom:10px;margin:0}
 .gold{background:#ffc52e}.silver{background:#c9d3dd}.bronze{background:#c0713a}
 :is(.grid button,.course).here{outline:3px solid var(--hot);outline-offset:1px}
-[data-world='0']{--tile:#f3b48e;--on:#3a1230}[data-world='1']{--tile:#9fd8ec;--on:#123048}[data-world='2']{--tile:#2c2466;--on:#e9e4ff}[data-world='3']{--tile:#8a2c34;--on:#ffe9d2}
+[data-world=arcadia]{--tile:#f3b48e;--on:#3a1230}[data-world=saltwind]{--tile:#9fd8ec;--on:#123048}[data-world=nightline]{--tile:#2c2466;--on:#e9e4ff}[data-world=ember]{--tile:#8a2c34;--on:#ffe9d2}
 #won:empty{display:none}
 #won{font-weight:700;font-size:18px}
