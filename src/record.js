@@ -1,0 +1,97 @@
+// Records a whole run: every tick's input (enough to replay it exactly), the
+// player's state ten times a second, and the raw thumb movement.
+import { Game } from './game.js';
+
+export const STATE_EVERY = 10; // ticks
+const AUTO = 3; // stored key when auto-strafe was deciding
+
+const toBase64 = (typed) => {
+  const bytes = new Uint8Array(typed.buffer);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+};
+const bytesOf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+export class Recorder {
+  run = null;
+
+  start(game, info) {
+    this.run = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
+      info, yaw: game.yaw, turns: [], flags: [], states: [], thumb: [], events: [], frames: [],
+    };
+  }
+
+  /** Call before game.tick with the same input. */
+  tick({ dyaw, touching, keys }) {
+    if (!this.run) return;
+    this.run.turns.push(dyaw);
+    this.run.flags.push((touching ? 1 : 0) | ((keys === null ? AUTO : keys + 1) << 1));
+  }
+
+  /** Call after game.tick. */
+  after(game) {
+    if (this.run && this.run.turns.length % STATE_EVERY === 0) this.run.states.push(...game.pos, ...game.vel, game.yaw);
+  }
+
+  event(name, value = null) {
+    this.run?.events.push([this.run.turns.length, name, value]);
+  }
+
+  /** kind: 1 down, 0 move, -1 up. */
+  thumb(kind, ms, x) {
+    this.run?.thumb.push(kind, Math.round(ms), Math.round(x * 10) / 10);
+  }
+
+  frame(ms) {
+    this.run?.frames.push(ms);
+  }
+
+  /** The run so far, ready to send. */
+  pack(outcome) {
+    const r = this.run;
+    if (!r) return null;
+    const frames = [...r.frames].sort((a, b) => a - b);
+    const at = (q) => Math.round((frames[Math.floor((frames.length - 1) * q)] ?? 0) * 10) / 10;
+    return {
+      v: 1, id: r.id, outcome, ticks: r.turns.length, info: r.info, yaw: r.yaw,
+      turns: toBase64(new Float32Array(r.turns)),
+      flags: toBase64(new Uint8Array(r.flags)),
+      states: toBase64(new Float32Array(r.states)),
+      thumb: r.thumb, events: r.events,
+      frames: { count: frames.length, median: at(0.5), p95: at(0.95), worst: at(1) },
+    };
+  }
+
+  stop(outcome) {
+    const packed = this.pack(outcome);
+    this.run = null;
+    return packed;
+  }
+}
+
+export function unpack(run) {
+  return {
+    ...run,
+    turns: new Float32Array(bytesOf(run.turns).buffer),
+    flags: bytesOf(run.flags),
+    states: new Float32Array(bytesOf(run.states).buffer),
+  };
+}
+
+/** Play a recorded run again. onTick(game, tickIndex) is called after each tick. */
+export function replay(map, packed, onTick = () => {}) {
+  const run = unpack(packed);
+  const game = new Game(map);
+  game.yaw = run.yaw;
+  game.launch();
+  const resets = new Set(run.events.filter(([, name]) => name === 'reset').map(([tick]) => tick));
+  for (let i = 0; i < run.ticks; i++) {
+    if (resets.has(i)) game.checkpoint();
+    const key = run.flags[i] >> 1;
+    game.tick({ dyaw: run.turns[i], touching: !!(run.flags[i] & 1), keys: key === AUTO ? null : key - 1 });
+    onTick(game, i);
+  }
+  return game;
+}

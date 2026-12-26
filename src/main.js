@@ -3,6 +3,8 @@ import { Game, GHOST_EVERY } from './game.js';
 import { TICK } from './physics.js';
 import { Input } from './input.js';
 import { Sound } from './sound.js';
+import { Recorder } from './record.js';
+import { Uploader } from './upload.js';
 import { View } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +27,7 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, fps: false, learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, fps: false, code: '', learned: false, ...load('prefs', {}) };
 const map = buildMap();
 const sound = new Sound();
 const view = new View($('view'), map);
@@ -35,8 +37,22 @@ let topSpeed = 0;
 let paused = false;
 let lastContact = -1;
 let splitTimer = 0;
+let lastEvent = '';
+
+const recorder = new Recorder();
+const uploader = new Uploader();
+// Only the deployed site can store runs.
+const canRecord = /(^|\.)pages\.dev$|^localhost$/.test(location.hostname);
+
+function endRecording(outcome) {
+  const run = recorder.stop(outcome);
+  if (!run || run.ticks < 50) return;
+  uploader.add(run);
+  uploader.flush();
+}
 
 const game = new Game(map, (event, data) => {
+  record(event, data);
   if (event === 'restart') {
     splits = [];
     topSpeed = 0;
@@ -60,11 +76,33 @@ const game = new Game(map, (event, data) => {
   }
 });
 
+function record(event, data) {
+  if (event === 'launch' && prefs.code && canRecord) {
+    recorder.start(game, {
+      mode: prefs.mode, sens: prefs.sens, flick: prefs.flick,
+      touch: matchMedia('(pointer: coarse)').matches,
+      screen: [innerWidth, innerHeight, devicePixelRatio],
+    });
+  } else if (event === 'restart') {
+    endRecording(lastEvent === 'fall' ? 'fell' : 'quit');
+  } else if (event === 'finish') {
+    recorder.event('finish', data);
+    endRecording('finished');
+  } else if (event === 'checkpoint') {
+    // A fall resets inside a tick; a second finger does it between ticks.
+    if (lastEvent !== 'fall') recorder.event('reset');
+  } else if (event !== 'launch') {
+    recorder.event(event, event === 'ramp' ? data.index ?? data.kind : data);
+  }
+  lastEvent = event;
+}
+
 const input = new Input($('view'), {
   ready: () => game.state === 'ready',
   press: () => game.launch(),
   second: () => game.checkpoint(),
   release: () => sound.unlock(),
+  thumb: (kind, e) => recorder.thumb(kind, e.timeStamp, e.clientX),
 });
 
 function showState() {
@@ -73,7 +111,7 @@ function showState() {
   if (game.state !== 'ready') return;
   const best = bests[prefs.mode];
   $('prompt').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
-  $('best').textContent = best ? `Best ${best.time.toFixed(2)}` : '';
+  $('best').textContent = [best && `Best ${best.time.toFixed(2)}`, prefs.code && canRecord && 'recording runs'].filter(Boolean).join(', ');
 }
 
 function hint(text) {
@@ -143,6 +181,54 @@ function applyPrefs() {
   $('meter').hidden = !prefs.fps;
   save('prefs', prefs);
 }
+
+function showRecording(message) {
+  $('record-row').hidden = $('record-status').hidden = !canRecord;
+  $('record').checked = !!prefs.code;
+  $('code-form').hidden = true;
+  $('record-status').textContent = message ?? (prefs.code ? 'Every run on this device is saved for analysis.' : '');
+}
+
+async function useCode(code) {
+  const result = await uploader.check(code);
+  if (result === 'ok') {
+    prefs.code = uploader.code = code;
+    save('prefs', prefs);
+    showRecording();
+    showState();
+    uploader.flush();
+  } else {
+    $('record-status').textContent = result === 'wrong' ? 'That code is not right.' : 'Could not reach the site. Try again.';
+  }
+}
+
+$('record').addEventListener('change', (e) => {
+  if (e.target.checked) {
+    $('code-form').hidden = false;
+    $('record-status').textContent = '';
+    $('code').focus();
+    return;
+  }
+  prefs.code = uploader.code = '';
+  recorder.stop();
+  uploader.clear();
+  save('prefs', prefs);
+  showRecording();
+  showState();
+});
+$('code-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  useCode($('code').value.trim().toLowerCase());
+});
+uploader.onStatus = (waiting) => {
+  if (prefs.code) showRecording(waiting ? `${waiting} ${waiting === 1 ? 'run' : 'runs'} waiting to send.` : undefined);
+};
+// If the page goes away mid-run, keep what there is. A longer copy replaces it.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const partial = recorder.pack('left');
+  if (partial?.ticks >= 50) uploader.add(partial);
+});
 
 function openPanel(open) {
   paused = open;
@@ -224,11 +310,16 @@ function frame(now) {
       bank -= ticks * TICK;
       // Spread the thumb's movement over the ticks it covers, so air strafing
       // is as smooth at 60 fps as at 120.
-      const dyaw = input.takeTurn() / ticks;
+      // Rounded to what the recording stores, so replays match exactly.
+      const dyaw = Math.fround(input.takeTurn() / ticks);
+      if (game.state === 'running') recorder.frame(dt * 1000);
       for (let i = 0; i < ticks; i++) {
         previous = game.pos;
         game.teleported = false;
-        game.tick({ dyaw, touching: input.touching, keys: input.keys });
+        const move = { dyaw, touching: input.touching, keys: input.keys };
+        if (game.state === 'running') recorder.tick(move);
+        game.tick(move);
+        recorder.after(game);
         if (game.teleported) previous = game.pos;
       }
       if (game.state === 'running') topSpeed = Math.max(topSpeed, game.speed);
@@ -253,6 +344,16 @@ function frame(now) {
 }
 
 applyPrefs();
+showRecording();
 showState();
+uploader.code = prefs.code;
+uploader.flush();
 window.surf = { game, map, input }; // for tests and the console
 requestAnimationFrame(frame);
+
+const linked = location.hash.match(/^#track-([a-z0-9]+)$/);
+if (linked && canRecord) {
+  // Drop the code from the address so sharing the page doesn't share it.
+  history.replaceState(null, '', location.pathname);
+  useCode(linked[1]);
+}

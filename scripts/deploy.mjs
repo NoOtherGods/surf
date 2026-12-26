@@ -1,11 +1,14 @@
 // Deploys the game to Cloudflare Pages. The files travel inside a small worker,
 // which avoids the separate asset upload and its short-lived token.
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/deploy.mjs
+// Add TRACK_CODE=... to set or change the code that lets a device record runs.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const PROJECT = 'thumb-surf';
 const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
-const base = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects`;
+const cloud = `https://api.cloudflare.com/client/v4/accounts/${account}`;
+const base = `${cloud}/pages/projects`;
 const root = new URL('../', import.meta.url);
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
 
@@ -14,15 +17,13 @@ const list = (d) => readdirSync(new URL(d, root)).filter((f) => f.endsWith('.js'
 for (const f of ['index.html', 'style.css', ...list('src/'), ...list('vendor/')]) {
   files['/' + f] = [`${types[f.split('.').pop()]}; charset=utf-8`, readFileSync(new URL(f, root), 'utf8')];
 }
-const worker = `const files = ${JSON.stringify(files)};
-export default { fetch(request) {
-  let path = new URL(request.url).pathname;
-  if (path === '/') path = '/index.html';
-  if (!Object.hasOwn(files, path)) return new Response('Not found', { status: 404 });
-  const [type, body] = files[path];
-  const cache = path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
-  return new Response(body, { headers: { 'content-type': type, 'cache-control': cache, 'x-content-type-options': 'nosniff' } });
-} };`;
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+const build = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain') ? '-dirty' : '');
+const modules = {
+  'index.js': readFileSync(new URL('worker/index.js', root), 'utf8'),
+  'files.js': `export default ${JSON.stringify(files)};`,
+  'build.js': `export default ${JSON.stringify(build)};`,
+};
 
 async function api(url, options = {}) {
   const r = await fetch(url, { ...options, headers: { authorization: `Bearer ${token}`, ...options.headers } });
@@ -40,9 +41,23 @@ if (!projects.some((p) => p.name === PROJECT)) {
   });
 }
 
+// Recorded runs live in a D1 database.
+const json = (method, body) => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const DATABASE = 'thumb-surf-runs';
+let database = (await api(`${cloud}/d1/database?name=${DATABASE}`)).find((d) => d.name === DATABASE);
+database ??= await api(`${cloud}/d1/database`, json('POST', { name: DATABASE }));
+await api(`${cloud}/d1/database/${database.uuid}/query`, json('POST', {
+  sql: 'CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, build TEXT NOT NULL, outcome TEXT NOT NULL, ticks INTEGER NOT NULL, body TEXT NOT NULL)',
+}));
+const production = { d1_databases: { DB: { id: database.uuid } } };
+if (process.env.TRACK_CODE) production.env_vars = { TRACK_CODE: { type: 'secret_text', value: process.env.TRACK_CODE } };
+await api(`${base}/${PROJECT}`, json('PATCH', { deployment_configs: { production } }));
+
 const inner = new FormData();
 inner.set('metadata', JSON.stringify({ main_module: 'index.js', compatibility_date: '2026-12-01' }));
-inner.set('index.js', new File([worker], 'index.js', { type: 'application/javascript+module' }));
+for (const [name, source] of Object.entries(modules)) {
+  inner.set(name, new File([source], name, { type: 'application/javascript+module' }));
+}
 const packed = new Response(inner);
 const form = new FormData();
 form.set('manifest', '{}');
@@ -50,4 +65,4 @@ form.set('branch', 'main');
 form.set('_worker.bundle', new File([await packed.arrayBuffer()], '_worker.bundle', { type: packed.headers.get('content-type') }));
 const deployment = await api(`${base}/${PROJECT}/deployments`, { method: 'POST', body: form });
 const project = await api(`${base}/${PROJECT}`);
-console.log(`Deployed ${deployment.id} to https://${project.subdomain}`);
+console.log(`Deployed ${build}, ${deployment.id}, to https://${project.subdomain}`);

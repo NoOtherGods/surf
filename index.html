@@ -47,6 +47,9 @@
   <label class="row" for="sound"><span>Wind and ramp sound</span><input type="checkbox" id="sound"></label>
   <label class="row" for="ghost"><span>Race my best run</span><input type="checkbox" id="ghost"></label>
   <label class="row" for="fps"><span>Show frame rate</span><input type="checkbox" id="fps"></label>
+  <label class="row" for="record" id="record-row"><span>Record my runs</span><input type="checkbox" id="record"></label>
+  <form id="code-form" hidden><input type="text" id="code" aria-label="Recording code" placeholder="Recording code" autocomplete="off" autocapitalize="none" spellcheck="false"><button>Turn on</button></form>
+  <p id="record-status" aria-live="polite"></p>
   <button id="close" class="main">Done</button>
 </section>
 <script type="module">

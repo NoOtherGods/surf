@@ -4,6 +4,8 @@ import { airTick, rightOf, dot } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
+import worker from '../worker/index.js';
+import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
 import { playRun } from './bot.js';
@@ -171,4 +173,51 @@ test('releasing upwards keeps the view up until the peak', () => {
     vel = [vel[0], vel[1] - 8, vel[2]];
   }
   assert.ok(last > 0.08, `only looked up ${last}`);
+});
+
+test('a recorded run replays exactly, falls and manual resets included', () => {
+  const recorder = new Recorder();
+  let last = '';
+  const game = new Game(map, (event) => {
+    if (event === 'checkpoint' && last !== 'fall') recorder.event('reset');
+    last = event;
+  });
+  game.launch();
+  recorder.start(game, {});
+  for (let i = 0; i < 2500 && game.state === 'running'; i++) {
+    if (i === 400) game.checkpoint();
+    const ramp = map.ramps[Math.max(0, game.stage)];
+    // Let go for a while so the player falls.
+    const touching = i < 600 || i > 900;
+    const move = { dyaw: Math.fround((ramp.yaw - game.yaw) * 0.05 + Math.sin(i / 20) * 0.002), touching, keys: null };
+    recorder.tick(move);
+    game.tick(move);
+    recorder.after(game);
+  }
+  const packed = JSON.parse(JSON.stringify(recorder.pack('quit')));
+  assert.ok(game.falls >= 2);
+  const again = replay(map, packed);
+  assert.deepEqual(again.pos, game.pos);
+  assert.equal(again.falls, game.falls);
+  assert.equal(unpack(packed).states.length, Math.floor(packed.ticks / 10) * 7);
+});
+
+test('the site only stores runs sent with the code', async () => {
+  const rows = [];
+  const DB = { prepare: () => ({ bind: (...a) => ({ run: async () => rows.push(a) }) }) };
+  const env = { TRACK_CODE: 'abc123', DB };
+  const send = (body, code, method = 'POST', path = '/api/runs') =>
+    worker.fetch(new Request('https://x' + path, { method, headers: code ? { 'x-track-code': code } : {}, body }), env);
+  const good = JSON.stringify({ id: 'abcdefgh-1', ticks: 100, outcome: 'finished' });
+  assert.equal((await send(good)).status, 401);
+  assert.equal((await send(good, 'abc124')).status, 401);
+  assert.equal((await send('{', 'abc123')).status, 400);
+  assert.equal((await send('{"id":"x"}', 'abc123')).status, 400);
+  assert.equal(rows.length, 0);
+  assert.equal((await send(good, 'abc123')).status, 204);
+  assert.equal(rows.length, 1);
+  assert.equal((await send(undefined, 'abc123', 'GET')).status, 404);
+  // No code configured means nobody gets in.
+  const open = await worker.fetch(new Request('https://x/api/track', { headers: { 'x-track-code': '' } }), { DB });
+  assert.equal(open.status, 401);
 });

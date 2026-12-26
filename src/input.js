@@ -4,7 +4,7 @@ import { Flick } from './flick.js';
 export class Input {
   constructor(el, handlers) {
     this.el = el;
-    this.on = handlers; // { press, second, release }
+    this.on = handlers; // { ready, press, second, release, thumb }
     this.mode = 'one';
     this.sens = 0.22; // degrees per CSS pixel
     this.flick = new Flick();
@@ -87,6 +87,7 @@ export class Input {
     this.lastT = e.timeStamp;
     this.flick.reset();
     this.on.press();
+    this.on.thumb(1, e);
   }
 
   move(e) {
@@ -102,13 +103,17 @@ export class Input {
       // A mouse can already flick; a thumb runs out of glass.
       if (e.pointerType !== 'mouse') dx = this.flick.apply(dx, (e.timeStamp - this.lastT) / 1000);
       this.lastT = e.timeStamp;
+      this.on.thumb(0, e);
     }
     this.turn -= (dx * this.sens * Math.PI) / 180;
   }
 
   up(e) {
     this.strafes.delete(e.pointerId);
-    if (e.pointerId === this.steer) this.steer = null;
+    if (e.pointerId === this.steer) {
+      this.steer = null;
+      this.on.thumb(-1, e);
+    }
     this.on.release();
   }
 }
