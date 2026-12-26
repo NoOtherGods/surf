@@ -28,6 +28,7 @@ Live at https://thumb-surf.pages.dev. To redeploy, set `CLOUDFLARE_ACCOUNT_ID` a
 
 - `src/physics.js`: Source-style movement at 100 tick (air acceleration 150, 30 u/s air cap, swept-hull collision)
 - `src/autostrafe.js`: decides A or D from thumb movement. Its constants at the top set the feel.
+- `src/flick.js`: the boost for fast swipes
 - `src/map.js`: the course, one line per ramp
 - `src/game.js`: run state, checkpoints, timing
 - `src/input.js`, `src/scene.js`, `src/sound.js`, `src/main.js`: the browser side

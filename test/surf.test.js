@@ -4,6 +4,7 @@ import { airTick, rightOf, dot } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
+import { Flick } from '../src/flick.js';
 import { playRun } from './bot.js';
 
 const map = buildMap();
@@ -104,4 +105,21 @@ test('falling returns to the current ramp without stopping the clock', () => {
   assert.equal(game.falls, 1);
   assert.ok(game.time > t);
   assert.ok(game.pos[1] > map.ramps[0].killY);
+});
+
+test('fast swipes turn further, slow drags stay 1:1', () => {
+  const swipe = (pxPerSec, boost = 2.5, hz = 60) => {
+    const flick = new Flick();
+    flick.boost = boost;
+    let out = 0;
+    const steps = Math.round((200 / pxPerSec) * hz);
+    for (let i = 0; i < steps; i++) out += flick.apply(200 / steps, 1 / hz);
+    return out / 200;
+  };
+  assert.ok(Math.abs(swipe(200) - 1) < 1e-9);
+  assert.ok(swipe(800) > 1.2 && swipe(800) < swipe(1500));
+  assert.ok(swipe(2000) > 1.8 && swipe(2000) <= 2.5);
+  assert.ok(Math.abs(swipe(2000, 1) - 1) < 1e-9);
+  // 120 Hz screens should feel the same as 60 Hz ones.
+  assert.ok(Math.abs(swipe(1500, 2.5, 120) - swipe(1500)) < 0.2);
 });

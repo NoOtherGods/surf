@@ -25,7 +25,7 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, sound: true, ghost: true, fps: false, learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, fps: false, learned: false, ...load('prefs', {}) };
 const map = buildMap();
 const sound = new Sound();
 const view = new View($('view'), map);
@@ -130,6 +130,9 @@ function restart() {
 function applyPrefs() {
   document.body.dataset.mode = input.mode = prefs.mode;
   input.sens = prefs.sens;
+  input.flick.boost = prefs.flick;
+  $('flick').value = prefs.flick;
+  $('flick-out').textContent = prefs.flick > 1 ? `up to ${prefs.flick}×` : 'Off';
   sound.enabled = prefs.sound;
   $('mode-' + prefs.mode).checked = true;
   $('sens').value = prefs.sens;
@@ -161,6 +164,10 @@ for (const mode of ['one', 'pro']) {
 }
 $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
+  applyPrefs();
+});
+$('flick').addEventListener('input', (e) => {
+  prefs.flick = Number(e.target.value);
   applyPrefs();
 });
 for (const k of ['sound', 'ghost', 'fps']) {

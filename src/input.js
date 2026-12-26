@@ -1,3 +1,5 @@
+import { Flick } from './flick.js';
+
 // Turns touches, mouse and keys into: radians of turn, thumb down, and A/D.
 export class Input {
   constructor(el, handlers) {
@@ -5,6 +7,7 @@ export class Input {
     this.on = handlers; // { press, second, release }
     this.mode = 'one';
     this.sens = 0.22; // degrees per CSS pixel
+    this.flick = new Flick();
     this.turn = 0;
     this.steer = null; // pointer id of the steering thumb
     this.lastX = 0;
@@ -81,6 +84,8 @@ export class Input {
     }
     this.steer = e.pointerId;
     this.lastX = e.clientX;
+    this.lastT = e.timeStamp;
+    this.flick.reset();
     this.on.press();
   }
 
@@ -94,6 +99,9 @@ export class Input {
     else if (e.pointerId === this.steer) {
       dx = e.clientX - this.lastX;
       this.lastX = e.clientX;
+      // A mouse can already flick; a thumb runs out of glass.
+      if (e.pointerType !== 'mouse') dx = this.flick.apply(dx, (e.timeStamp - this.lastT) / 1000);
+      this.lastT = e.timeStamp;
     }
     this.turn -= (dx * this.sens * Math.PI) / 180;
   }
