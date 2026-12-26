@@ -62,7 +62,8 @@ details{font-size:15px}
 summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:700}
 details p{margin:0 0 8px}
 details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
-[data-map=utopia] :is(#time,#split){color:var(--cream,#fff3e0);text-shadow:0 0 6px #2d0f33,0 1px 2px #2d0f33}
-[data-map=utopia] #dots i{box-shadow:0 0 0 1px #fff3e0}
-[data-map=utopia] #dots i.on{background:#fff3e0}
+:is([data-map=utopia],[data-map=arcadia]) :is(#time,#split){color:var(--cream,#fff3e0);text-shadow:0 0 6px #2d0f33,0 1px 2px #2d0f33}
+:is([data-map=utopia],[data-map=arcadia]) #dots i{box-shadow:0 0 0 1px #fff3e0}
+:is([data-map=utopia],[data-map=arcadia]) #dots i.on{background:#fff3e0}
 #hint b{display:block;font-size:1.15em}
+[data-map=arcadia] #intro h1{color:#fff3e0;text-shadow:0 0 12px #2d0f33}

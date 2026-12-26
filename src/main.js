@@ -1,4 +1,5 @@
 import { buildMap } from './map.js';
+import { buildArcadia } from './arcadia.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
 import { Game, GHOST_EVERY } from './game.js';
@@ -31,8 +32,11 @@ const buzz = (ms) => {
 
 const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', learned: false, ...load('prefs', {}) };
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
-const courses = { sunset: buildMap('sunset'), tutorial: buildMap('tutorial') };
-let map = courses[prefs.course] ?? courses.sunset;
+const builders = { sunset: () => buildMap('sunset'), tutorial: () => buildMap('tutorial'), arcadia: buildArcadia };
+const built = {};
+/** A course that ships with the game, built the first time it is played. */
+const course = (id) => (built[id] ??= builders[id]?.());
+let map = course(prefs.course) ?? course('sunset');
 // Times are kept per course and per control mode.
 const bestKey = () => (map.id === 'sunset' ? '' : map.id + '.') + prefs.mode;
 const bests = {};
@@ -250,7 +254,7 @@ async function chooseCourse(id) {
   save('prefs', prefs);
   input.clear();
   game.restart(); // ends a recording under the old course
-  map = courses[id] ?? loaded;
+  map = course(id) ?? loaded;
   view.setMap(map);
   game.setMap(map);
   window.surf.map = map;
@@ -330,7 +334,7 @@ for (const mode of ['one', 'pro']) {
     restart(); // a run belongs to one mode only
   });
 }
-for (const id of ['tutorial', 'sunset', 'utopia']) $('map-' + id).addEventListener('change', () => chooseCourse(id));
+for (const id of ['tutorial', 'sunset', 'arcadia', 'utopia']) $('map-' + id).addEventListener('change', () => chooseCourse(id));
 $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
   applyPrefs();

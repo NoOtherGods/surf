@@ -23,6 +23,12 @@ player's body is also smaller than in Counter-Strike.
 
 This project is not affiliated with or endorsed by the author.
 
+## Arcadia
+
+Arcadia is an original course inspired by Panzerhandschuh's surf_utopia: giant
+halls, ridge ramps, long curves and split paths. Its layout and shapes are made
+in `src/arcadia.js` and contain nothing from surf_utopia.
+
 ## Software
 
 three.js, MIT license, in `vendor/`.

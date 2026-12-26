@@ -4,7 +4,7 @@ import { hullOffset, dot } from './physics.js';
 const REACH = 80; // the hull plus a little, around a brush
 
 /** Finds the few brushes near a movement among thousands. */
-class BrushTree {
+export class BrushTree {
   constructor(brushes) {
     this.brushes = brushes;
     this.found = [];

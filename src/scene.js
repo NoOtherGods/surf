@@ -122,6 +122,7 @@ export class View {
     this.addCourse();
     this.addMarkers();
     this.route = new Route(...routes[map.id]);
+    this.scenery.visible = !map.meshes;
     this.hands = new Hands(this.calm);
     this.renderer.autoClear = false;
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -254,17 +255,17 @@ export class View {
   addMeshes() {
     const material = (extra = {}) =>
       new THREE.ShaderMaterial({
-        uniforms: { haze: { value: new THREE.Color(HAZE) } },
+        uniforms: { haze: { value: new THREE.Color(HAZE) }, lift: { value: new THREE.Vector3(...(this.map.ramp ?? [0.36, 0.24, 0.13])) } },
         vertexShader: `attribute vec3 tint;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
           void main(){c=tint;p=position;n=normal;vec4 v=modelViewMatrix*vec4(position,1.);far=-v.z;gl_Position=projectionMatrix*v;}`,
-        fragmentShader: `uniform vec3 haze;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
+        fragmentShader: `uniform vec3 haze;uniform vec3 lift;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
           float lines(vec2 q,float size){vec2 w=fwidth(q)*1.2+1.5;vec2 g=abs(fract(q/size-.5)-.5)*size;
             vec2 l=(1.-smoothstep(w*.5,w*1.5,g))*clamp(size*.12/w,0.,1.);return max(l.x,l.y);}
           void main(){vec3 a=abs(n);
             vec2 q=a.y>a.x&&a.y>a.z?p.xz:a.x>a.z?vec2(p.z,p.y):vec2(p.x,p.y);
             // Lift the slopes that can be surfed out of the walls around them.
             float slope=step(.25,n.y)*step(n.y,.7);
-            vec3 k=mix(c,c*.7+vec3(.36,.24,.13),slope)*(1.-.45*lines(q,256.));
+            vec3 k=mix(c,c*.7+lift,slope)*(1.-.45*lines(q,256.));
             k=mix(k,haze,smoothstep(3000.,20000.,far)*.8);
             gl_FragColor=vec4(k,OPACITY);}`.replace('OPACITY', extra.transparent ? '.28' : '1.'),
         ...extra,

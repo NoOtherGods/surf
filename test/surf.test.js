@@ -8,7 +8,8 @@ import worker from '../worker/index.js';
 import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
-import { playRun } from './bot.js';
+import { playRun, playHalls } from './bot.js';
+import { buildArcadia } from '../src/arcadia.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
 import { Route, routes } from '../src/route.js';
@@ -506,6 +507,35 @@ test('the guide line passes over every ramp of its course', () => {
       const middle = r.at(r.len / 2);
       const near = Math.min(...routes[id][0].map((p) => Math.hypot(...add(p, middle, -1))));
       assert.ok(near < 400, `${id} ramp ${r.index + 1}: ${near}`);
+    }
+  }
+});
+
+const arcadia = buildArcadia();
+
+test('Arcadia can be finished whichever side of each ridge you ride', () => {
+  let clean = 0;
+  for (let b = 0; b < 16; b++) {
+    const r = playHalls(arcadia, { sides: [-1, ...[0, 1, 2, 3].map((i) => ((b >> i) & 1 ? 1 : -1))] });
+    assert.ok(r.finished, `choice ${b}`);
+    if (!r.falls) clean++;
+  }
+  assert.ok(clean >= 12, `${clean} clean`);
+});
+
+test('a shaky player still gets through Arcadia, and its replay matches', () => {
+  assert.ok(playHalls(arcadia, { delay: 0.15, wobble: 0.1, seed: 977, limit: 150 }).finished);
+  const a = playHalls(arcadia);
+  assert.deepEqual(playHalls(buildArcadia()).game.pos, a.game.pos);
+});
+
+test("Arcadia's halls never run into each other", () => {
+  const { path } = arcadia;
+  for (const a of path) {
+    for (const b of path) {
+      if (b.at - a.at < 7000) continue;
+      const apart = Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) > 3600 || Math.abs(a.p[1] - b.p[1]) > 3000;
+      assert.ok(apart, `${a.at | 0} and ${b.at | 0}`);
     }
   }
 });

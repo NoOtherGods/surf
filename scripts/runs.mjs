@@ -33,6 +33,8 @@ async function version(build, course = 'sunset') {
     const { buildUtopia } = await import(new URL('src/utopia.js', base));
     utopia ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', ['utopia'])).map((r) => r.part).join('');
     map = buildUtopia(await unpackMap(utopia));
+  } else if (course === 'arcadia') {
+    map = (await import(new URL('src/arcadia.js', base))).buildArcadia();
   } else {
     map = (await import(new URL('src/map.js', base))).buildMap(course);
   }

@@ -230,7 +230,7 @@ export class Game {
       this.finish();
       return;
     }
-    if (this.pos[1] < -9000 || map.fails.some((t) => inside(t, this.pos))) {
+    if ((map.tooLow ? map.tooLow(this.pos) : this.pos[1] < -9000) || map.fails.some((t) => inside(t, this.pos))) {
       this.onEvent('fall');
       this.checkpoint();
       return;
