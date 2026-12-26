@@ -25,9 +25,9 @@ This project is not affiliated with or endorsed by the author.
 
 ## Arcadia
 
-Arcadia is an original course inspired by Panzerhandschuh's surf_utopia: giant
-halls, ridge ramps, long curves and split paths. Its layout and shapes are made
-in `src/arcadia.js` and contain nothing from surf_utopia.
+The campaign's halls are original, inspired by Panzerhandschuh's surf_utopia: giant
+halls, ridge ramps, long curves and split paths. The layouts are made
+in `src/levels.js` and `src/halls.js` and contain nothing from surf_utopia.
 
 ## Software
 

@@ -1,5 +1,6 @@
 import { buildMap } from './map.js';
-import { buildArcadia } from './arcadia.js';
+import { LEVELS, WORLDS, buildLevel } from './levels.js';
+import { medal, nextLevel, nextMedal, openLevels } from './campaign.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
 import { Game, GHOST_EVERY } from './game.js';
@@ -32,15 +33,21 @@ const buzz = (ms) => {
 
 const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', learned: false, ...load('prefs', {}) };
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
-const builders = { sunset: () => buildMap('sunset'), tutorial: () => buildMap('tutorial'), arcadia: buildArcadia };
-const built = {};
-/** A course that ships with the game, built the first time it is played. */
-const course = (id) => (built[id] ??= builders[id]?.());
+/** A course that ships with the game. */
+const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : buildLevel(id));
+const levelOf = (id) => LEVELS.find((l) => l.id === id);
 let map = course(prefs.course) ?? course('sunset');
 // Times are kept per course and per control mode.
 const bestKey = () => (map.id === 'sunset' ? '' : map.id + '.') + prefs.mode;
 const bests = {};
 const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
+// Every level's best in either control mode, kept apart from the ghosts so the
+// level list does not have to read them all.
+const times = load('times', {});
+for (const mode of ['one', 'pro']) {
+  const early = load('best3.arcadia.' + mode, null)?.time; // from before there was a campaign
+  if (early && !(times.arcadia <= early)) times.arcadia = early;
+}
 const sound = new Sound();
 const view = new View($('view'), map);
 let dots = [];
@@ -76,6 +83,7 @@ const game = new Game(map, (event, data) => {
     showState();
     view.hands.draw();
     if (map.id === 'tutorial') lesson(0);
+    else if (levelOf(map.id)) hint(times[map.id] ? '' : levelOf(map.id).tip ?? '');
     else teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
     if (game.time - lastContact > 0.3) buzz(12);
@@ -129,7 +137,9 @@ function showState() {
   $('result').hidden = game.state !== 'finished';
   if (game.state !== 'ready') return;
   const best = getBest();
-  $('prompt').textContent = 'loading' in document.body.dataset ? 'Loading surf_utopia…' : matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
+  const level = levelOf(map.id);
+  $('level-name').textContent = level ? `${WORLDS[level.world].name} ${level.n}: ${level.name}` : '';
+  $('prompt').textContent = 'loading' in document.body.dataset ? 'Loading…' : matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
   $('best').textContent = [best && `Best ${best.time.toFixed(2)}`, prefs.code && canRecord && 'recording runs'].filter(Boolean).join(', ');
 }
 
@@ -152,7 +162,9 @@ function stage({ stage: n, time }) {
     splitTimer = 2;
   }
   if (map.id === 'tutorial') lesson(n);
-  else if (prefs.mode === 'one') {
+  else if (levelOf(map.id)) {
+    if (n > 0) hint('');
+  } else if (prefs.mode === 'one') {
     teach(['Steer into the ramp to climb, away to drop and speed up.', 'Fly to the next painted line.', 'Smooth turns in the air build speed.'][n] ?? '');
   } else {
     teach(['Ride off the end, then switch to A.', 'Turn left with A, right with D.'][n] ?? '');
@@ -178,6 +190,15 @@ function finish({ time, falls }) {
     bests[bestKey()] = { time, splits, track: game.track };
     save('best3.' + bestKey(), bests[bestKey()]);
   }
+  const level = levelOf(map.id);
+  $('won').replaceChildren();
+  if (level) {
+    if (!(times[map.id] <= time)) times[map.id] = time;
+    save('times', times);
+    const won = medal(map.id, time);
+    const up = nextMedal(map.id, time);
+    $('won').append(badge(won), `${won[0].toUpperCase()}${won.slice(1)} medal${up ? `, ${up.name} at ${up.time.toFixed(2)}` : ''}`);
+  }
   prefs.learned = true;
   save('prefs', prefs);
   hint('');
@@ -188,10 +209,70 @@ function finish({ time, falls }) {
       : `${(time - old.time).toFixed(2)} s off your best`;
   $('final').textContent = time.toFixed(2);
   $('detail').textContent = `Top speed ${Math.round(topSpeed)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
-  $('next').hidden = map.id !== 'tutorial';
+  $('next').hidden = !following();
   document.exitPointerLock?.();
   buzz([20, 40, 60]);
   showState();
+}
+
+function badge(name) {
+  const dot = document.createElement('i');
+  dot.className = `medal ${name}`;
+  return dot;
+}
+
+const done = (id) => times[id] != null;
+const following = () => nextLevel(map.id, done);
+
+function showLevels(open) {
+  paused = open;
+  $('levels').hidden = !open;
+  input.clear();
+  if (!open) return;
+  document.exitPointerLock?.();
+  $('panel').hidden = true;
+  const playable = openLevels(done);
+  const golds = LEVELS.filter((l) => medal(l.id, times[l.id]) === 'gold').length;
+  $('tally').textContent = `${LEVELS.filter((l) => times[l.id] != null).length} of ${LEVELS.length} finished, ${golds} gold`;
+  $('worlds').replaceChildren(
+    ...WORLDS.map((world, w) => {
+      const box = document.createElement('div');
+      box.dataset.world = w;
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      for (const level of LEVELS.filter((l) => l.world === w)) {
+        const time = times[level.id];
+        const button = document.createElement('button');
+        button.id = 'map-' + level.id;
+        button.disabled = !playable.has(level.id);
+        const name = document.createElement('span');
+        name.textContent = `${level.n}. ${level.name}`;
+        const state = document.createElement('small');
+        state.textContent = time != null ? time.toFixed(2) : button.disabled ? 'Locked' : 'New';
+        button.append(name, state);
+        const won = medal(level.id, time);
+        if (won) {
+          button.append(badge(won));
+          button.setAttribute('aria-label', `${level.name}, ${time.toFixed(2)}, ${won} medal`);
+        }
+        button.addEventListener('click', () => pick(level.id));
+        grid.append(button);
+      }
+      const title = document.createElement('h3');
+      title.textContent = world.name;
+      const about = document.createElement('p');
+      about.textContent = world.about;
+      box.append(title, about, grid);
+      return box;
+    }),
+  );
+  for (const b of $('levels').querySelectorAll('[id^=map-]')) b.classList.toggle('here', b.id === 'map-' + map.id);
+  $('levels').querySelector('.here')?.scrollIntoView({ block: 'center' });
+}
+
+function pick(id) {
+  if (id !== 'utopia' || loaded) showLevels(false);
+  chooseCourse(id);
 }
 
 function restart() {
@@ -223,7 +304,7 @@ function showCourse() {
   $('dots').innerHTML = '<i></i>'.repeat(map.sections);
   dots = [...$('dots').children];
   document.body.dataset.map = map.id;
-  $('map-' + map.id).checked = true;
+  document.body.dataset.theme = map.theme ?? '';
 }
 
 let loaded = null; // the converted utopia, once fetched
@@ -248,6 +329,15 @@ async function chooseCourse(id) {
       showState();
     }
     if (wanted !== id) return; // changed their mind while it loaded
+  }
+  if (id === 'utopia' && !$('levels').hidden) showLevels(false);
+  if (levelOf(id)) {
+    // A big level takes a moment to build on a phone, so say so first.
+    document.body.dataset.loading = '';
+    showState();
+    await new Promise((r) => setTimeout(r, 50));
+    delete document.body.dataset.loading;
+    if (wanted !== id) return;
   }
   $('map-status').textContent = '';
   prefs.course = id;
@@ -317,6 +407,7 @@ document.addEventListener('visibilitychange', () => {
 
 function openPanel(open) {
   paused = open;
+  $('levels').hidden = true;
   $('panel').hidden = !open;
   if (open) document.exitPointerLock?.();
   input.clear();
@@ -324,7 +415,10 @@ function openPanel(open) {
 
 $('restart').addEventListener('click', restart);
 $('again').addEventListener('click', restart);
-$('next').addEventListener('click', () => chooseCourse('sunset'));
+$('next').addEventListener('click', () => chooseCourse(following().id));
+$('open-levels').addEventListener('click', () => showLevels(true));
+$('all-levels').addEventListener('click', () => showLevels(true));
+$('levels-close').addEventListener('click', () => showLevels(false));
 $('settings').addEventListener('click', () => openPanel($('panel').hidden));
 $('close').addEventListener('click', () => openPanel(false));
 for (const mode of ['one', 'pro']) {
@@ -334,7 +428,7 @@ for (const mode of ['one', 'pro']) {
     restart(); // a run belongs to one mode only
   });
 }
-for (const id of ['tutorial', 'sunset', 'arcadia', 'utopia']) $('map-' + id).addEventListener('change', () => chooseCourse(id));
+for (const id of ['tutorial', 'sunset', 'utopia']) $('map-' + id).addEventListener('click', () => pick(id));
 $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
   applyPrefs();
@@ -352,7 +446,7 @@ for (const k of ['sound', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
 }
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'Escape' && paused) openPanel(false);
+  if (e.code === 'Escape' && paused) $('levels').hidden ? openPanel(false) : showLevels(false);
   if (paused || e.target.closest?.('button')) return;
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyE') game.checkpoint();

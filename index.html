@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Thumb surf</title>
-<meta name="claude:search" content="A one-thumb version of Counter-Strike surf maps for phones. Drag to turn, ride steep ramps, and race the clock and a ghost of your best run down five ramps over a sunset sea. Also has a two-thumb pro mode and mouse support. 3D browser game, movement game, time trial.">
+<meta name="claude:search" content="A one-thumb version of Counter-Strike surf maps for phones. Drag to turn, ride steep ramps, and race the clock and a ghost of your best run through 36 levels in four worlds. Also has a two-thumb pro mode and mouse support. 3D browser game, movement game, time trial.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,500;0,700;1,800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -24,28 +24,37 @@
 
 <section id="intro">
   <h1>Thumb surf</h1>
+  <p id="level-name"></p>
   <p id="prompt">Loading the course…</p>
   <p id="best"></p>
   <p id="by">surf_utopia by Panzerhandschuh</p>
+  <button id="open-levels">Levels</button>
 </section>
 
 <section id="result" hidden>
+  <p id="won"></p>
   <p id="verdict"></p>
   <strong id="final"></strong>
   <p id="detail"></p>
-  <button id="next" class="main" hidden>Play Sunset</button>
+  <button id="next" class="main" hidden>Next level</button>
   <button id="again" class="main">Surf again</button>
+  <button id="all-levels" class="plain">All levels</button>
+</section>
+
+<section id="levels" role="dialog" aria-label="Levels" hidden>
+  <h2>Levels</h2>
+  <p id="tally"></p>
+  <h3>Training</h3>
+  <button class="course" id="map-tutorial"><b>Tutorial</b><span>Ten ramps, each a little harder.</span></button>
+  <button class="course" id="map-sunset"><b>Sunset</b><span>Five ramps over the sea.</span></button>
+  <div id="worlds"></div>
+    <div id="utopia" hidden><button class="course" id="map-utopia"><b>surf_utopia</b><span>By Panzerhandschuh. Private copy, only on your devices.</span></button>
+    <p id="map-status" aria-live="polite"></p>
+    <details><summary>surf_utopia credits</summary><p>Map by <b>Panzerhandschuh</b>, 2010. Contributors: Kelao (beta testing), Spoz (letter pack), Sbrown (door fix).</p><p><a href="https://gamebanana.com/mods/72161" target="_blank" rel="noopener">Original map</a>, licensed <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a>. Converted for personal use: textures and the jail are left out; checkpoints and a speed-up on the glass ramps are added. Not endorsed by the author.</p></details></div>
+  <button id="levels-close" class="main">Close</button>
 </section>
 
 <section id="panel" role="dialog" aria-label="Settings" hidden>
-  <fieldset id="courses"><legend>Course</legend>
-    <label><input type="radio" name="map" id="map-tutorial" value="tutorial"><span><b>Tutorial</b>Ten ramps, each a little harder.</span></label>
-    <label><input type="radio" name="map" id="map-sunset" value="sunset"><span><b>Sunset</b>Five ramps over the sea.</span></label>
-    <label><input type="radio" name="map" id="map-arcadia" value="arcadia"><span><b>Arcadia</b>Giant halls and long curves, inspired by surf_utopia.</span></label>
-    <div id="utopia" hidden><label><input type="radio" name="map" id="map-utopia" value="utopia"><span><b>surf_utopia</b>By Panzerhandschuh. Private copy, only on your devices.</span></label>
-    <p id="map-status" aria-live="polite"></p>
-    <details><summary>surf_utopia credits</summary><p>Map by <b>Panzerhandschuh</b>, 2010. Contributors: Kelao (beta testing), Spoz (letter pack), Sbrown (door fix).</p><p><a href="https://gamebanana.com/mods/72161" target="_blank" rel="noopener">Original map</a>, licensed <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a>. Converted for personal use: textures and the jail are left out; checkpoints and a speed-up on the glass ramps are added. Not endorsed by the author.</p></details></div>
-  </fieldset>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="mode" id="mode-one" value="one"><span><b>One thumb</b>Drag to turn. The game presses A and D.</span></label>
     <label><input type="radio" name="mode" id="mode-pro" value="pro"><span><b>Pro</b>Left thumb holds A or D, right thumb turns. Separate best time.</span></label>

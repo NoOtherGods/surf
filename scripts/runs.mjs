@@ -1,6 +1,6 @@
 // Reads recorded runs from Cloudflare and reports on them. See README.md.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,6 +33,8 @@ async function version(build, course = 'sunset') {
     const { buildUtopia } = await import(new URL('src/utopia.js', base));
     utopia ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', ['utopia'])).map((r) => r.part).join('');
     map = buildUtopia(await unpackMap(utopia));
+  } else if (existsSync(new URL('src/levels.js', base)) && !['sunset', 'tutorial'].includes(course)) {
+    map = (await import(new URL('src/levels.js', base))).buildLevel(course);
   } else if (course === 'arcadia') {
     map = (await import(new URL('src/arcadia.js', base))).buildArcadia();
   } else {

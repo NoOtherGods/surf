@@ -43,6 +43,22 @@ export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90,
 }
 
 /** The same kind of player on Arcadia, following its path. sides: -1 or 1 for each ridge ridden, in order. */
+/** Sides a rider would pick: a ridge is left on the side it was joined, and curves allow a change. */
+export function naturalSides(pieces, choice) {
+  let side = -1;
+  let after = false;
+  let n = 0;
+  const sides = [];
+  for (const p of pieces) {
+    if (p.type === 'curve') after = true;
+    if (p.type !== 'ridge' && p.type !== 'lanes') continue;
+    if (after) side = (choice >> n++ % 5) & 1 ? 1 : -1;
+    after = false;
+    sides.push(side);
+  }
+  return sides;
+}
+
 export function playHalls(map, { sides = [], limit = 90, delay = 0, wobble = 0, seed = 1, look = 0.42, log, rescue = true } = {}) {
   const { path, pieces } = map;
   const game = new Game(map, (e, d) => log?.(e, d, game));

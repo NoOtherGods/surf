@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { add, dot, cross, normalize, rightOf, HULL_HALF, HULL_HEIGHT, EYE } from './physics.js';
 import { Hands } from './hands.js';
-import { Route, routes } from './route.js';
+import { Route, routeFor } from './route.js';
 import { AutoPitch, predictLanding } from './camera.js';
 
 const SEA_Y = -3900;
 const HAZE = '#f9a878';
+const SKY = { low: '#f9a878', mid: '#f06b66', high: '#3b6b85', glow: '#ffdb99', sun: '#fff2cc', at: [-0.16, 0.13, -1] };
+/** A colour as the screen shows it, for shaders that write straight to it. */
+const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
 const GUIDE = '#12e6d2';
 const PAINT = [
   ['#fff3e2', '#e8354a'],
@@ -121,8 +124,8 @@ export class View {
     this.scene.add(this.world);
     this.addCourse();
     this.addMarkers();
-    this.route = new Route(...routes[map.id]);
-    this.scenery.visible = !map.meshes;
+    this.route = new Route(...routeFor(map.id));
+    this.setLook();
     this.hands = new Hands(this.calm);
     this.renderer.autoClear = false;
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -144,14 +147,15 @@ export class View {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
+        uniforms: Object.fromEntries(['low', 'mid', 'high', 'glow', 'sun', 'at'].map((k) => [k, { value: new THREE.Vector3() }])),
         vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
-        fragmentShader: `varying vec3 d;void main(){
+        fragmentShader: `uniform vec3 low,mid,high,glow,sun,at;varying vec3 d;void main(){
           vec3 n=normalize(d);float h=n.y;
-          vec3 c=mix(vec3(.976,.66,.47),vec3(.94,.42,.40),smoothstep(.02,.30,h));
-          c=mix(c,vec3(.23,.42,.52),smoothstep(.26,.85,h));
-          float s=dot(n,normalize(vec3(-.16,.13,-1.)));
-          c=mix(c,vec3(1.,.86,.60),.55*pow(max(s,0.),24.));
-          c=mix(c,vec3(1.,.95,.80),smoothstep(.9925,.9932,s));
+          vec3 c=mix(low,mid,smoothstep(.02,.30,h));
+          c=mix(c,high,smoothstep(.26,.85,h));
+          float s=dot(n,at);
+          c=mix(c,glow,.55*pow(max(s,0.),24.));
+          c=mix(c,sun,smoothstep(.9925,.9932,s));
           gl_FragColor=vec4(c,1.);}`,
       }),
     );
@@ -181,9 +185,9 @@ export class View {
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, SEA_Y, -12000);
     sea.renderOrder = 2;
-    this.scenery = new THREE.Group();
-    this.scenery.add(sea);
-    this.scene.add(this.scenery);
+    this.sea = sea;
+    this.rocks = new THREE.Group();
+    this.scene.add(sea, this.rocks);
 
     // Sea stacks either side of the course, for parallax.
     const rock = new THREE.MeshLambertMaterial({ color: '#8d3f5c', flatShading: true });
@@ -202,7 +206,7 @@ export class View {
     for (const [parts, material] of [[rocks, rock], [caps, grass]]) {
       const mesh = new THREE.Mesh(merge(parts), material);
       mesh.renderOrder = 1;
-      this.scenery.add(mesh);
+      this.rocks.add(mesh);
     }
   }
 
@@ -255,7 +259,7 @@ export class View {
   addMeshes() {
     const material = (extra = {}) =>
       new THREE.ShaderMaterial({
-        uniforms: { haze: { value: new THREE.Color(HAZE) }, lift: { value: new THREE.Vector3(...(this.map.ramp ?? [0.36, 0.24, 0.13])) } },
+        uniforms: { haze: { value: this.map.sky ? rgb(this.map.sky.low) : new THREE.Color(HAZE) }, lift: { value: new THREE.Vector3(...(this.map.ramp ?? [0.36, 0.24, 0.13])) } },
         vertexShader: `attribute vec3 tint;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
           void main(){c=tint;p=position;n=normal;vec4 v=modelViewMatrix*vec4(position,1.);far=-v.z;gl_Position=projectionMatrix*v;}`,
         fragmentShader: `uniform vec3 haze;uniform vec3 lift;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
@@ -285,12 +289,25 @@ export class View {
     }
   }
 
+  /** Sky, sea and haze for the course. */
+  setLook() {
+    const { sky, sea, meshes } = this.map;
+    const look = { ...SKY, ...sky };
+    const u = this.sky.material.uniforms;
+    for (const k of ['low', 'mid', 'high', 'glow', 'sun']) u[k].value.copy(rgb(look[k]));
+    u.at.value.set(...look.at).normalize();
+    this.scene.fog.color.set(look.low);
+    this.rocks.visible = !meshes;
+    this.sea.visible = !meshes || sea != null;
+    this.sea.position.set(0, sea ?? SEA_Y, -12000);
+  }
+
   setMap(map) {
     this.world.traverse((o) => o.geometry?.dispose());
     this.world.clear();
     this.map = map;
-    this.route = new Route(...routes[map.id]);
-    this.scenery.visible = !map.meshes;
+    this.route = new Route(...routeFor(map.id));
+    this.setLook();
     this.addCourse();
     this.warmUp();
   }
@@ -345,6 +362,12 @@ export class View {
     this.camera.position.set(pos[0], pos[1] + EYE, pos[2]);
     this.camera.rotation.set(pitch, yaw, this.roll);
     this.sky.position.copy(this.camera.position);
+    if (this.map.sea != null) {
+      // The sea follows along, a whole number of waves at a time.
+      const tile = 100000 / 90;
+      this.sea.position.x = Math.round(pos[0] / tile) * tile;
+      this.sea.position.z = Math.round(pos[2] / tile) * tile;
+    }
 
     this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;
     this.guide(pos, land);
