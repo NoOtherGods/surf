@@ -18,7 +18,8 @@ your own use. The converted copy on the live site only opens with the owner's
 private code. What changed in the conversion: geometry, baked lighting, fall
 zones and endings are kept; textures are replaced with flat colours and panel
 lines; the jail is left out; checkpoints, automatic walking and a
-speed-up on the two glass ramps before the last turn were added for phones.
+speed-up on the two glass ramps before the last turn were added for phones. The
+player's body is also smaller than in Counter-Strike.
 
 This project is not affiliated with or endorsed by the author.
 

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { add, dot, cross, normalize, rightOf } from './physics.js';
+import { add, dot, cross, normalize, rightOf, HULL_HALF, HULL_HEIGHT, EYE } from './physics.js';
+import { Hands } from './hands.js';
 import { AutoPitch, predictLanding } from './camera.js';
 
-const EYE = 64;
 const SEA_Y = -3900;
 const HAZE = '#f9a878';
 const PAINT = [
@@ -119,6 +119,8 @@ export class View {
     this.scene.add(this.world);
     this.addCourse();
     this.addMarkers();
+    this.hands = new Hands(this.calm);
+    this.renderer.autoClear = false;
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     this.warmUp();
@@ -128,6 +130,7 @@ export class View {
   warmUp() {
     this.scene.traverse((o) => o.material?.map && this.renderer.initTexture(o.material.map));
     this.renderer.compile(this.scene, this.camera);
+    this.renderer.compile(this.hands.scene, this.hands.camera);
   }
 
   addSky() {
@@ -289,7 +292,7 @@ export class View {
 
   addMarkers() {
     this.ghost = new THREE.Mesh(
-      new THREE.CapsuleGeometry(16, 40, 4, 12),
+      new THREE.CapsuleGeometry(HULL_HALF, HULL_HEIGHT - 2 * HULL_HALF, 4, 12),
       new THREE.MeshBasicMaterial({ color: '#fff3e2', transparent: true, opacity: 0.65 }),
     );
     this.ghost.visible = false;
@@ -307,6 +310,7 @@ export class View {
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height;
+    this.hands.resize(this.camera.aspect);
   }
 
   render(game, pos, yaw, ghostPos, dt) {
@@ -331,13 +335,19 @@ export class View {
     this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;
     if (this.landing.visible) {
       const n = new THREE.Vector3(...land.normal);
-      this.landing.position.set(...land.point).addScaledVector(n, -14);
+      this.landing.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
       this.landing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     }
     this.ghost.visible = !!ghostPos && Math.hypot(...add(ghostPos, pos, -1)) > 90;
-    if (ghostPos) this.ghost.position.set(ghostPos[0], ghostPos[1] + 36, ghostPos[2]);
+    if (ghostPos) this.ghost.position.set(ghostPos[0], ghostPos[1] + HULL_HEIGHT / 2, ghostPos[2]);
 
+    this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    if (this.showHands && game.state !== 'finished') {
+      this.hands.update(game, yaw, dt);
+      this.renderer.clearDepth(); // hands never poke into the world
+      this.renderer.render(this.hands.scene, this.hands.camera);
+    }
 
     this.adapt(dt);
   }

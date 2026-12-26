@@ -10,8 +10,11 @@ export const WISH_SPEED = 250;
 export const MAX_VELOCITY = 3500;
 export const FRICTION = 4;
 export const WALKABLE = 0.7; // surfaces with normal.y below this are surfed
-export const HULL_HALF = 16;
-export const HULL_HEIGHT = 72;
+// Source uses 16 and 72 with the eye at 64. On a phone that much unseen body
+// below the camera kept hitting things the player thought they had cleared.
+export const HULL_HALF = 10;
+export const HULL_HEIGHT = 48;
+export const EYE = 40;
 const EPS = 0.03125;
 
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

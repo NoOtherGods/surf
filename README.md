@@ -50,6 +50,7 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/physics.js`: Source-style movement at 100 tick (air acceleration 150, 30 u/s air cap, swept-hull collision)
 - `src/autostrafe.js`: decides A or D from thumb movement. Its constants at the top set the feel.
 - `src/flick.js`: the boost for fast swipes
+- `src/hands.js`: the hands and butterfly knife, built from code
 - `src/camera.js`: automatic up and down look
 - `src/record.js`, `src/upload.js`: recording runs on devices that have the code
 - `worker/index.js`: serves the site and stores recorded runs

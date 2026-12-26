@@ -1,6 +1,5 @@
-import { trace, add, GRAVITY } from './physics.js';
+import { trace, add, GRAVITY, EYE } from './physics.js';
 
-const EYE = 64;
 const STIFFNESS = 2.6; // how fast the camera follows; higher is snappier
 const CLIMB_STIFFNESS = 4; // quicker when following a climb
 const LOWEST = -0.32; // radians

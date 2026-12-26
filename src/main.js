@@ -29,7 +29,7 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, fps: false, course: 'sunset', code: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, fps: false, course: 'sunset', code: '', learned: false, ...load('prefs', {}) };
 const sunset = buildMap();
 let map = sunset;
 // Times are kept per course and per control mode.
@@ -69,6 +69,7 @@ const game = new Game(map, (event, data) => {
     hint('');
   } else if (event === 'launch') {
     showState();
+    view.hands.flip();
     teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
     if (game.time - lastContact > 0.3) buzz(12);
@@ -131,6 +132,7 @@ function hint(text) {
 const teach = (text) => hint(prefs.learned || map.id !== 'sunset' ? '' : text);
 
 function stage({ stage: n, time }) {
+  if (n > 0) view.hands.flip();
   splits[n] = time;
   const best = getBest()?.splits?.[n];
   if (best != null) {
@@ -184,6 +186,7 @@ function applyPrefs() {
   $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
   $('sound').checked = prefs.sound;
   $('ghost').checked = prefs.ghost;
+  $('hands').checked = view.showHands = prefs.hands;
   $('fps').checked = prefs.fps;
   $('meter').hidden = !prefs.fps;
   save('prefs', prefs);
@@ -312,7 +315,7 @@ $('flick').addEventListener('input', (e) => {
   prefs.flick = Number(e.target.value);
   applyPrefs();
 });
-for (const k of ['sound', 'ghost', 'fps']) {
+for (const k of ['sound', 'ghost', 'hands', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k] = e.target.checked;
     applyPrefs();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airTick, rightOf, dot, trace } from '../src/physics.js';
+import { airTick, rightOf, dot, trace, makeBrush } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
@@ -325,4 +325,17 @@ test('the converted map is only served to devices with the code', async () => {
   assert.equal((await get({})).status, 401);
   assert.equal((await get({ 'x-track-code': 'wrong!' })).status, 401);
   assert.equal(await (await get({ 'x-track-code': 'secret' })).text(), 'abcd');
+});
+
+test('the body does not hit what the camera has clearly passed', () => {
+  // A block whose top is 45 below the eye, and one 12 to the side of it.
+  const block = (lo, hi) => {
+    const verts = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0, 1, 2].map((a) => ((i >> a) & 1 ? hi[a] : lo[a])));
+    return makeBrush(verts, [[0, 1, 2], [4, 5, 6], [0, 1, 4], [2, 3, 6], [0, 2, 4], [1, 3, 5]]);
+  };
+  const eye = 40;
+  const pass = (brush) => trace([brush], [0, 0, 100], [0, 0, -100]).fraction;
+  assert.equal(pass(block([-50, -100, -10], [50, eye - 45, 10])), 1);
+  assert.equal(pass(block([12, -100, -10], [50, 100, 10])), 1);
+  assert.ok(pass(block([-50, -100, -10], [50, eye - 30, 10])) < 1);
 });
