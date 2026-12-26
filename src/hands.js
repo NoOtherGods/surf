@@ -240,7 +240,7 @@ function bladeShape() {
 }
 
 const slab = (shape, depth, z, bevel) =>
-  new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 14 }).translate(0, 0, z - depth / 2 + bevel);
+  new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 7 }).translate(0, 0, z - depth / 2 + bevel);
 
 /** One handle, hanging down from its pivot at the origin: two plates with room for the blade between. */
 function handle(material, dark, latch) {

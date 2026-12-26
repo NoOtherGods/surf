@@ -56,6 +56,7 @@ let splits = [];
 let paused = false;
 let lastContact = -1;
 let splitTimer = 0;
+let hintTimer = 0;
 let lastEvent = '';
 
 let lastRun = null;
@@ -159,6 +160,8 @@ function hint(text, title) {
   if (title) s.append(Object.assign(document.createElement('b'), { textContent: title }));
   s.append(text);
   $('hint').append(s);
+  // Long enough to read once, then out of the way.
+  hintTimer = Math.min(2.8, 1 + `${title ?? ''} ${text}`.split(/\s+/).length * 0.15);
 }
 const teach = (text) => hint(prefs.learned || map.id !== 'sunset' ? '' : text);
 
@@ -700,6 +703,7 @@ function frame(now) {
   const pos = game.pos.map((c, i) => previous[i] + (c - previous[i]) * a);
   view.render(game, pos, game.yaw + input.turn, ghostAt(game.time), dt || 0.001);
 
+  if (hintTimer > 0 && !paused && (hintTimer -= dt) <= 0) $('hint').firstChild?.classList.add('gone');
   if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';
   $('padA').classList.toggle('on', input.keys === -1);
   $('padD').classList.toggle('on', input.keys === 1);

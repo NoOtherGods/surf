@@ -121,3 +121,5 @@ select.field{width:100%;flex:none;margin:6px 0 10px}
 #places li>b:last-child{font-size:20px}
 #places small{display:block;opacity:.75}
 #board-status{margin:10px 0!important}
+#hint span{transition:opacity .3s}
+#hint .gone{opacity:0}
