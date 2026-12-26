@@ -2,6 +2,7 @@
 // storage until the server has them, so a dropped connection loses nothing.
 const KEY = 'thumbsurf.v1.queue';
 const MOST = 15;
+const UNSENT = 8; // without a code nothing is sent, so keep less
 
 const read = () => {
   try {
@@ -40,7 +41,7 @@ export class Uploader {
   }
 
   add(run) {
-    write([...read().filter((r) => r.id !== run.id), run].slice(-MOST));
+    write([...read().filter((r) => r.id !== run.id), run].slice(this.code ? -MOST : -UNSENT));
   }
 
   async flush() {

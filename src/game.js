@@ -13,6 +13,7 @@ const STALL_SPEED = 250;
 const STALL_WAIT = 100;
 const SAVE_AFTER = 25; // ticks on a ramp before it is worth respawning on
 const SAVE_EVERY = 300; // ticks
+const RING_REACH = 190;
 export const GHOST_EVERY = 5; // ticks between ghost samples
 
 /** One player, one map, fixed ticks. Emits events through onEvent(name, data). */
@@ -44,6 +45,10 @@ export class Game {
     this.key = 0;
     this.gain = 0;
     this.track = [];
+    this.rings = new Set(); // which ones this run has picked up
+    this.top = 0; // best speed so far
+    this.flight = 0; // ticks since touching anything
+    this.moving = false;
     this.saves = []; // recent good moments, on maps without fixed respawns
     this.riding = 0;
     this.retries = 0;
@@ -147,13 +152,18 @@ export class Game {
 
     const before = this.speed;
     const wasFast = Math.hypot(...this.vel);
-    const contacts = airTick(this.map.brushes, this, this.yaw, this.key);
+    const contacts = this.move();
     const onGround = contacts.find((c) => c.normal[1] >= WALKABLE);
     const wall = contacts.find((c) => c.normal[1] < WALKABLE && c.normal[1] > 0.05);
 
     const wasOnRamp = this.rampNormal;
     this.rampNormal = wall ? wall.normal : null;
-    if (wall && !wasOnRamp) this.onEvent('ramp', wall.brush);
+    if (wall && !wasOnRamp) {
+      this.landed = { flight: this.flight * TICK, lost: wasFast - Math.hypot(...this.vel) };
+      this.onEvent('ramp', wall.brush);
+    }
+    this.flight = contacts.length ? 0 : this.flight + 1;
+    if (this.state === 'running') this.top = Math.max(this.top, this.speed);
     const airborne = contacts.length === 0;
     this.gain += ((airborne ? (this.speed - before) / TICK : 0) - this.gain) * 0.08;
 
@@ -195,6 +205,32 @@ export class Game {
     }
   }
 
+  /** One tick of physics. A moving ramp is ridden in its own frame, where it stands still. */
+  move() {
+    const mover = this.state === 'running' ? this.map.moverAt?.(this.pos) : null;
+    this.moving = !!mover;
+    if (!mover) return airTick(this.map.brushes, this, this.yaw, this.key);
+    const from = mover.shift(this.ticks - 1);
+    const to = mover.shift(this.ticks);
+    const drift = add(to, from, -1).map((c) => c / TICK);
+    this.pos = add(this.pos, from, -1);
+    this.vel = add(this.vel, drift, -1);
+    const contacts = airTick(mover.brushes, this, this.yaw, this.key);
+    this.pos = add(this.pos, to);
+    this.vel = add(this.vel, drift);
+    return contacts;
+  }
+
+  /** Picks up any ring the player flies through. */
+  collect() {
+    this.map.rings.forEach((ring, i) => {
+      if (this.rings.has(i) || Math.abs(ring[0] - this.pos[0]) > RING_REACH || Math.abs(ring[2] - this.pos[2]) > RING_REACH) return;
+      if (Math.hypot(...add(ring, this.pos, -1)) > RING_REACH) return;
+      this.rings.add(i);
+      this.onEvent('ring', { index: i, count: this.rings.size });
+    });
+  }
+
   /** Has the player crashed or run out of speed, with a ramp to go back to? */
   isStuck(before) {
     if (this.map.ramps ? this.stage < 0 : !this.saves.length) return false;
@@ -216,12 +252,13 @@ export class Game {
   finish() {
     this.state = 'finished';
     this.track.push(...this.pos.map(Math.round));
-    this.onEvent('finish', { time: this.time, falls: this.falls });
+    this.onEvent('finish', { time: this.time, falls: this.falls, top: this.top, rings: this.rings.size });
   }
 
   /** Progress, falls and the finish on maps that mark them with volumes. */
   follow() {
     const { map } = this;
+    if (map.rings) this.collect();
     for (const push of map.pushes) {
       const room = push.speed - dot(this.vel, push.dir);
       if (room > 0 && inside(push, this.pos)) this.vel = add(this.vel, push.dir, Math.min(room, push.rate ?? room));
@@ -242,7 +279,7 @@ export class Game {
     }
     this.riding = this.rampNormal ? this.riding + 1 : 0;
     const since = this.ticks - (this.saves.at(-1)?.ticks ?? -Infinity);
-    if (this.riding >= SAVE_AFTER && !this.crash && since >= SAVE_EVERY && this.ticks - this.respawnedAt > 100 && this.speed > 300) {
+    if (this.riding >= SAVE_AFTER && !this.moving && !this.crash && since >= SAVE_EVERY && this.ticks - this.respawnedAt > 100 && this.speed > 300) {
       this.saves.push({ pos: this.pos, vel: this.vel, yaw: this.yaw, ticks: this.ticks });
       if (this.saves.length > 8) this.saves.shift();
     }

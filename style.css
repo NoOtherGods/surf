@@ -32,7 +32,7 @@ section{position:absolute}
 #intro p:empty{display:none}
 #intro #best{font-size:17px;font-weight:500}
 body:not([data-state=ready]):not([data-state=loading]) #intro,[data-state=ready] #speedo,[data-state=ready] #clock,[data-state=loading] #hud,[data-state=loading] #speedo,[data-state=finished] #speedo,[data-state=finished] #meter,[data-state=finished] #clock{visibility:hidden}
-#result,#panel,#levels{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;background:var(--paper);color:var(--ink);border-radius:20px;padding:24px;touch-action:pan-y}
+#result,#panel,#levels,#locker{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;background:var(--paper);color:var(--ink);border-radius:20px;padding:24px;touch-action:pan-y}
 #result{text-align:center}
 #result p{margin:0}
 #verdict{font-weight:700;font-size:20px}
@@ -52,7 +52,7 @@ input{accent-color:var(--hot);width:22px;height:22px;margin:2px 0;flex:none}
 #code-form button{border:0;border-radius:10px;padding:0 16px;background:var(--ink);color:var(--paper);font:inherit;font-weight:700}
 #record-status{margin:4px 0 0;font-size:15px}
 #record-status:empty{display:none}
-#close,#levels-close{position:sticky;bottom:0}
+#close,#levels-close,#locker-close{position:sticky;bottom:0}
 #by{display:none}
 [data-map=utopia] #intro #by{display:block;font-size:15px;font-weight:500}
 [data-map=utopia] #intro h1{visibility:hidden}
@@ -67,12 +67,13 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 :is([data-map=utopia],[data-theme=arcadia],[data-theme=nightline],[data-theme=ember]) #dots i.on{background:#fff3e0}
 #hint b{display:block;font-size:1.15em}
 :is([data-theme=arcadia],[data-theme=nightline],[data-theme=ember]) #intro h1{color:#fff3e0;text-shadow:0 0 12px #2d0f33}
-#open-levels{pointer-events:auto;margin-top:10px;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+#menu{display:flex;gap:10px;margin-top:10px}
+#menu button{pointer-events:auto;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-size:19px;font-weight:700;cursor:pointer}
 .plain{min-height:44px;margin-top:6px;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 #next:not([hidden])+#again{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);margin-top:10px}
-#levels h2{font-size:28px;line-height:1.1;margin:0}
-#levels h3{font-size:20px;margin:20px 0 2px}
-#levels p{margin:0 0 8px;font-size:16px}
+#levels h2,#locker h2{font-size:28px;line-height:1.1;margin:0}
+#levels h3,#locker h3{font-size:20px;margin:20px 0 2px}
+#levels p,#locker p{margin:0 0 8px;font-size:16px}
 .course{display:block;width:100%;min-height:52px;margin-top:8px;padding:8px 14px;border:0;border-radius:12px;background:#3a123014;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .course b,.course span{display:block}
 .course span{font-size:15px}
@@ -89,3 +90,16 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 #won{font-weight:700;font-size:18px}
 /* Opened from the home screen, iPhones can leave a strip the height of the status bar unless told the full height. */
 @media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}body{bottom:auto}}
+#goals{list-style:none;margin:14px 0 0;padding:0;text-align:left}
+#goals:empty{display:none}
+#goals li{display:flex;align-items:center;gap:10px;min-height:32px;font-weight:700}
+#goals li::before{content:"";flex:none;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 2px #3a123080}
+#goals li.met::before{background:var(--sea) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 10.5l3.5 3.5L15 7'/%3E%3C/svg%3E");box-shadow:none}
+#earned{margin-top:10px!important;font-size:16px}
+#earned:empty{display:none}
+.pips{position:absolute;right:8px;bottom:30px;display:flex;gap:3px}
+.pips i{width:7px;height:7px;border-radius:2px;box-shadow:inset 0 0 0 1.5px currentColor}
+.pips i.met{background:currentColor}
+.grid .item{--tile:#3a123014;--on:var(--ink);min-height:96px}
+.item .swatch{display:block;height:26px;border-radius:7px;box-shadow:inset 0 0 0 1px #3a123040}
+.item.here{outline:3px solid var(--hot);outline-offset:1px}

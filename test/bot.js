@@ -43,6 +43,8 @@ export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90,
 }
 
 /** The same kind of player on Arcadia, following its path. sides: -1 or 1 for each ridge ridden, in order. */
+const RIDES = ['ridge', 'lanes', 'valley'];
+
 /** Sides a rider would pick: a ridge is left on the side it was joined, and curves allow a change. */
 export function naturalSides(pieces, choice) {
   let side = -1;
@@ -51,7 +53,7 @@ export function naturalSides(pieces, choice) {
   const sides = [];
   for (const p of pieces) {
     if (p.type === 'curve') after = true;
-    if (p.type !== 'ridge' && p.type !== 'lanes') continue;
+    if (!RIDES.includes(p.type)) continue;
     if (after) side = (choice >> n++ % 5) & 1 ? 1 : -1;
     after = false;
     sides.push(side);
@@ -69,9 +71,13 @@ export function playHalls(map, { sides = [], limit = 90, delay = 0, wobble = 0, 
   const slope = Math.tan((52 * Math.PI) / 180);
   let ridges = 0;
   const lane = pieces.map((p) => {
-    if (p.type !== 'ridge' && p.type !== 'lanes') return 0;
+    if (!RIDES.includes(p.type)) return 0;
     const side = sides[ridges++] ?? -1;
-    return p.type === 'lanes' ? p.lanes[side > 0 ? 1 : 0] - (side * p.face) / slope / 2 : (side * p.face) / slope / 2;
+    if (p.type === 'lanes') {
+      const k = side > 0 ? 1 : 0;
+      return p.lanes[k] - (side * p.face * (p.slim === k ? 0.6 : 1)) / slope / 2;
+    }
+    return (side * p.face * (1 + (p.taper ?? 1)) * 0.5) / slope / 2;
   });
   const queue = [];
   let rate = 0;
@@ -94,7 +100,10 @@ export function playHalls(map, { sides = [], limit = 90, delay = 0, wobble = 0, 
     const back = path[Math.max(0, j - 1)];
     const t = Math.min(1, Math.max(0, (near.at + ahead - back.at) / Math.max(1, path[j].at - back.at)));
     const a = spot(j - 1);
-    const target = add(a, add(spot(j), a, -1), t);
+    let target = add(a, add(spot(j), a, -1), t);
+    // Aim for where a moving ramp will be.
+    const mover = map.moverAt?.(target, 500);
+    if (mover) target = add(target, mover.shift(game.ticks + ahead / Math.max(300, game.speed) / TICK));
     let want = yawOf(add(target, game.pos, -1));
     if (game.rampNormal) {
       // Too low: turn into the ramp to climb.

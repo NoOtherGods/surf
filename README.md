@@ -54,7 +54,10 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/route.js`: the line the optional guide shows
 - `src/levels.js`: the campaign, 36 levels in four worlds, each a one-line recipe
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world
-- `src/campaign.js`: which levels are open, medals
+- `src/campaign.js`: which levels are open, medals, goals and stars
+- `src/unlocks.js`: knives, gloves and streaks, and what they cost
+- `src/effects.js`: speed streaks and sparks
+- `src/sound.js`: all sound and music, made in the browser
 - `scripts/bake.mjs`: tunes each level until a bot rides it cleanly and writes `src/baked.js` (run it after changing a recipe)
 - `src/hands.js`: the hands and butterfly knife, built from code
 - `src/camera.js`: automatic up and down look

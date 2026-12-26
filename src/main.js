@@ -1,6 +1,7 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel } from './levels.js';
-import { medal, nextLevel, nextMedal, openLevels } from './campaign.js';
+import { ALL_STARS, addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf } from './campaign.js';
+import { LOCKER, chosen, newlyOpen, nextOpen } from './unlocks.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
 import { Game, GHOST_EVERY } from './game.js';
@@ -31,28 +32,24 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, music: true, wear: {}, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', learned: false, ...load('prefs', {}) };
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
 /** A course that ships with the game. */
 const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : buildLevel(id));
 const levelOf = (id) => LEVELS.find((l) => l.id === id);
 let map = course(prefs.course) ?? course('sunset');
 // Times are kept per course and per control mode.
-const bestKey = () => (map.id === 'sunset' ? '' : map.id + '.') + prefs.mode;
+// The campaign's levels were rebuilt once, so their older ghosts no longer fit.
+const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? '.2.' : '.')) + prefs.mode;
 const bests = {};
 const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
-// Every level's best in either control mode, kept apart from the ghosts so the
-// level list does not have to read them all.
-const times = load('times', {});
-for (const mode of ['one', 'pro']) {
-  const early = load('best3.arcadia.' + mode, null)?.time; // from before there was a campaign
-  if (early && !(times.arcadia <= early)) times.arcadia = early;
-}
+// What has been achieved in every level, in either control mode.
+const results = load('results', null) ?? Object.fromEntries(Object.keys(load('times', {})).map((id) => [id, { done: true }]));
+if (load('best3.arcadia.one', null) || load('best3.arcadia.pro', null)) results.arcadia ??= { done: true };
 const sound = new Sound();
 const view = new View($('view'), map);
 let dots = [];
 let splits = [];
-let topSpeed = 0;
 let paused = false;
 let lastContact = -1;
 let splitTimer = 0;
@@ -74,7 +71,6 @@ const game = new Game(map, (event, data) => {
   record(event, data);
   if (event === 'restart') {
     splits = [];
-    topSpeed = 0;
     lastContact = -1;
     $('split').textContent = '';
     showState();
@@ -83,15 +79,23 @@ const game = new Game(map, (event, data) => {
     showState();
     view.hands.draw();
     if (map.id === 'tutorial') lesson(0);
-    else if (levelOf(map.id)) hint(times[map.id] ? '' : levelOf(map.id).tip ?? '');
+    else if (levelOf(map.id)) hint(results[map.id]?.time ? '' : levelOf(map.id).tip ?? '');
     else teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
     if (game.time - lastContact > 0.3) buzz(12);
     lastContact = game.time;
+    sound.land(game.landed.flight, game.landed.lost);
+    if (game.landed.flight > 0.5) buzz(25);
+  } else if (event === 'ring') {
+    buzz(15);
+    sound.ring(data.count);
+    $('split').textContent = `Ring ${data.count} of ${map.rings.length}`;
+    splitTimer = 1.2;
   } else if (event === 'stage') {
     stage(data);
   } else if (event === 'fall') {
     buzz(40);
+    sound.fall();
     if (map.id === 'tutorial') lesson(game.stage, true);
     else if (!prefs.learned && map.id === 'sunset') hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
   } else if (event === 'rescue') {
@@ -104,7 +108,7 @@ const game = new Game(map, (event, data) => {
 });
 
 function record(event, data) {
-  if (event === 'launch' && prefs.code && canRecord) {
+  if (event === 'launch' && canRecord) {
     recorder.start(game, {
       map: map.id, mode: prefs.mode, sens: prefs.sens, flick: prefs.flick, rescue: game.rescue, guide: prefs.guide,
       touch: matchMedia('(pointer: coarse)').matches,
@@ -183,7 +187,7 @@ function lesson(n, fell = false) {
   hint(prefs.mode === 'pro' ? `${words} Hold ${keyFor(Math.max(0, n))}.` : words, `${Math.max(0, n) + 1}. ${title}`);
 }
 
-function finish({ time, falls }) {
+function finish({ time, falls, top, rings }) {
   const old = getBest();
   const record = !old || time < old.time;
   if (record) {
@@ -192,9 +196,25 @@ function finish({ time, falls }) {
   }
   const level = levelOf(map.id);
   $('won').replaceChildren();
+  $('goals').replaceChildren();
+  $('earned').textContent = '';
   if (level) {
-    if (!(times[map.id] <= time)) times[map.id] = time;
-    save('times', times);
+    const before = starsOf(results);
+    const had = results[map.id];
+    results[map.id] = addRun(map.id, had, { time, falls, top, rings });
+    save('results', results);
+    const after = starsOf(results);
+    $('goals').replaceChildren(...goalsOf(map.id).map((g, i) => {
+      const li = document.createElement('li');
+      li.className = results[map.id].goals[i] ? 'met' : '';
+      li.textContent = g.text + (g.met({ time, falls, top, rings }) && !had?.goals?.[i] ? ', done!' : '');
+      return li;
+    }));
+    const opened = newlyOpen(before, after);
+    const ahead = nextOpen(after);
+    $('earned').textContent = opened.length
+      ? `Unlocked: ${opened.map((i) => i.name).join(', ')}. Find it in the locker.`
+      : `${after > before ? `+${after - before} stars. ` : ''}${ahead ? `${ahead.stars - after} more for ${ahead.name}.` : ''}`;
     const won = medal(map.id, time);
     const up = nextMedal(map.id, time);
     $('won').append(badge(won), `${won[0].toUpperCase()}${won.slice(1)} medal${up ? `, ${up.name} at ${up.time.toFixed(2)}` : ''}`);
@@ -208,9 +228,10 @@ function finish({ time, falls }) {
       ? `New best, by ${(old.time - time).toFixed(2)} s`
       : `${(time - old.time).toFixed(2)} s off your best`;
   $('final').textContent = time.toFixed(2);
-  $('detail').textContent = `Top speed ${Math.round(topSpeed)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
+  $('detail').textContent = `Top speed ${Math.round(top)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
   $('next').hidden = !following();
   document.exitPointerLock?.();
+  sound.finish(level ? medal(map.id, time) === 'gold' : record);
   buzz([20, 40, 60]);
   showState();
 }
@@ -221,7 +242,7 @@ function badge(name) {
   return dot;
 }
 
-const done = (id) => times[id] != null;
+const done = (id) => !!results[id]?.done;
 const following = () => nextLevel(map.id, done);
 
 function showLevels(open) {
@@ -232,8 +253,7 @@ function showLevels(open) {
   document.exitPointerLock?.();
   $('panel').hidden = true;
   const playable = openLevels(done);
-  const golds = LEVELS.filter((l) => medal(l.id, times[l.id]) === 'gold').length;
-  $('tally').textContent = `${LEVELS.filter((l) => times[l.id] != null).length} of ${LEVELS.length} finished, ${golds} gold`;
+  $('tally').textContent = `${LEVELS.filter((l) => done(l.id)).length} of ${LEVELS.length} finished, ${starsOf(results)} of ${ALL_STARS} stars`;
   $('worlds').replaceChildren(
     ...WORLDS.map((world, w) => {
       const box = document.createElement('div');
@@ -241,19 +261,25 @@ function showLevels(open) {
       const grid = document.createElement('div');
       grid.className = 'grid';
       for (const level of LEVELS.filter((l) => l.world === w)) {
-        const time = times[level.id];
+        const { time, goals } = results[level.id] ?? {};
         const button = document.createElement('button');
         button.id = 'map-' + level.id;
         button.disabled = !playable.has(level.id);
         const name = document.createElement('span');
         name.textContent = `${level.n}. ${level.name}`;
         const state = document.createElement('small');
-        state.textContent = time != null ? time.toFixed(2) : button.disabled ? 'Locked' : 'New';
+        state.textContent = time != null ? time.toFixed(2) : button.disabled ? 'Locked' : done(level.id) ? 'Rebuilt' : 'New';
         button.append(name, state);
+        if (goals) {
+          const pips = document.createElement('span');
+          pips.className = 'pips';
+          for (const met of goals) pips.append(Object.assign(document.createElement('i'), { className: met ? 'met' : '' }));
+          button.append(pips);
+        }
         const won = medal(level.id, time);
         if (won) {
           button.append(badge(won));
-          button.setAttribute('aria-label', `${level.name}, ${time.toFixed(2)}, ${won} medal`);
+          button.setAttribute('aria-label', `${level.name}, ${time.toFixed(2)}, ${won} medal, ${goals.filter(Boolean).length} of 3 goals`);
         }
         button.addEventListener('click', () => pick(level.id));
         grid.append(button);
@@ -268,6 +294,57 @@ function showLevels(open) {
   );
   for (const b of $('levels').querySelectorAll('[id^=map-]')) b.classList.toggle('here', b.id === 'map-' + map.id);
   $('levels').querySelector('.here')?.scrollIntoView({ block: 'center' });
+}
+
+/** Dresses the hands and the streaks in whatever is chosen. */
+function wear() {
+  const stars = starsOf(results);
+  view.hands.wear({ ...chosen('knife', prefs.wear.knife, stars), ...chosen('gloves', prefs.wear.gloves, stars) });
+  view.effects.setColours(chosen('trail', prefs.wear.trail, stars).colours);
+}
+
+function showLocker(open) {
+  paused = open;
+  $('locker').hidden = !open;
+  input.clear();
+  if (!open) return;
+  const stars = starsOf(results);
+  const ahead = nextOpen(stars);
+  $('stars').textContent = `${stars} stars. ${ahead ? `${ahead.stars - stars} more for ${ahead.name}. ` : ''}Medals give up to 3 a level, and each goal gives 1.`;
+  $('slots').replaceChildren(
+    ...Object.entries(LOCKER).map(([slot, { title, items }]) => {
+      const box = document.createElement('div');
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      const wearing = chosen(slot, prefs.wear[slot], stars);
+      for (const item of items) {
+        const button = document.createElement('button');
+        button.className = `item${item === wearing ? ' here' : ''}`;
+        button.id = `wear-${item.id}`;
+        button.disabled = item.stars > stars;
+        const swatch = document.createElement('i');
+        swatch.className = 'swatch';
+        const colours = item.blade ? [...item.blade, item.grip] : item.glove ? [item.glove, item.trim, item.sleeve] : item.colours;
+        swatch.style.background = colours.length > 1 ? `linear-gradient(90deg,${colours.join()})` : colours[0];
+        const name = document.createElement('span');
+        name.textContent = item.name;
+        const state = document.createElement('small');
+        state.textContent = button.disabled ? `${item.stars} stars` : item === wearing ? 'In use' : 'Use';
+        button.append(swatch, name, state);
+        button.addEventListener('click', () => {
+          prefs.wear = { ...prefs.wear, [slot]: item.id };
+          save('prefs', prefs);
+          wear();
+          const at = $('locker').scrollTop;
+          showLocker(true);
+          $('locker').scrollTop = at;
+        });
+        grid.append(button);
+      }
+      box.append(Object.assign(document.createElement('h3'), { textContent: title }), grid);
+      return box;
+    }),
+  );
 }
 
 function pick(id) {
@@ -287,6 +364,7 @@ function applyPrefs() {
   $('flick').value = prefs.flick;
   $('flick-out').textContent = prefs.flick > 1 ? `up to ${prefs.flick}×` : 'Off';
   sound.enabled = prefs.sound;
+  sound.music = $('music').checked = prefs.music;
   $('mode-' + prefs.mode).checked = true;
   $('sens').value = prefs.sens;
   $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
@@ -301,10 +379,10 @@ function applyPrefs() {
 }
 
 function showCourse() {
-  $('dots').innerHTML = '<i></i>'.repeat(map.sections);
+  $('dots').innerHTML = '<i></i>'.repeat(Math.min(14, map.sections));
   dots = [...$('dots').children];
   document.body.dataset.map = map.id;
-  document.body.dataset.theme = map.theme ?? '';
+  document.body.dataset.theme = sound.theme = map.theme ?? '';
 }
 
 let loaded = null; // the converted utopia, once fetched
@@ -358,7 +436,7 @@ function showRecording(message) {
   $('record-row').hidden = $('record-status').hidden = !canRecord;
   $('record').checked = !!prefs.code;
   $('code-form').hidden = true;
-  $('record-status').textContent = message ?? (prefs.code ? 'Every run on this device is saved for analysis.' : '');
+  $('record-status').textContent = message ?? (prefs.code ? 'Every run on this device is sent for analysis.' : 'Off. Your last few runs stay on this device, and are only sent if you turn this on.');
 }
 
 async function useCode(code) {
@@ -383,7 +461,6 @@ $('record').addEventListener('change', (e) => {
     return;
   }
   prefs.code = uploader.code = '';
-  recorder.stop();
   uploader.clear();
   if (map.id === 'utopia' || wanted === 'utopia') chooseCourse('sunset');
   loaded = null;
@@ -407,7 +484,7 @@ document.addEventListener('visibilitychange', () => {
 
 function openPanel(open) {
   paused = open;
-  $('levels').hidden = true;
+  $('levels').hidden = $('locker').hidden = true;
   $('panel').hidden = !open;
   if (open) document.exitPointerLock?.();
   input.clear();
@@ -418,6 +495,8 @@ $('again').addEventListener('click', restart);
 $('next').addEventListener('click', () => chooseCourse(following().id));
 $('open-levels').addEventListener('click', () => showLevels(true));
 $('all-levels').addEventListener('click', () => showLevels(true));
+$('open-locker').addEventListener('click', () => showLocker(true));
+$('locker-close').addEventListener('click', () => showLocker(false));
 $('levels-close').addEventListener('click', () => showLevels(false));
 $('settings').addEventListener('click', () => openPanel($('panel').hidden));
 $('close').addEventListener('click', () => openPanel(false));
@@ -437,7 +516,7 @@ $('flick').addEventListener('input', (e) => {
   prefs.flick = Number(e.target.value);
   applyPrefs();
 });
-for (const k of ['sound', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
+for (const k of ['sound', 'music', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k] = e.target.checked;
     applyPrefs();
@@ -446,7 +525,7 @@ for (const k of ['sound', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
 }
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'Escape' && paused) $('levels').hidden ? openPanel(false) : showLevels(false);
+  if (e.code === 'Escape' && paused) !$('levels').hidden ? showLevels(false) : !$('locker').hidden ? showLocker(false) : openPanel(false);
   if (paused || e.target.closest?.('button')) return;
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyE') game.checkpoint();
@@ -500,7 +579,6 @@ function frame(now) {
         recorder.after(game);
         if (game.teleported) previous = game.pos;
       }
-      if (game.state === 'running') topSpeed = Math.max(topSpeed, game.speed);
     }
   }
 
@@ -513,15 +591,16 @@ function frame(now) {
   $('padA').classList.toggle('on', input.keys === -1);
   $('padD').classList.toggle('on', input.keys === 1);
   if (++frames % 4) return; // the rest is readable at 15 Hz
-  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal);
+  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running');
   put('time', game.time.toFixed(2));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);
-  dots.forEach((d, i) => d.classList.toggle('on', i <= game.stage));
+  dots.forEach((d, i) => d.classList.toggle('on', (i + 1) / dots.length <= (game.stage + 1) / map.sections));
   if (prefs.fps) put('meter', `${view.fps} fps, ${view.canvas.width} × ${view.canvas.height}`);
 }
 
 applyPrefs();
+wear();
 showCourse();
 showRecording();
 showState();
@@ -534,7 +613,10 @@ if (prefs.code && canRecord && prefs.course === 'utopia') chooseCourse('utopia')
 
 const linked = location.hash.match(/^#track-([a-z0-9]+)$/);
 if (linked && canRecord) {
-  // Drop the code from the address so sharing the page doesn't share it.
-  history.replaceState(null, '', location.pathname);
+  // Drop the code from the address so sharing the page doesn't share it. But an
+  // iPhone's home screen app only knows the address it was added from, so in
+  // Safari the code stays, and the manifest, which would override it, goes.
+  if (navigator.standalone === false) document.querySelector('link[rel=manifest]').remove();
+  else history.replaceState(null, '', location.pathname);
   useCode(linked[1]);
 }

@@ -36,14 +36,17 @@
   <p id="prompt">Loading the course…</p>
   <p id="best"></p>
   <p id="by">surf_utopia by Panzerhandschuh</p>
-  <button id="open-levels">Levels</button>
+  <div id="menu"><button id="open-levels">Levels</button><button id="open-locker">Locker</button></div>
 </section>
 
 <section id="result" hidden>
   <p id="won"></p>
+
   <p id="verdict"></p>
   <strong id="final"></strong>
   <p id="detail"></p>
+  <ul id="goals"></ul>
+  <p id="earned"></p>
   <button id="next" class="main" hidden>Next level</button>
   <button id="again" class="main">Surf again</button>
   <button id="all-levels" class="plain">All levels</button>
@@ -62,6 +65,13 @@
   <button id="levels-close" class="main">Close</button>
 </section>
 
+<section id="locker" role="dialog" aria-label="Locker" hidden>
+  <h2>Locker</h2>
+  <p id="stars"></p>
+  <div id="slots"></div>
+  <button id="locker-close" class="main">Done</button>
+</section>
+
 <section id="panel" role="dialog" aria-label="Settings" hidden>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="mode" id="mode-one" value="one"><span><b>One thumb</b>Drag to turn. The game presses A and D.</span></label>
@@ -72,6 +82,7 @@
   <label class="row" for="flick"><span>Flick boost for fast swipes</span><output id="flick-out"></output></label>
   <input type="range" id="flick" min="1" max="4" step="0.25">
   <label class="row" for="sound"><span>Wind and ramp sound</span><input type="checkbox" id="sound"></label>
+  <label class="row" for="music"><span>Music</span><input type="checkbox" id="music"></label>
   <label class="row" for="ghost"><span>Race my best run</span><input type="checkbox" id="ghost"></label>
   <label class="row" for="rescue"><span>Rescue me when I crash or stall</span><input type="checkbox" id="rescue"></label>
   <label class="row" for="guide"><span>Show the way</span><input type="checkbox" id="guide"></label>

@@ -140,10 +140,11 @@ export class Hands {
     const glove = lambert(GLOVE);
     const trim = lambert(TRIM);
     const sleeve = lambert(SLEEVE);
-    const steel = new THREE.MeshPhongMaterial({ color: '#c9d3dc', specular: '#ffffff', shininess: 60, flatShading: true });
+    const steel = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#ffffff', shininess: 60, flatShading: true });
     const grip = new THREE.MeshPhongMaterial({ color: '#8b93a3', specular: '#ffe2b0', shininess: 40 });
     const dark = lambert('#2b2233');
 
+    this.paint = { glove, trim, sleeve, steel, grip };
     this.right = this.fist(glove, trim, sleeve);
     this.left = this.open(glove, trim, sleeve);
     this.knife = this.balisong(steel, grip, dark);
@@ -227,7 +228,9 @@ export class Hands {
     this.blade = new THREE.Group();
     const s = new THREE.Shape();
     s.moveTo(-0.85, -0.5).lineTo(0.85, -0.5).lineTo(0.8, 1.2).lineTo(0.95, 1.6).lineTo(0.95, 6.4).quadraticCurveTo(0.7, 8.6, -0.75, 10.4).lineTo(-0.7, 7).lineTo(-0.85, 1.4).lineTo(-0.85, -0.5);
-    this.blade.add(solid([extrude(s, 0.16)], steel));
+    this.edge = solid([extrude(s, 0.16)], steel);
+    this.blade.add(this.edge);
+    this.wear();
     this.safe = handle(grip, dark);
     this.bite = handle(grip, dark);
     this.safe.position.x = 0.62;
@@ -235,6 +238,27 @@ export class Hands {
     g.add(this.blade, this.safe, this.bite);
     g.position.y = 4.6;
     return g;
+  }
+
+  /** Puts on a knife and a pair of gloves from the locker. The blade fades through its colours, base to tip. */
+  wear({ blade = ['#c9d3dc'], grip = '#8b93a3', shine = false, glove = GLOVE, trim = TRIM, sleeve = SLEEVE } = {}) {
+    const paint = this.paint;
+    paint.grip.color.set(grip);
+    paint.glove.color.set(glove);
+    paint.trim.color.set(trim);
+    paint.sleeve.color.set(sleeve);
+    paint.steel.emissive.set(shine ? '#4a3a3a' : '#000000');
+    const p = this.edge.geometry.attributes.position;
+    const stops = blade.map((c) => new THREE.Color(c));
+    const c = new THREE.Color();
+    const out = [];
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.max(0, Math.min(0.9999, (p.getY(i) + 0.5) / 10.9)) * (stops.length - 1);
+      const k = Math.floor(t);
+      c.copy(stops[k]).lerp(stops[Math.min(k + 1, stops.length - 1)], t - k);
+      out.push(c.r, c.g, c.b);
+    }
+    this.edge.geometry.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
   }
 
   resize(aspect) {
