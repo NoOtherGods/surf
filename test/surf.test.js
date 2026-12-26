@@ -133,7 +133,7 @@ test('landing on a ramp does not jolt the camera', () => {
     tick.call(this, input);
     const flying = this.state === 'running' && !this.rampNormal;
     const land = flying ? predictLanding(map.brushes, this.pos, this.vel) : null;
-    views.push({ pitch: camera.update({ state: this.state, pos: this.pos, vel: this.vel, land }, 0.01), ramp: !!this.rampNormal });
+    views.push({ pitch: camera.update({ state: this.state, pos: this.pos, vel: this.vel, land, flying }, 0.01), ramp: !!this.rampNormal });
   };
   try {
     playRun(map);
@@ -152,4 +152,23 @@ test('landing on a ramp does not jolt the camera', () => {
   for (let i = 1; i < views.length; i++) {
     assert.ok(Math.abs(deg(views[i].pitch - views[i - 1].pitch)) / 0.01 < 25);
   }
+});
+
+test('releasing upwards keeps the view up until the peak', () => {
+  const ramp = map.ramps[1];
+  const pos = ramp.at(ramp.len + 40);
+  const camera = new AutoPitch();
+  camera.pitch = 0;
+  let vel = [ramp.axisDir[0] * 950, 480, ramp.axisDir[2] * 950];
+  let p = pos;
+  let last = camera.pitch;
+  while (vel[1] > 0) {
+    const land = predictLanding(map.brushes, p, vel);
+    const pitch = camera.update({ state: 'running', pos: p, vel, land, flying: true }, 0.01);
+    assert.ok(pitch >= last - 1e-9);
+    last = pitch;
+    p = p.map((c, i) => c + vel[i] * 0.01);
+    vel = [vel[0], vel[1] - 8, vel[2]];
+  }
+  assert.ok(last > 0.08, `only looked up ${last}`);
 });

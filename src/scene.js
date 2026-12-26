@@ -263,7 +263,7 @@ export class View {
     const flying = game.state === 'running' && !game.rampNormal;
     const land = flying ? predictLanding(this.map.brushes, pos, game.vel) : null;
 
-    const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land }, dt);
+    const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying }, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
     this.roll += ((this.calm ? 0 : game.rampNormal ? -game.key * 0.03 : 0) - this.roll) * ease(2.5);
     this.fovKick += ((this.calm ? 0 : Math.min(12, speed / 160)) - this.fovKick) * ease(3);
