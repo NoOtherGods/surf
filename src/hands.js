@@ -14,9 +14,9 @@ const SLEEVE = '#0c8c94';
 // in centimetres. tip, turn and roll bend the wrist, in radians.
 const REST = { blade: 0, bite: 0, spin: 0, open: 0, wave: 0, x: 0, y: 0, z: 0, tip: 0, turn: 0, roll: 0 };
 const ANGLES = ['blade', 'bite', 'spin'];
-const clip = (hold, keys) => ({ hold, keys: keys.map(([t, pose]) => [t, { ...REST, ...pose }]) });
+const clip = (keys) => ({ keys: keys.map(([t, pose]) => [t, { ...REST, ...pose }]) });
 
-const DRAW = clip(null, [
+const DRAW = clip([
   [0, { blade: 1, bite: 4, spin: -0.5, open: 0.6, x: 4, y: -14, tip: 0.7, turn: -1.1, roll: -1.1 }],
   [0.2, { blade: 1, bite: 3.6, spin: -0.3, open: 0.8, wave: 0.6, x: 0, y: -2, z: 2, tip: 0.3, turn: -0.9, roll: -0.9 }],
   [0.36, { blade: 0.1, bite: 2.7, spin: 0, open: 1, wave: 1, x: -2.5, y: 3.5, z: 3, tip: -0.35, turn: 0.2, roll: 0.75 }],
@@ -26,23 +26,32 @@ const DRAW = clip(null, [
   [1.05, {}],
 ]);
 
-// Held up and turned over while riding a ramp: a rollover, then show both
-// sides. It stays on the last pose, and after a while does another flourish.
-const SHOW = { x: -3, y: 4, z: 4, tip: -0.1, turn: 0.45, roll: 0.55 };
-const INSPECT = clip(SHOW, [
-  [0, {}],
-  [0.2, { bite: -0.35, open: 0.6, wave: 0.5, x: 0.5, y: -1.5, z: 1, tip: 0.3, turn: -0.4, roll: -0.5 }],
-  [0.42, { blade: 0.35, bite: -1.25, spin: 0.5, open: 1, wave: 1, x: -3, y: 4.5, z: 3, tip: -0.4, turn: -0.9, roll: 0.55 }],
-  [0.6, { blade: 0.95, bite: -2, spin: 1.15, open: 1, wave: 1, x: -4, y: 6, z: 4, tip: -0.1, turn: -0.2, roll: 0.95 }],
-  [0.78, { blade: 0.5, bite: -2.9, spin: 1.8, open: 1, wave: 1, x: -2.5, y: 4, z: 4, tip: 0.4, turn: 0.7, roll: 0.2 }],
-  [0.94, { blade: 0, bite: -3.8, spin: 2, open: 0.5, wave: 0.4, x: -2, y: 5.4, z: 4, tip: -0.3, turn: 0.9, roll: -0.1 }],
-  [1.06, { bite: -4, spin: 2, ...SHOW, y: 2.4, tip: 0.25, turn: 0.3, roll: 0.85 }],
-  [1.35, { bite: -4, spin: 2, ...SHOW }],
-]);
-const AGAIN = 3.4; // seconds of holding before the next flourish
+// Now and then in the air: fold the knife shut, flip it open, then show one
+// side and the other. Every move eases to a stop before the next begins, so the
+// eye can follow it, and nothing cuts it short.
+const UP = { x: -4, y: 6, z: 5 };
+const OPEN = { blade: 0, bite: -4 };
+const FLOURISH = {
+  steady: true,
+  ...clip([
+    [0, {}],
+    [0.4, { ...UP, open: 0.3, tip: 0.12, turn: -0.3, roll: -0.25 }],
+    [1.05, { ...UP, blade: 1, bite: -2, open: 1, tip: -0.12, turn: 0.1, roll: 0.35 }],
+    [1.35, { ...UP, blade: 1, bite: -2, open: 0.4, tip: -0.12, turn: 0.1, roll: 0.35 }],
+    [2, { ...UP, ...OPEN, open: 0.9, tip: 0.05, turn: 0, roll: -0.15 }],
+    [2.2, { ...UP, ...OPEN, y: 4.5, tip: 0.18, turn: 0, roll: -0.05 }],
+    [2.7, { ...UP, ...OPEN, tip: -0.15, turn: 0.3, roll: 0.6 }],
+    [3.15, { ...UP, ...OPEN, tip: -0.15, turn: 0.3, roll: 0.6 }],
+    [3.75, { ...UP, ...OPEN, tip: -0.05, turn: -0.85, roll: 0.3 }],
+    [4.2, { ...UP, ...OPEN, tip: -0.05, turn: -0.85, roll: 0.3 }],
+    [4.8, OPEN],
+  ]),
+};
+const CHANCE = 0.12; // of a flourish at each take-off, which fills about a fifth of a run
+const TAKEOFF = 0.12; // seconds off the ramp before it counts as flying
 const SETTLE = 0.16; // seconds to blend from one animation into another
 
-function sample({ keys }, t) {
+function sample({ keys, steady }, t) {
   let i = 0;
   while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
   const [t0, a] = keys[i];
@@ -53,8 +62,8 @@ function sample({ keys }, t) {
   const after = keys[Math.min(keys.length - 1, i + 2)][1];
   const out = {};
   for (const k in REST) {
-    const m0 = i === 0 ? 0 : (b[k] - before[k]) / 2;
-    const m1 = i === keys.length - 2 ? 0 : (after[k] - a[k]) / 2;
+    const m0 = steady || i === 0 ? 0 : (b[k] - before[k]) / 2;
+    const m1 = steady || i === keys.length - 2 ? 0 : (after[k] - a[k]) / 2;
     const u2 = u * u;
     const u3 = u2 * u;
     out[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * m1;
@@ -157,7 +166,8 @@ export class Hands {
     this.pose = { ...REST };
     this.from = this.pose;
     this.blend = 1;
-    this.riding = 0; // seconds on a ramp, or below zero since leaving it
+    this.air = 0; // seconds since touching a ramp
+    this.random = Math.random;
     this.sway = 0;
     this.lift = 0;
     this.bump = 0;
@@ -289,33 +299,20 @@ export class Hands {
     this.blend = 1; // it comes from off screen
   }
 
-  /** Inspect the knife on ramps, carry it normally in the air. */
-  animate(onRamp, dt) {
-    // Ramps come with small bumps, so ignore short changes either way.
-    this.riding = onRamp ? Math.max(0, this.riding) + dt : Math.min(0, this.riding) - dt;
+  /** Some take-offs start a flourish, which then plays to its end, landing or not. */
+  animate(flying, dt) {
+    const before = this.air;
+    this.air = flying ? this.air + dt : 0;
     this.t += dt;
-    if (this.clip === DRAW && this.t > DRAW.keys.at(-1)[0]) this.clip = null;
-    if (this.clip === null && this.riding > 0.12) this.play(INSPECT);
-    if (this.clip === INSPECT && this.riding < -0.12) this.play(null);
-
-    let goal = REST;
-    if (this.clip) {
-      const end = this.clip.keys.at(-1)[0];
-      if (this.clip.hold && this.t > end) {
-        // Holding it up: tilt it slowly to catch the light on both sides.
-        const held = this.t - end;
-        const e = Math.min(1, held / 0.5);
-        goal = { ...sample(this.clip, end) };
-        // Turn the wrist over, pause, and turn it back.
-        const over = Math.max(-1, Math.min(1, Math.sin(held * 1.9) * 1.6));
-        goal.turn += over * 0.85 * e;
-        goal.tip += Math.sin(held * 1.9 + 0.6) * 0.28 * e;
-        goal.roll += Math.cos(held * 1.9) * 0.18 * e;
-        goal.y += Math.sin(held * 3.8) * 0.5 * e;
-        goal.wave = 0.12 * e;
-        if (held > AGAIN) this.play(INSPECT);
-      } else goal = sample(this.clip, this.t);
+    if (this.clip && this.t > this.clip.keys.at(-1)[0]) {
+      this.clip = null;
+      // Whole turns look the same as none.
+      for (const k of ANGLES) this.pose[k] -= Math.round(this.pose[k] / 2) * 2;
+      this.from = { ...this.pose };
     }
+    const tookOff = before < TAKEOFF && this.air >= TAKEOFF;
+    if (tookOff && !this.clip && this.random() < CHANCE) this.play(FLOURISH);
+    const goal = this.clip ? sample(this.clip, this.t) : REST;
     this.blend = Math.min(1, this.blend + dt / SETTLE);
     const u = this.blend * this.blend * (3 - 2 * this.blend);
     for (const k in REST) this.pose[k] = this.from[k] + (goal[k] - this.from[k]) * u;
@@ -330,7 +327,7 @@ export class Hands {
     this.sway += (turned - this.sway) * ease(7);
     const riding = !!game.rampNormal;
     this.lift += ((this.calm || riding || game.state !== 'running' ? 0 : Math.max(-1, Math.min(1, -game.vel[1] / 900))) - this.lift) * ease(5);
-    if (!this.calm) this.animate(riding && game.state === 'running', dt);
+    if (!this.calm) this.animate(!riding && game.state === 'running', dt);
     if (riding && !this.wasRiding && !this.calm) this.bump = 1;
     this.wasRiding = riding;
     this.bump *= Math.exp(-6 * dt);

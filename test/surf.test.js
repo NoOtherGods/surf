@@ -13,6 +13,7 @@ import { buildLevel } from '../src/levels.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
+import { Hands } from '../src/hands.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
 import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf } from '../src/campaign.js';
@@ -584,4 +585,33 @@ test('a moving ramp carries its rider and never swallows them', () => {
   Game.prototype.tick = tick;
   assert.ok(run.finished);
   assert.ok(on > 100, `${on} ticks on the moving ramp`);
+});
+
+test('the knife flourish starts in the air, survives landings and fills about a fifth of the time', () => {
+  const hands = new Hands(false);
+  hands.resize(0.6);
+  const step = (flying, seconds) => {
+    for (let i = 0; i < Math.round(seconds * 50); i++) hands.update({ rampNormal: flying ? null : [1, 0, 0], vel: [0, 0, 0], state: 'running' }, 0, 0.02);
+  };
+  const busy = () => hands.clip !== null;
+  hands.random = () => 0;
+  step(false, 3);
+  assert.ok(!busy(), 'not on a ramp');
+  step(true, 0.3);
+  assert.ok(busy(), 'starts in the air');
+  step(false, 3);
+  assert.ok(busy(), 'landing does not stop it');
+  step(false, 3);
+  assert.ok(!busy(), 'and it ends by itself');
+  let seed = 7;
+  hands.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let on = 0;
+  for (let i = 0; i < 4000; i++) {
+    step(true, 0.7);
+    on += busy();
+    step(false, 2);
+    on += busy();
+  }
+  const share = on / 8000;
+  assert.ok(share > 0.12 && share < 0.28, `${share}`);
 });
