@@ -174,7 +174,5 @@ export const LEVELS = WORLDS.flatMap((w, world) =>
 export function buildLevel(id, tune = baked[id]?.tune) {
   const level = LEVELS.find((l) => l.id === id);
   if (!level) return undefined;
-  const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
-  map.rings = baked[id]?.rings ?? [];
-  return map;
+  return buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
 }

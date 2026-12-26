@@ -122,7 +122,6 @@ export class View {
 
     this.addSky();
     this.movers = [];
-    this.rings = [];
     this.world = new THREE.Group();
     this.scene.add(this.world);
     this.addCourse();
@@ -301,24 +300,6 @@ export class View {
       this.world.add(group);
       return { mover, group };
     });
-    this.addRings();
-  }
-
-  /** Rings to fly through, each facing along the course. */
-  addRings() {
-    this.rings = [];
-    const list = this.map.rings ?? [];
-    if (!list.length) return;
-    const shape = new THREE.TorusGeometry(120, 11, 8, 36);
-    const colour = this.map.sky ? '#ffd23c' : '#12e6d2';
-    list.forEach((p) => {
-      const material = new THREE.MeshBasicMaterial({ color: colour, transparent: true, fog: false });
-      const mesh = new THREE.Mesh(shape, material);
-      mesh.position.set(p[0], p[1] + HULL_HEIGHT / 2, p[2]);
-      mesh.rotation.y = this.map.nearest(p).yaw;
-      this.world.add(mesh);
-      this.rings.push({ mesh, gone: 0 });
-    });
   }
 
   /** Sky, sea and haze for the course. */
@@ -338,7 +319,6 @@ export class View {
     this.world.traverse((o) => o.geometry?.dispose());
     this.world.clear();
     this.movers = [];
-    this.rings = [];
     this.map = map;
     this.route = new Route(...routeFor(map.id));
     this.setLook();
@@ -384,13 +364,6 @@ export class View {
     const ticks = game.state === 'ready' ? 0 : game.ticks;
     const land = flying ? this.landingFor(pos, game.vel, ticks) : null;
     for (const { mover, group } of this.movers) group.position.set(...mover.shift(ticks));
-    this.rings.forEach((ring, i) => {
-      ring.gone = game.rings.has(i) ? ring.gone + dt : 0;
-      // A caught ring opens up and fades.
-      ring.mesh.scale.setScalar(1 + ring.gone * 3);
-      ring.mesh.material.opacity = Math.max(0, 1 - ring.gone * 3);
-      ring.mesh.visible = ring.gone < 0.33;
-    });
     this.effects.update(game, pos, dt);
 
     const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying }, dt);

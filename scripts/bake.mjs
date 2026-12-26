@@ -12,7 +12,6 @@ import { naturalSides, playHalls } from '../test/bot.js';
 const EVERY = 20; // ticks between points of the guide line
 const ROUTES = [0, 31, 10, 21]; // which side to take after each curve
 
-const RINGS_EVERY = 7; // seconds
 const LIMIT = 200; // seconds
 
 /** Does the course run into itself anywhere? */
@@ -36,7 +35,7 @@ function ride(map, choice) {
   Game.prototype.tick = function (input) {
     if (this.state !== 'running') return tick.call(this, input);
     tick.call(this, input);
-    steps.push({ pos: this.pos, air: this.flight, moving: this.moving });
+    steps.push(this.pos);
     // The speed on reaching the gap before each move.
     const piece = map.pieces[map.nearest(this.pos).piece];
     const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
@@ -87,22 +86,11 @@ function bake(id) {
     if (!best.falls) break;
   }
   const { quick, tune, falls } = best;
-  if (!quick) return { id, falls, tune, par: null, top: 0, line: [], rings: [] };
-  // Rings hang on the bot's line, in mid air where there is a flight to put them in.
-  const rings = [];
+  if (!quick) return { id, falls, tune, par: null, top: 0, line: [] };
   const { steps } = quick;
-  const count = Math.max(5, Math.min(12, Math.round(quick.time / RINGS_EVERY)));
-  for (let k = 0; k < count; k++) {
-    const from = Math.round(steps.length * (0.09 + (0.84 * k) / count));
-    const part = steps.slice(from, from + Math.round((steps.length * 0.7) / count));
-    const still = part.filter((s) => !s.moving);
-    const pick = still.reduce((m, s) => (s.air > m.air ? s : m), still[0] ?? part[0]);
-    const mid = steps[Math.max(from, steps.indexOf(pick) - (pick.air >> 1))];
-    if (!mid.moving) rings.push(mid.pos.map(Math.round));
-  }
   return {
-    id, falls, tune, rings, par: Math.round(quick.time * 100) / 100, top: Math.round(quick.game.top),
-    line: steps.filter((_, i) => i % EVERY === 0).flatMap((s) => s.pos.map(Math.round)),
+    id, falls, tune, par: Math.round(quick.time * 100) / 100, top: Math.round(quick.game.top),
+    line: steps.filter((_, i) => i % EVERY === 0).flatMap((s) => s.map(Math.round)),
   };
 }
 
@@ -126,7 +114,7 @@ if (process.argv[2] === '--worker') {
         else done(worker.kill());
       };
       worker.on('message', ({ id, falls, ...rest }) => {
-        console.log(id, 'falls', falls, 'par', rest.par, rest.top, 'rings', rest.rings.length, 'tune', rest.tune.curve, rest.tune.step, 'flip', rest.tune.flip);
+        console.log(id, 'falls', falls, 'par', rest.par, rest.top, 'tune', rest.tune.curve, rest.tune.step, 'flip', rest.tune.flip);
         out[id] = rest;
         save(out);
         next();

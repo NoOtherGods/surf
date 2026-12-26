@@ -523,7 +523,7 @@ for (const level of LEVELS) {
     for (const r of runs) assert.ok(r.finished && r.falls <= 1, `finished ${r.finished}, falls ${r.falls}`);
     assert.ok(baked[level.id].par > 30);
     // Somebody has to be able to meet every goal at once: the bot on its best line.
-    const best = runs.map(({ falls, game }) => ({ falls, top: game.top, rings: game.rings.size })).sort((a, b) => b.rings - a.rings || a.falls - b.falls || b.top - a.top)[0];
+    const best = runs.map(({ falls, game }) => ({ falls, top: game.top })).sort((a, b) => a.falls - b.falls || b.top - a.top)[0];
     assert.ok(goalsOf(level.id).every((g) => g.met(best)), JSON.stringify(goalsOf(level.id).map((g) => g.text + ' ' + g.met(best))));
     assert.ok(routeFor(level.id)[0].length > 50);
     for (const a of map.path) {
@@ -562,13 +562,13 @@ test('a shaky player still gets through Arcadia, and its replay matches', () => 
 });
 
 test('goals add up over several runs and earn stars', () => {
-  const { par, top, rings } = baked['w3-1'];
-  const clean = addRun('w3-1', undefined, { time: par * 2, falls: 0, top: 10, rings: 0 });
-  assert.deepEqual(clean.goals, [true, false, false]);
+  const { par, top } = baked['w3-1'];
+  const clean = addRun('w3-1', undefined, { time: par * 2, falls: 0, top: 10 });
+  assert.deepEqual(clean.goals, [true, false]);
   assert.equal(starsOf({ 'w3-1': clean }), 2);
-  const fast = addRun('w3-1', clean, { time: par, falls: 3, top, rings: rings.length });
-  assert.deepEqual(fast.goals, [true, true, true]);
-  assert.equal(starsOf({ 'w3-1': fast }), 6);
+  const fast = addRun('w3-1', clean, { time: par, falls: 3, top });
+  assert.deepEqual(fast.goals, [true, true]);
+  assert.equal(starsOf({ 'w3-1': fast }), 5);
   assert.equal(starsOf({ arcadia: { done: true } }), 0);
 });
 

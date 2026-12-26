@@ -13,7 +13,6 @@ const STALL_SPEED = 250;
 const STALL_WAIT = 100;
 const SAVE_AFTER = 25; // ticks on a ramp before it is worth respawning on
 const SAVE_EVERY = 300; // ticks
-const RING_REACH = 190;
 export const GHOST_EVERY = 5; // ticks between ghost samples
 
 /** One player, one map, fixed ticks. Emits events through onEvent(name, data). */
@@ -45,7 +44,6 @@ export class Game {
     this.key = 0;
     this.gain = 0;
     this.track = [];
-    this.rings = new Set(); // which ones this run has picked up
     this.top = 0; // best speed so far
     this.flight = 0; // ticks since touching anything
     this.moving = false;
@@ -221,16 +219,6 @@ export class Game {
     return contacts;
   }
 
-  /** Picks up any ring the player flies through. */
-  collect() {
-    this.map.rings.forEach((ring, i) => {
-      if (this.rings.has(i) || Math.abs(ring[0] - this.pos[0]) > RING_REACH || Math.abs(ring[2] - this.pos[2]) > RING_REACH) return;
-      if (Math.hypot(...add(ring, this.pos, -1)) > RING_REACH) return;
-      this.rings.add(i);
-      this.onEvent('ring', { index: i, count: this.rings.size });
-    });
-  }
-
   /** Has the player crashed or run out of speed, with a ramp to go back to? */
   isStuck(before) {
     if (this.map.ramps ? this.stage < 0 : !this.saves.length) return false;
@@ -252,13 +240,12 @@ export class Game {
   finish() {
     this.state = 'finished';
     this.track.push(...this.pos.map(Math.round));
-    this.onEvent('finish', { time: this.time, falls: this.falls, top: this.top, rings: this.rings.size });
+    this.onEvent('finish', { time: this.time, falls: this.falls, top: this.top });
   }
 
   /** Progress, falls and the finish on maps that mark them with volumes. */
   follow() {
     const { map } = this;
-    if (map.rings) this.collect();
     for (const push of map.pushes) {
       const room = push.speed - dot(this.vel, push.dir);
       if (room > 0 && inside(push, this.pos)) this.vel = add(this.vel, push.dir, Math.min(room, push.rate ?? room));

@@ -86,11 +86,6 @@ const game = new Game(map, (event, data) => {
     lastContact = game.time;
     sound.land(game.landed.flight, game.landed.lost);
     if (game.landed.flight > 0.5) buzz(25);
-  } else if (event === 'ring') {
-    buzz(15);
-    sound.ring(data.count);
-    $('split').textContent = `Ring ${data.count} of ${map.rings.length}`;
-    splitTimer = 1.2;
   } else if (event === 'stage') {
     stage(data);
   } else if (event === 'fall') {
@@ -187,7 +182,7 @@ function lesson(n, fell = false) {
   hint(prefs.mode === 'pro' ? `${words} Hold ${keyFor(Math.max(0, n))}.` : words, `${Math.max(0, n) + 1}. ${title}`);
 }
 
-function finish({ time, falls, top, rings }) {
+function finish({ time, falls, top }) {
   const old = getBest();
   const record = !old || time < old.time;
   if (record) {
@@ -201,13 +196,13 @@ function finish({ time, falls, top, rings }) {
   if (level) {
     const before = starsOf(results);
     const had = results[map.id];
-    results[map.id] = addRun(map.id, had, { time, falls, top, rings });
+    results[map.id] = addRun(map.id, had, { time, falls, top });
     save('results', results);
     const after = starsOf(results);
     $('goals').replaceChildren(...goalsOf(map.id).map((g, i) => {
       const li = document.createElement('li');
       li.className = results[map.id].goals[i] ? 'met' : '';
-      li.textContent = g.text + (g.met({ time, falls, top, rings }) && !had?.goals?.[i] ? ', done!' : '');
+      li.textContent = g.text + (g.met({ time, falls, top }) && !had?.goals?.[i] ? ', done!' : '');
       return li;
     }));
     const opened = newlyOpen(before, after);
@@ -273,13 +268,13 @@ function showLevels(open) {
         if (goals) {
           const pips = document.createElement('span');
           pips.className = 'pips';
-          for (const met of goals) pips.append(Object.assign(document.createElement('i'), { className: met ? 'met' : '' }));
+          for (const met of goals.slice(0, 2)) pips.append(Object.assign(document.createElement('i'), { className: met ? 'met' : '' }));
           button.append(pips);
         }
         const won = medal(level.id, time);
         if (won) {
           button.append(badge(won));
-          button.setAttribute('aria-label', `${level.name}, ${time.toFixed(2)}, ${won} medal, ${goals.filter(Boolean).length} of 3 goals`);
+          button.setAttribute('aria-label', `${level.name}, ${time.toFixed(2)}, ${won} medal, ${goals.slice(0, 2).filter(Boolean).length} of 2 goals`);
         }
         button.addEventListener('click', () => pick(level.id));
         grid.append(button);
