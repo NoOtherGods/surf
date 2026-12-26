@@ -115,6 +115,8 @@ export class View {
     this.scene.add(sun);
 
     this.addSky();
+    this.world = new THREE.Group();
+    this.scene.add(this.world);
     this.addCourse();
     this.addMarkers();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -172,7 +174,9 @@ export class View {
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, SEA_Y, -12000);
     sea.renderOrder = 2;
-    this.scene.add(sea);
+    this.scenery = new THREE.Group();
+    this.scenery.add(sea);
+    this.scene.add(this.scenery);
 
     // Sea stacks either side of the course, for parallax.
     const rock = new THREE.MeshLambertMaterial({ color: '#8d3f5c', flatShading: true });
@@ -191,11 +195,15 @@ export class View {
     for (const [parts, material] of [[rocks, rock], [caps, grass]]) {
       const mesh = new THREE.Mesh(merge(parts), material);
       mesh.renderOrder = 1;
-      this.scene.add(mesh);
+      this.scenery.add(mesh);
     }
   }
 
   addCourse() {
+    if (this.map.meshes) {
+      this.addMeshes();
+      return;
+    }
     const shade = new THREE.MeshLambertMaterial({ color: '#6b2850' });
     for (const brush of this.map.brushes) {
       if (brush.kind === 'ramp') {
@@ -203,7 +211,7 @@ export class View {
         const face = new THREE.MeshLambertMaterial({ map: rampTexture(PAINT[brush.index % PAINT.length]) });
         const slope = ramp.bottomStart;
         const height = Math.max(...brush.verts.map((v) => v[1])) - slope;
-        this.scene.add(
+        this.world.add(
           brushMesh(brush, (n) =>
             n[1] > 0.3 && n[1] < 0.9
               ? {
@@ -218,7 +226,7 @@ export class View {
         );
       } else {
         const deck = new THREE.MeshLambertMaterial({ map: deckTexture(brush.kind === 'start' ? '#e8354a' : '#0c8c94') });
-        this.scene.add(
+        this.world.add(
           brushMesh(brush, (n) =>
             n[1] > 0.9 ? { material: deck, uv: (p) => [p[0] / 160, p[2] / 160] } : { material: shade },
           ),
@@ -233,7 +241,50 @@ export class View {
     );
     gate.position.set(centre[0], centre[1] + 180, centre[2]);
     gate.rotation.y = yaw;
-    this.scene.add(gate);
+    this.world.add(gate);
+  }
+
+  /** A converted map: baked light and flat colour, with panel lines for speed. */
+  addMeshes() {
+    const material = (extra = {}) =>
+      new THREE.ShaderMaterial({
+        uniforms: { haze: { value: new THREE.Color(HAZE) } },
+        vertexShader: `attribute vec3 tint;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
+          void main(){c=tint;p=position;n=normal;vec4 v=modelViewMatrix*vec4(position,1.);far=-v.z;gl_Position=projectionMatrix*v;}`,
+        fragmentShader: `uniform vec3 haze;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
+          float lines(vec2 q,float size){vec2 w=fwidth(q)*1.2+1.5;vec2 g=abs(fract(q/size-.5)-.5)*size;
+            vec2 l=(1.-smoothstep(w*.5,w*1.5,g))*clamp(size*.12/w,0.,1.);return max(l.x,l.y);}
+          void main(){vec3 a=abs(n);
+            vec2 q=a.y>a.x&&a.y>a.z?p.xz:a.x>a.z?vec2(p.z,p.y):vec2(p.x,p.y);
+            // Lift the slopes that can be surfed out of the walls around them.
+            float slope=step(.25,n.y)*step(n.y,.7);
+            vec3 k=mix(c,c*.7+vec3(.36,.24,.13),slope)*(1.-.45*lines(q,256.));
+            k=mix(k,haze,smoothstep(3000.,20000.,far)*.8);
+            gl_FragColor=vec4(k,OPACITY);}`.replace('OPACITY', extra.transparent ? '.28' : '1.'),
+        ...extra,
+      });
+    const solid = material();
+    const clear = material({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    for (const m of this.map.meshes) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
+      geo.setAttribute('tint', new THREE.BufferAttribute(m.colour, 3, true));
+      geo.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3, true));
+      geo.setIndex(new THREE.BufferAttribute(m.index, 1));
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, m.kind ? clear : solid);
+      mesh.renderOrder = m.kind ? 4 : 0;
+      this.world.add(mesh);
+    }
+  }
+
+  setMap(map) {
+    this.world.traverse((o) => o.geometry?.dispose());
+    this.world.clear();
+    this.map = map;
+    this.scenery.visible = !map.meshes;
+    this.addCourse();
+    this.warmUp();
   }
 
   addMarkers() {

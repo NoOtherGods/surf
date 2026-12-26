@@ -34,6 +34,17 @@ Cloudflare variables set:
     node scripts/runs.mjs           # all runs, then patterns across them
     node scripts/runs.mjs <id>      # one run in detail
 
+## surf_utopia
+
+surf_utopia is **by Panzerhandschuh** and licensed CC BY-NC-ND 4.0
+([original](https://gamebanana.com/mods/72161), [full credits](CREDITS.md)). It may
+not be shared in modified form without permission, so the map is not in this
+repository and the live site only gives it to devices with the recording code.
+To convert your own copy of a Source map (BSP version 19 to 21):
+
+    python3 -I scripts/import_bsp.py surf_utopia_v3.bsp utopia.bin --above -8400
+    node scripts/upload_map.mjs utopia utopia.bin
+
 ## Where things are
 
 - `src/physics.js`: Source-style movement at 100 tick (air acceleration 150, 30 u/s air cap, swept-hull collision)
@@ -43,6 +54,7 @@ Cloudflare variables set:
 - `src/record.js`, `src/upload.js`: recording runs on devices that have the code
 - `worker/index.js`: serves the site and stores recorded runs
 - `src/map.js`: the course, one line per ramp
+- `src/bsp.js`, `src/utopia.js`: loading a converted map, and how surf_utopia is played
 - `src/game.js`: run state, checkpoints, timing
 - `src/input.js`, `src/scene.js`, `src/sound.js`, `src/main.js`: the browser side
 - `test/bot.js`: a player that can only turn, used to prove the course is beatable

@@ -61,7 +61,7 @@ export function makeBrush(verts, faces, extra = {}) {
 /** Sweep the player hull from a to b. */
 export function trace(brushes, a, b) {
   let best = { fraction: 1, normal: null, brush: null, startSolid: false };
-  for (const brush of brushes) {
+  for (const brush of brushes.near ? brushes.near(a, b) : brushes) {
     let enter = -1;
     let leave = 1;
     let normal = null;

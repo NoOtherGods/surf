@@ -9,8 +9,10 @@ import { pathToFileURL } from 'node:url';
 // game's source from the commit that was live at the time.
 const root = new URL('../', import.meta.url);
 const versions = new Map();
-async function version(build) {
-  if (versions.has(build)) return versions.get(build);
+let utopia = null;
+async function version(build, course = 'sunset') {
+  const key = `${build} ${course}`;
+  if (versions.has(key)) return versions.get(key);
   let base = root;
   if (/^[0-9a-f]{7,40}$/.test(build)) {
     try {
@@ -23,10 +25,19 @@ async function version(build) {
       console.warn(`Build ${build} is not in this clone, using the current course.`);
     }
   }
-  const { buildMap } = await import(new URL('src/map.js', base));
   const record = await import(new URL('src/record.js', base));
-  const loaded = { map: buildMap(), replay: record.replay, unpack: record.unpack };
-  versions.set(build, loaded);
+  let map;
+  if (course === 'utopia') {
+    // The map's data is only in the database. See CREDITS.md.
+    const { unpackMap } = await import(new URL('src/bsp.js', base));
+    const { buildUtopia } = await import(new URL('src/utopia.js', base));
+    utopia ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', ['utopia'])).map((r) => r.part).join('');
+    map = buildUtopia(await unpackMap(utopia));
+  } else {
+    map = (await import(new URL('src/map.js', base))).buildMap();
+  }
+  const loaded = { map, replay: record.replay, unpack: record.unpack };
+  versions.set(key, loaded);
   return loaded;
 }
 
@@ -48,7 +59,7 @@ const quantile = (a, q) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1
 const num = (x, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '-');
 
 function analyse(run, { map, replay, unpack }) {
-  const ramps = map.ramps.map(() => null);
+  const ramps = Array.from({ length: map.sections ?? map.ramps.length }, () => null);
   const falls = [];
   const resets = run.events.filter((e) => e[1] === 'reset').length;
   const air = { ticks: 0, turning: 0, gain: 0, tooFast: 0 };
@@ -65,21 +76,21 @@ function analyse(run, { map, replay, unpack }) {
       if (k + 2 < states.length) drift = Math.max(drift, Math.hypot(...g.pos.map((c, j) => c - states[k + j])));
     }
     if (g.stage >= 0) {
-      const r = map.ramps[g.stage];
-      const along = r.along(g.pos);
+      const r = map.ramps?.[g.stage];
+      const along = r ? r.along(g.pos) : NaN;
       ramps[g.stage] ??= { at: (i + 1) / 100, in: g.speed, landed: along, falls: 0, height: [] };
       const here = ramps[g.stage];
       if (s.ramp) {
         here.out = g.speed;
         here.release = g.vel[1];
         here.left = along;
-        here.height.push(g.pos[1] - r.at(along)[1]);
+        if (r) here.height.push(g.pos[1] - r.at(along)[1]);
         if (g.key === 0) loose++;
       }
     }
     if (previous && s.falls > previous.falls && !run.events.some(([t, n]) => n === 'reset' && t === i)) {
-      const from = map.ramps[Math.max(0, previous.stage)];
-      falls.push({ ramp: previous.stage + 1, at: (i + 1) / 100, along: from.along(previous.pos) / from.len });
+      const from = map.ramps?.[Math.max(0, previous.stage)];
+      falls.push({ ramp: previous.stage + 1, at: (i + 1) / 100, pos: previous.pos, along: from ? from.along(previous.pos) / from.len : NaN });
       if (ramps[previous.stage]) ramps[previous.stage].falls++;
     }
     if (previous && !s.ramp && !previous.ramp && s.falls === previous.falls) {
@@ -107,22 +118,22 @@ function analyse(run, { map, replay, unpack }) {
 }
 
 async function detail(row, run) {
-  const game = await version(row.build);
+  const game = await version(row.build, run.info.map);
   const { map } = game;
   const a = analyse(run, game);
   const { info } = run;
   console.log(`${row.id}  ${row.created}  build ${row.build}`);
-  console.log(`${run.outcome} after ${run.ticks / 100} s, ${info.mode}, turn speed ${info.sens}, flick ${info.flick}, screen ${info.screen.join(' x ')}`);
+  console.log(`${run.info.map ?? 'sunset'}, ${run.outcome} after ${run.ticks / 100} s, ${info.mode}, turn speed ${info.sens}, flick ${info.flick}, screen ${info.screen.join(' x ')}`);
   console.log(`frames: median ${run.frames.median} ms, p95 ${run.frames.p95} ms, worst ${run.frames.worst} ms`);
   console.log(`top speed ${num(a.top)}, manual resets ${a.resets}, replay drift ${num(a.drift, 3)} units\n`);
   console.log('ramp  reached  speed in  landed at  avg height off line  speed out  release up  left at  falls');
   a.ramps.forEach((r, i) => {
     if (!r) return;
-    const cells = [i + 1, num(r.at, 2), num(r.in), num(r.landed), num(mean(r.height)), num(r.out), num(r.release), `${num(r.left)}/${map.ramps[i].len}`, r.falls];
+    const cells = [i + 1, num(r.at, 2), num(r.in), num(r.landed), num(mean(r.height)), num(r.out), num(r.release), map.ramps ? `${num(r.left)}/${map.ramps[i].len}` : '-', r.falls];
     const widths = [4, 9, 10, 11, 21, 11, 12, 11, 7];
     console.log(cells.map((c, j) => String(c).padStart(widths[j])).join(''));
   });
-  for (const f of a.falls) console.log(`fell from ramp ${f.ramp} at ${num(f.at, 2)} s, ${num(f.along * 100)}% of the way along`);
+  for (const f of a.falls) console.log(!map.ramps ? `fell after section ${f.ramp} at ${num(f.at, 2)} s, at ${f.pos.map(Math.round).join(', ')}` : `fell from ramp ${f.ramp} at ${num(f.at, 2)} s, ${num(f.along * 100)}% of the way along`);
   const { air, thumb } = a;
   console.log(`\nair: ${num(air.ticks / 100, 1)} s, turning ${num((100 * air.turning) / air.ticks)}% of it, net speed ${num(air.gain)}, losing speed ${num((100 * air.tooFast) / air.ticks)}% of it`);
   console.log(`on a ramp with nothing held: ${num(a.loose / 100, 2)} s`);
@@ -144,14 +155,14 @@ if (id) {
   const all = [];
   for (const row of rows) {
     const run = JSON.parse(row.body);
-    const a = analyse(run, await version(row.build));
-    all.push({ run, a, build: row.build });
-    console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${run.info.mode}  ${run.outcome.padEnd(8)} ${num(run.ticks / 100, 2).padStart(6)} s  ramp ${a.ramps.filter(Boolean).length}  falls ${a.falls.length}  top ${num(a.top)}  frame ${run.frames.median}/${run.frames.p95} ms${a.drift > 1 ? `  drift ${num(a.drift, 1)} (played on other physics or browser)` : ''}`);
+    const a = analyse(run, await version(row.build, run.info.map));
+    all.push({ run, a, build: `${row.build} ${run.info.map ?? 'sunset'}` });
+    console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${run.info.map ?? 'sunset'}  ${run.info.mode}  ${run.outcome.padEnd(8)} ${num(run.ticks / 100, 2).padStart(6)} s  ramp ${a.ramps.filter(Boolean).length}  falls ${a.falls.length}  top ${num(a.top)}  frame ${run.frames.median}/${run.frames.p95} ms${a.drift > 1 ? `  drift ${num(a.drift, 1)} (played on other physics or browser)` : ''}`);
   }
   for (const build of new Set(all.map((x) => x.build))) {
-    const { map } = await version(build);
+    const { map } = await version(...build.split(' '));
     console.log(`\nbuild ${build}\nramp  runs  falls  avg speed in  avg speed out`);
-    map.ramps.forEach((_, i) => {
+    Array.from({ length: map.sections ?? map.ramps.length }).forEach((_, i) => {
       const seen = all.filter((x) => x.build === build).map((x) => x.a.ramps[i]).filter(Boolean);
       const cells = [i + 1, seen.length, seen.reduce((s, r) => s + r.falls, 0), num(mean(seen.map((r) => r.in))), num(mean(seen.map((r) => r.out).filter(Boolean)))];
       console.log(cells.map((c, j) => String(c).padStart([4, 6, 7, 14, 15][j])).join(''));

@@ -26,6 +26,7 @@
   <h1>Thumb surf</h1>
   <p id="prompt">Loading the course…</p>
   <p id="best"></p>
+  <p id="by">surf_utopia by Panzerhandschuh</p>
 </section>
 
 <section id="result" hidden>
@@ -36,6 +37,12 @@
 </section>
 
 <section id="panel" role="dialog" aria-label="Settings" hidden>
+  <fieldset id="courses" hidden><legend>Course</legend>
+    <label><input type="radio" name="map" id="map-sunset" value="sunset"><span><b>Sunset</b>Five ramps over the sea.</span></label>
+    <label><input type="radio" name="map" id="map-utopia" value="utopia"><span><b>surf_utopia</b>By Panzerhandschuh. Private copy, only on your devices.</span></label>
+    <p id="map-status" aria-live="polite"></p>
+    <details><summary>surf_utopia credits</summary><p>Map by <b>Panzerhandschuh</b>, 2010. Contributors: Kelao (beta testing), Spoz (letter pack), Sbrown (door fix).</p><p><a href="https://gamebanana.com/mods/72161" target="_blank" rel="noopener">Original map</a>, licensed <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a>. Converted for personal use: textures and the jail are left out; checkpoints and a speed-up on the glass ramps are added. Not endorsed by the author.</p></details>
+  </fieldset>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="mode" id="mode-one" value="one"><span><b>One thumb</b>Drag to turn. The game presses A and D.</span></label>
     <label><input type="radio" name="mode" id="mode-pro" value="pro"><span><b>Pro</b>Left thumb holds A or D, right thumb turns. Separate best time.</span></label>

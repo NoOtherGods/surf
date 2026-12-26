@@ -96,5 +96,5 @@ export function buildMap() {
     const next = ramps[i + 1];
     r.killY = Math.min(r.bottomEnd, next ? next.bottomStart : centre[1]) - 250;
   });
-  return { start, brushes, ramps, finish };
+  return { id: 'sunset', start, brushes, ramps, finish, sections: ramps.length };
 }

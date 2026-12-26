@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airTick, rightOf, dot } from '../src/physics.js';
+import { airTick, rightOf, dot, trace } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
@@ -9,6 +9,8 @@ import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
 import { playRun } from './bot.js';
+import { readMap, unpackMap } from '../src/bsp.js';
+import { gzipSync } from 'node:zlib';
 
 const map = buildMap();
 
@@ -237,4 +239,90 @@ test('the site only stores runs sent with the code', async () => {
   // No code configured means nobody gets in.
   const open = await worker.fetch(new Request('https://x/api/track', { headers: { 'x-track-code': '' } }), { DB });
   assert.equal(open.status, 401);
+});
+
+// A made-up converted map: a floor of boxes, and a trigger volume.
+function fakeMap() {
+  const box = (lo, hi) => [0, 1, 2].flatMap((a) => [1, -1].map((s) => {
+    const n = [0, 0, 0];
+    n[a] = s;
+    return [...n, s > 0 ? hi[a] : -lo[a]];
+  }));
+  const solids = [];
+  for (let x = -10; x < 10; x++) for (let z = -10; z < 10; z++) solids.push(box([x * 100, -20, z * 100], [x * 100 + 100, x % 3, z * 100 + 100]));
+  const planes = [...solids, box([-50, 0, -900], [50, 50, -800])].flat();
+  const parts = {
+    planes: new Float32Array(planes.flat()),
+    counts: new Uint8Array(solids.length).fill(6),
+    sides: new Uint32Array(solids.length * 6).map((_, i) => i),
+  };
+  const blobs = [];
+  const table = {};
+  let at = 0;
+  for (const [name, a] of Object.entries(parts)) {
+    const b = Buffer.concat([Buffer.from(a.buffer), Buffer.alloc(-a.byteLength & 3)]);
+    table[name] = [at, a.length];
+    at += b.length;
+    blobs.push(b);
+  }
+  const first = solids.length * 6;
+  let head = JSON.stringify({ version: 1, parts: table, meshes: [], spots: [], triggers: [{ class: 'trigger_teleport', planes: [0, 1, 2, 3, 4, 5].map((i) => first + i) }] });
+  head = head.padEnd(Math.ceil(head.length / 4) * 4);
+  const size = Buffer.alloc(4);
+  size.writeUInt32LE(head.length);
+  return { file: Buffer.concat([Buffer.from('SURF'), size, Buffer.from(head), ...blobs]), solids };
+}
+const bare = { pushes: [], fails: [], ends: [], sections: 1, sectionAt: () => -1 };
+
+test('a converted map collides the same with and without the lookup tree', async () => {
+  const loaded = readMap(await unpackMap(gzipSync(fakeMap().file).toString('base64')));
+  const all = loaded.brushes.brushes;
+  let hits = 0;
+  for (let i = 0; i < 400; i++) {
+    const r = (k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+    const a = [r(1) * 1800 - 900, 5 + r(2) * 60, r(3) * 1800 - 900];
+    const b = [a[0] + r(4) * 80 - 40, a[1] - r(5) * 80, a[2] + r(6) * 80 - 40];
+    const fast = trace(loaded.brushes, a, b);
+    const slow = trace(all, a, b);
+    assert.equal(fast.fraction, slow.fraction);
+    if (slow.fraction < 1) hits++;
+  }
+  assert.ok(hits > 50 && hits < 400);
+});
+
+test('on a converted map a held thumb walks, and volumes end the run', () => {
+  const file = fakeMap().file;
+  const { brushes, triggers } = readMap(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+  const play = (volumes, touching) => {
+    const events = [];
+    const game = new Game({ ...bare, id: 'x', brushes, start: { pos: [0, 5, 0], yaw: 0 }, run: 100, ...volumes }, (e) => events.push(e));
+    game.launch();
+    for (let i = 0; i < 700 && game.state === 'running'; i++) game.tick({ touching });
+    return { game, events };
+  };
+  assert.equal(play({ ends: triggers }, true).game.state, 'finished');
+  assert.equal(play({ ends: triggers }, false).game.state, 'running');
+  assert.ok(play({ fails: triggers }, true).events.includes('fall'));
+});
+
+test('falling again and again comes back faster, from further back', () => {
+  const game = new Game({ ...bare, id: 'x', brushes: [], start: { pos: [0, 0, 0], yaw: 0 }, respawnSpeed: 1000 });
+  game.launch();
+  game.saves = [1, 2, 3].map((x) => ({ pos: [x, 0, 0], vel: [0, 0, -500], yaw: 0, ticks: 0 }));
+  const seen = [0, 1, 2, 3].map(() => {
+    game.checkpoint();
+    return [game.pos[0], Math.round(game.speed)];
+  });
+  assert.deepEqual(seen, [[3, 1000], [2, 1350], [2, 1700], [1, 2050]]);
+});
+
+test('the converted map is only served to devices with the code', async () => {
+  const env = {
+    TRACK_CODE: 'secret',
+    DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [{ part: 'ab' }, { part: 'cd' }] }) }) }) },
+  };
+  const get = (headers) => worker.fetch(new Request('https://x/api/maps/utopia', { headers }), env);
+  assert.equal((await get({})).status, 401);
+  assert.equal((await get({ 'x-track-code': 'wrong!' })).status, 401);
+  assert.equal(await (await get({ 'x-track-code': 'secret' })).text(), 'abcd');
 });

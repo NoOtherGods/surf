@@ -18,6 +18,12 @@ function allowed(request, env) {
 async function api(request, env, path) {
   if (!allowed(request, env)) return reply(401);
   if (path === '/api/track' && request.method === 'GET') return reply(204);
+  if (path === '/api/maps/utopia' && request.method === 'GET') {
+    // Licensed to share only with permission, so this stays behind the code.
+    const { results } = await env.DB.prepare('SELECT part FROM maps WHERE name = ?1 ORDER BY n').bind('utopia').all();
+    if (!results.length) return reply(404);
+    return new Response(results.map((r) => r.part).join(''), { headers: { 'content-type': 'text/plain', 'cache-control': 'private, no-store' } });
+  }
   if (path !== '/api/runs' || request.method !== 'POST') return reply(404);
   const body = await request.text();
   if (body.length > MAX_BODY) return reply(413);

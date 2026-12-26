@@ -1,4 +1,6 @@
 import { buildMap } from './map.js';
+import { buildUtopia } from './utopia.js';
+import { unpackMap } from './bsp.js';
 import { Game, GHOST_EVERY } from './game.js';
 import { TICK } from './physics.js';
 import { Input } from './input.js';
@@ -27,11 +29,16 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, fps: false, code: '', learned: false, ...load('prefs', {}) };
-const map = buildMap();
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, fps: false, course: 'sunset', code: '', learned: false, ...load('prefs', {}) };
+const sunset = buildMap();
+let map = sunset;
+// Times are kept per course and per control mode.
+const bestKey = () => (map.id === 'sunset' ? '' : map.id + '.') + prefs.mode;
+const bests = {};
+const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
 const sound = new Sound();
 const view = new View($('view'), map);
-const bests = { one: load('best3.one', null), pro: load('best3.pro', null) };
+let dots = [];
 let splits = [];
 let topSpeed = 0;
 let paused = false;
@@ -70,7 +77,7 @@ const game = new Game(map, (event, data) => {
     stage(data);
   } else if (event === 'fall') {
     buzz(40);
-    if (!prefs.learned) hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
+    if (!prefs.learned && map.id === 'sunset') hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
   } else if (event === 'finish') {
     finish(data);
   }
@@ -79,7 +86,7 @@ const game = new Game(map, (event, data) => {
 function record(event, data) {
   if (event === 'launch' && prefs.code && canRecord) {
     recorder.start(game, {
-      mode: prefs.mode, sens: prefs.sens, flick: prefs.flick,
+      map: map.id, mode: prefs.mode, sens: prefs.sens, flick: prefs.flick,
       touch: matchMedia('(pointer: coarse)').matches,
       screen: [innerWidth, innerHeight, devicePixelRatio],
     });
@@ -99,7 +106,7 @@ function record(event, data) {
 
 const input = new Input($('view'), {
   ready: () => game.state === 'ready',
-  press: () => game.launch(),
+  press: () => 'loading' in document.body.dataset || game.launch(),
   second: () => game.checkpoint(),
   release: () => sound.unlock(),
   thumb: (kind, e) => recorder.thumb(kind, e.timeStamp, e.clientX),
@@ -109,8 +116,8 @@ function showState() {
   document.body.dataset.state = game.state;
   $('result').hidden = game.state !== 'finished';
   if (game.state !== 'ready') return;
-  const best = bests[prefs.mode];
-  $('prompt').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
+  const best = getBest();
+  $('prompt').textContent = 'loading' in document.body.dataset ? 'Loading surf_utopia…' : matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
   $('best').textContent = [best && `Best ${best.time.toFixed(2)}`, prefs.code && canRecord && 'recording runs'].filter(Boolean).join(', ');
 }
 
@@ -121,11 +128,11 @@ function hint(text) {
   s.textContent = text;
   $('hint').append(s);
 }
-const teach = (text) => hint(prefs.learned ? '' : text);
+const teach = (text) => hint(prefs.learned || map.id !== 'sunset' ? '' : text);
 
 function stage({ stage: n, time }) {
   splits[n] = time;
-  const best = bests[prefs.mode]?.splits?.[n];
+  const best = getBest()?.splits?.[n];
   if (best != null) {
     const d = time - best;
     $('split').textContent = `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
@@ -139,11 +146,11 @@ function stage({ stage: n, time }) {
 }
 
 function finish({ time, falls }) {
-  const old = bests[prefs.mode];
+  const old = getBest();
   const record = !old || time < old.time;
   if (record) {
-    bests[prefs.mode] = { time, splits, track: game.track };
-    save('best3.' + prefs.mode, bests[prefs.mode]);
+    bests[bestKey()] = { time, splits, track: game.track };
+    save('best3.' + bestKey(), bests[bestKey()]);
   }
   prefs.learned = true;
   save('prefs', prefs);
@@ -182,7 +189,52 @@ function applyPrefs() {
   save('prefs', prefs);
 }
 
+function showCourse() {
+  $('dots').innerHTML = '<i></i>'.repeat(map.sections);
+  dots = [...$('dots').children];
+  document.body.dataset.map = map.id;
+  $('map-' + map.id).checked = true;
+}
+
+let loaded = null; // the converted utopia, once fetched
+let wanted = 'sunset';
+
+async function chooseCourse(id) {
+  wanted = id;
+  if (id === 'utopia' && !loaded) {
+    $('map-status').textContent = 'Loading surf_utopia…';
+    document.body.dataset.loading = '';
+    showState();
+    try {
+      const r = await fetch('/api/maps/utopia', { headers: { 'x-track-code': prefs.code } });
+      if (!r.ok) throw new Error(r.status);
+      loaded = buildUtopia(await unpackMap(await r.text()));
+    } catch {
+      $('map-status').textContent = 'surf_utopia did not load. Try again.';
+      if (wanted === id) showCourse();
+      return;
+    } finally {
+      delete document.body.dataset.loading;
+      showState();
+    }
+    if (wanted !== id) return; // changed their mind while it loaded
+  }
+  $('map-status').textContent = '';
+  prefs.course = id;
+  save('prefs', prefs);
+  input.clear();
+  game.restart(); // ends a recording under the old course
+  map = id === 'utopia' ? loaded : sunset;
+  view.setMap(map);
+  game.setMap(map);
+  window.surf.map = map;
+  showCourse();
+  showState();
+}
+
 function showRecording(message) {
+  // surf_utopia may not be shared publicly, so only the code opens it.
+  $('courses').hidden = !canRecord || !prefs.code;
   $('record-row').hidden = $('record-status').hidden = !canRecord;
   $('record').checked = !!prefs.code;
   $('code-form').hidden = true;
@@ -197,6 +249,7 @@ async function useCode(code) {
     showRecording();
     showState();
     uploader.flush();
+    if (prefs.course !== map.id) chooseCourse(prefs.course);
   } else {
     $('record-status').textContent = result === 'wrong' ? 'That code is not right.' : 'Could not reach the site. Try again.';
   }
@@ -212,6 +265,8 @@ $('record').addEventListener('change', (e) => {
   prefs.code = uploader.code = '';
   recorder.stop();
   uploader.clear();
+  chooseCourse('sunset');
+  loaded = null;
   save('prefs', prefs);
   showRecording();
   showState();
@@ -248,6 +303,7 @@ for (const mode of ['one', 'pro']) {
     restart(); // a run belongs to one mode only
   });
 }
+for (const id of ['sunset', 'utopia']) $('map-' + id).addEventListener('change', () => chooseCourse(id));
 $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
   applyPrefs();
@@ -269,14 +325,11 @@ addEventListener('keydown', (e) => {
   if (paused || e.target.closest?.('button')) return;
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyE') game.checkpoint();
-  if (e.code === 'Space') game.launch();
+  if (e.code === 'Space' && !('loading' in document.body.dataset)) game.launch();
 });
 
-$('dots').innerHTML = map.ramps.map(() => '<i></i>').join('');
-const dots = [...$('dots').children];
-
 function ghostAt(time) {
-  const track = prefs.ghost && game.state === 'running' ? bests[prefs.mode]?.track : null;
+  const track = prefs.ghost && game.state === 'running' ? getBest()?.track : null;
   if (!track) return null;
   const f = time / (TICK * GHOST_EVERY);
   const i = Math.floor(f) * 3;
@@ -344,12 +397,15 @@ function frame(now) {
 }
 
 applyPrefs();
+showCourse();
 showRecording();
 showState();
 uploader.code = prefs.code;
 uploader.flush();
 window.surf = { game, map, input }; // for tests and the console
 requestAnimationFrame(frame);
+
+if (prefs.code && canRecord && prefs.course === 'utopia') chooseCourse('utopia');
 
 const linked = location.hash.match(/^#track-([a-z0-9]+)$/);
 if (linked && canRecord) {
