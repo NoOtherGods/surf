@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { add, dot, cross, normalize, trace, GRAVITY } from './physics.js';
+import { add, dot, cross, normalize } from './physics.js';
+import { AutoPitch, predictLanding } from './camera.js';
 
 const EYE = 64;
 const SEA_Y = -3900;
@@ -104,7 +105,7 @@ export class View {
     this.scene.fog = new THREE.Fog(HAZE, 3000, 24000);
     this.camera = new THREE.PerspectiveCamera(80, 1, 4, 70000);
     this.camera.rotation.order = 'YXZ';
-    this.pitch = -0.1;
+    this.autoPitch = new AutoPitch();
     this.roll = 0;
     this.fovKick = 0;
 
@@ -257,36 +258,14 @@ export class View {
     this.camera.aspect = this.width / this.height;
   }
 
-  /** Where the player lands if they fly straight, or null. */
-  predict(pos, vel) {
-    let p = pos;
-    let v = vel;
-    const dt = 0.08;
-    for (let i = 0; i < 20; i++) {
-      const next = [p[0] + v[0] * dt, p[1] + v[1] * dt - (GRAVITY * dt * dt) / 2, p[2] + v[2] * dt];
-      const hit = trace(this.map.brushes, p, next);
-      if (hit.startSolid) return null;
-      if (hit.normal) return { point: add(p, add(next, p, -1), hit.fraction), normal: hit.normal };
-      p = next;
-      v = [v[0], v[1] - GRAVITY * dt, v[2]];
-    }
-    return null;
-  }
-
   render(game, pos, yaw, ghostPos, dt) {
     const speed = game.speed;
     const flying = game.state === 'running' && !game.rampNormal;
-    const land = flying ? this.predict(pos, game.vel) : null;
+    const land = flying ? predictLanding(this.map.brushes, pos, game.vel) : null;
 
-    let pitch = -0.1;
-    if (game.state === 'ready') pitch = -0.2;
-    else if (land) {
-      pitch = Math.atan2(land.point[1] - pos[1] - EYE, Math.hypot(land.point[0] - pos[0], land.point[2] - pos[2])) * 0.7;
-    } else if (speed > 50) pitch = Math.atan2(game.vel[1], speed) * 0.6 - 0.06;
-    pitch = Math.max(-0.55, Math.min(0.1, pitch));
+    const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land }, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
-    this.pitch += (pitch - this.pitch) * ease(5);
-    this.roll += ((this.calm ? 0 : -game.key * (game.rampNormal ? 0.05 : 0.02)) - this.roll) * ease(7);
+    this.roll += ((this.calm ? 0 : game.rampNormal ? -game.key * 0.03 : 0) - this.roll) * ease(2.5);
     this.fovKick += ((this.calm ? 0 : Math.min(12, speed / 160)) - this.fovKick) * ease(3);
 
     // Aim for a wide horizontal view, within what a tall phone can show.
@@ -295,7 +274,7 @@ export class View {
     this.camera.fov = Math.max(55, Math.min(88, vertical)) + this.fovKick;
     this.camera.updateProjectionMatrix();
     this.camera.position.set(pos[0], pos[1] + EYE, pos[2]);
-    this.camera.rotation.set(this.pitch, yaw, this.roll);
+    this.camera.rotation.set(pitch, yaw, this.roll);
     this.sky.position.copy(this.camera.position);
 
     this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;

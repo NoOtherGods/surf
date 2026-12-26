@@ -4,6 +4,7 @@ import { airTick, rightOf, dot } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
+import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
 import { playRun } from './bot.js';
 
@@ -122,4 +123,33 @@ test('fast swipes turn further, slow drags stay 1:1', () => {
   assert.ok(Math.abs(swipe(2000, 1) - 1) < 1e-9);
   // 120 Hz screens should feel the same as 60 Hz ones.
   assert.ok(Math.abs(swipe(1500, 2.5, 120) - swipe(1500)) < 0.2);
+});
+
+test('landing on a ramp does not jolt the camera', () => {
+  const { tick } = Game.prototype;
+  const camera = new AutoPitch();
+  const views = [];
+  Game.prototype.tick = function (input) {
+    tick.call(this, input);
+    const flying = this.state === 'running' && !this.rampNormal;
+    const land = flying ? predictLanding(map.brushes, this.pos, this.vel) : null;
+    views.push({ pitch: camera.update({ state: this.state, pos: this.pos, vel: this.vel, land }, 0.01), ramp: !!this.rampNormal });
+  };
+  try {
+    playRun(map);
+  } finally {
+    Game.prototype.tick = tick;
+  }
+  const deg = (r) => (r * 180) / Math.PI;
+  let landings = 0;
+  for (let i = 1; i < views.length - 10; i++) {
+    if (views[i - 1].ramp || !views[i].ramp) continue;
+    landings++;
+    const moved = Math.abs(deg(views[i + 10].pitch - views[i].pitch));
+    assert.ok(moved < 1.5, `view moved ${moved} degrees in 0.1 s after landing`);
+  }
+  assert.ok(landings >= 5);
+  for (let i = 1; i < views.length; i++) {
+    assert.ok(Math.abs(deg(views[i].pitch - views[i - 1].pitch)) / 0.01 < 25);
+  }
 });
