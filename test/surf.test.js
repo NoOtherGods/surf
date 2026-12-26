@@ -62,11 +62,11 @@ test('every ramp is steep enough to surf, and its respawn is rideable', () => {
   }
 });
 
-test('a clean one-thumb run finishes in 15 to 45 seconds without falling', () => {
+test('a clean one-thumb run finishes in 12 to 45 seconds without falling', () => {
   const r = playRun(map);
   assert.ok(r.finished);
   assert.equal(r.falls, 0);
-  assert.ok(r.time > 15 && r.time < 45, `${r.time}`);
+  assert.ok(r.time > 12 && r.time < 45, `${r.time}`);
 });
 
 test('riding a ramp never freezes: every tick covers the distance its speed says', () => {
@@ -88,6 +88,13 @@ test('riding a ramp never freezes: every tick covers the distance its speed says
     Game.prototype.tick = tick;
   }
   assert.ok(checked > 1000);
+});
+
+test('a run gets going quickly even without steering', () => {
+  const game = new Game(map);
+  game.launch();
+  for (let i = 0; i < 300; i++) game.tick({ touching: true });
+  assert.ok(game.speed > 1000, `${game.speed}`);
 });
 
 test('late, shaky thumbs still finish', () => {

@@ -8,11 +8,11 @@ const UP = [0, 1, 0];
 // tilt: how steeply the ramp runs downhill. face: height of the surfable face.
 // gap/lat/drop: where this ramp's entry sits relative to the last ramp's exit.
 const RAMPS = [
-  { heading: 0, side: 1, len: 3400, tilt: 8, face: 800, slope: 52, gap: 100, lat: 0, drop: 330 },
-  { heading: 12, side: -1, len: 3400, tilt: 3, face: 760, slope: 53, gap: 220, lat: -40, drop: 190 },
-  { heading: -8, side: 1, len: 3800, tilt: 3, face: 700, slope: 54, gap: 280, lat: 40, drop: 200 },
-  { heading: -28, side: -1, len: 4200, tilt: 2, face: 660, slope: 55, gap: 340, lat: 40, drop: 210 },
-  { heading: -8, side: 1, len: 4600, tilt: 2, face: 620, slope: 56, gap: 400, lat: -40, drop: 220 },
+  { heading: 0, side: 1, len: 3400, tilt: 15, face: 800, slope: 52, gap: 100, lat: 0, drop: 220 },
+  { heading: 12, side: -1, len: 3400, tilt: 6, face: 760, slope: 53, gap: 220, lat: -60, drop: 190 },
+  { heading: -8, side: 1, len: 3800, tilt: 5, face: 700, slope: 54, gap: 280, lat: 60, drop: 200 },
+  { heading: -28, side: -1, len: 4200, tilt: 4, face: 660, slope: 55, gap: 340, lat: -20, drop: 210 },
+  { heading: -8, side: 1, len: 4600, tilt: 4, face: 620, slope: 56, gap: 400, lat: 20, drop: 220 },
 ];
 
 function prism(section, axis, extra) {

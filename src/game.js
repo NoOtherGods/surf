@@ -1,8 +1,8 @@
 import { TICK, FRICTION, WALKABLE, airTick, forwardOf } from './physics.js';
 import { AutoStrafe } from './autostrafe.js';
 
-export const RUN_SPEED = 300;
-export const JUMP_SPEED = 302;
+export const RUN_SPEED = 600;
+export const JUMP_SPEED = 220;
 export const GHOST_EVERY = 5; // ticks between ghost samples
 
 /** One player, one map, fixed ticks. Emits events through onEvent(name, data). */

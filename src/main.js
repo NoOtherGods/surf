@@ -31,7 +31,7 @@ const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, f
 const map = buildMap();
 const sound = new Sound();
 const view = new View($('view'), map);
-const bests = { one: load('best2.one', null), pro: load('best2.pro', null) };
+const bests = { one: load('best3.one', null), pro: load('best3.pro', null) };
 let splits = [];
 let topSpeed = 0;
 let paused = false;
@@ -143,7 +143,7 @@ function finish({ time, falls }) {
   const record = !old || time < old.time;
   if (record) {
     bests[prefs.mode] = { time, splits, track: game.track };
-    save('best2.' + prefs.mode, bests[prefs.mode]);
+    save('best3.' + prefs.mode, bests[prefs.mode]);
   }
   prefs.learned = true;
   save('prefs', prefs);

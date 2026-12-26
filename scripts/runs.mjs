@@ -1,6 +1,34 @@
 // Reads recorded runs from Cloudflare and reports on them. See README.md.
-import { buildMap } from '../src/map.js';
-import { replay, unpack } from '../src/record.js';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// A run only replays on the course and physics it was played on, so load the
+// game's source from the commit that was live at the time.
+const root = new URL('../', import.meta.url);
+const versions = new Map();
+async function version(build) {
+  if (versions.has(build)) return versions.get(build);
+  let base = root;
+  if (/^[0-9a-f]{7,40}$/.test(build)) {
+    try {
+      const tar = execFileSync('git', ['archive', build, 'src', 'package.json'], { cwd: root, maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] });
+      const dir = mkdtempSync(join(tmpdir(), 'thumb-surf-'));
+      writeFileSync(join(dir, 'src.tar'), tar);
+      execFileSync('tar', ['-xf', 'src.tar'], { cwd: dir });
+      base = pathToFileURL(dir + '/');
+    } catch {
+      console.warn(`Build ${build} is not in this clone, using the current course.`);
+    }
+  }
+  const { buildMap } = await import(new URL('src/map.js', base));
+  const record = await import(new URL('src/record.js', base));
+  const loaded = { map: buildMap(), replay: record.replay, unpack: record.unpack };
+  versions.set(build, loaded);
+  return loaded;
+}
 
 const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
 const cloud = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
@@ -15,12 +43,11 @@ async function api(url, body) {
   return d.result;
 }
 
-const map = buildMap();
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
 const quantile = (a, q) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * q)];
 const num = (x, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '-');
 
-export function analyse(run) {
+function analyse(run, { map, replay, unpack }) {
   const ramps = map.ramps.map(() => null);
   const falls = [];
   const resets = run.events.filter((e) => e[1] === 'reset').length;
@@ -79,8 +106,10 @@ export function analyse(run) {
   return { ramps, falls, resets, air, loose, top, drift, thumb: { moves: speeds.length, speeds, lifts, edge } };
 }
 
-function detail(row, run) {
-  const a = analyse(run);
+async function detail(row, run) {
+  const game = await version(row.build);
+  const { map } = game;
+  const a = analyse(run, game);
   const { info } = run;
   console.log(`${row.id}  ${row.created}  build ${row.build}`);
   console.log(`${run.outcome} after ${run.ticks / 100} s, ${info.mode}, turn speed ${info.sens}, flick ${info.flick}, screen ${info.screen.join(' x ')}`);
@@ -108,21 +137,22 @@ const id = process.argv[2];
 if (id) {
   const [row] = await query('SELECT * FROM runs WHERE id = ?', [id]);
   if (!row) throw new Error(`No run ${id}`);
-  detail(row, JSON.parse(row.body));
+  await detail(row, JSON.parse(row.body));
 } else {
   const rows = await query('SELECT * FROM runs ORDER BY created DESC LIMIT 100');
   console.log(`${rows.length} runs${rows.length === 100 ? ' (latest 100)' : ''}`);
   const all = [];
   for (const row of rows) {
     const run = JSON.parse(row.body);
-    const a = analyse(run);
-    all.push({ run, a });
+    const a = analyse(run, await version(row.build));
+    all.push({ run, a, build: row.build });
     console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${run.info.mode}  ${run.outcome.padEnd(8)} ${num(run.ticks / 100, 2).padStart(6)} s  ramp ${a.ramps.filter(Boolean).length}  falls ${a.falls.length}  top ${num(a.top)}  frame ${run.frames.median}/${run.frames.p95} ms${a.drift > 1 ? `  drift ${num(a.drift, 1)} (played on other physics or browser)` : ''}`);
   }
-  if (all.length) {
-    console.log('\nramp  runs  falls  avg speed in  avg speed out');
+  for (const build of new Set(all.map((x) => x.build))) {
+    const { map } = await version(build);
+    console.log(`\nbuild ${build}\nramp  runs  falls  avg speed in  avg speed out`);
     map.ramps.forEach((_, i) => {
-      const seen = all.map((x) => x.a.ramps[i]).filter(Boolean);
+      const seen = all.filter((x) => x.build === build).map((x) => x.a.ramps[i]).filter(Boolean);
       const cells = [i + 1, seen.length, seen.reduce((s, r) => s + r.falls, 0), num(mean(seen.map((r) => r.in))), num(mean(seen.map((r) => r.out).filter(Boolean)))];
       console.log(cells.map((c, j) => String(c).padStart([4, 6, 7, 14, 15][j])).join(''));
     });

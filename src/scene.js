@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { add, dot, cross, normalize } from './physics.js';
+import { add, dot, cross, normalize, rightOf } from './physics.js';
 import { AutoPitch, predictLanding } from './camera.js';
 
 const EYE = 64;
@@ -265,7 +265,7 @@ export class View {
 
     const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying }, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
-    this.roll += ((this.calm ? 0 : game.rampNormal ? -game.key * 0.03 : 0) - this.roll) * ease(2.5);
+    this.roll += ((this.calm ? 0 : game.rampNormal ? Math.sign(dot(rightOf(yaw), game.rampNormal)) * 0.03 : 0) - this.roll) * ease(2.5);
     this.fovKick += ((this.calm ? 0 : Math.min(12, speed / 160)) - this.fovKick) * ease(3);
 
     // Aim for a wide horizontal view, within what a tall phone can show.

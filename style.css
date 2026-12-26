@@ -52,3 +52,4 @@ input{accent-color:var(--hot);width:22px;height:22px;margin:2px 0;flex:none}
 #code-form button{border:0;border-radius:10px;padding:0 16px;background:var(--ink);color:var(--paper);font:inherit;font-weight:700}
 #record-status{margin:4px 0 0;font-size:15px}
 #record-status:empty{display:none}
+#close{position:sticky;bottom:0}
