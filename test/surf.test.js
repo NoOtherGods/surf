@@ -247,6 +247,7 @@ function recorded(id, choice = 0) {
   const inputs = [];
   const { tick } = Game.prototype;
   Game.prototype.tick = function (input) {
+    input = { ...input, dyaw: Math.fround(input.dyaw) };
     inputs.push(input);
     tick.call(this, input);
   };
@@ -273,6 +274,9 @@ test('everyone can send runs, and finished ones are ranked', async () => {
   const { env, call } = site();
   const [ann, bo, cy] = PLAYERS;
   const run = recorded('w3-1');
+  // The record check in scripts/runs.mjs relies on this.
+  const again = replay(buildLevel('w3-1'), run);
+  assert.deepEqual([again.state, again.time], ['finished', run.events.at(-1)[2].time]);
   const send = async (player, change = {}) => call('POST', '/api/runs', { player, body: await squeeze(JSON.stringify({ ...run, id: `run-of-${player}-${Math.random()}`.replace('.', ''), ...change })) });
   const first = await send(ann);
   assert.equal(first.status, 200);

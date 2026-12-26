@@ -27,7 +27,7 @@ export class Recorder {
   tick({ dyaw, touching, keys }) {
     if (!this.run) return;
     this.run.turns.push(dyaw);
-    this.run.flags.push((touching ? 1 : 0) | ((keys === null ? AUTO : keys + 1) << 1));
+    this.run.flags.push((touching ? 1 : 0) | ((keys == null ? AUTO : keys + 1) << 1));
   }
 
   /** Call after game.tick. */
