@@ -40,12 +40,22 @@ test('auto-strafe holds into the ramp whichever way the thumb turns', () => {
   }
 });
 
-test('lifting the thumb keeps strafe for a re-grip, then lets go', () => {
+test('lifting the thumb holds you on a ramp, and lets go in the air', () => {
+  const game = new Game(map);
+  game.launch();
+  for (let i = 0; i < 200; i++) game.tick({ touching: true });
+  assert.ok(game.rampNormal);
+  for (let i = 0; i < 150; i++) {
+    game.tick({ touching: false });
+    assert.ok(game.rampNormal, `left the ramp after ${i} ticks`);
+  }
+  assert.equal(game.falls, 0);
+
   const auto = new AutoStrafe();
-  const base = { dyaw: 0, rampNormal: map.ramps[0].normal, vel: [0, 0, -900], yaw: 0 };
-  auto.update({ ...base, touching: true }, 0.01);
-  for (let i = 0; i < 12; i++) assert.equal(auto.update({ ...base, touching: false }, 0.01), 1);
-  for (let i = 0; i < 6; i++) auto.update({ ...base, touching: false }, 0.01);
+  const air = { rampNormal: null, vel: [0, 0, -900], yaw: 0 };
+  for (let i = 0; i < 20; i++) auto.update({ ...air, dyaw: 0.01, touching: true }, 0.01);
+  assert.equal(auto.key, -1);
+  for (let i = 0; i < 20; i++) auto.update({ ...air, dyaw: 0, touching: false }, 0.01);
   assert.equal(auto.key, 0);
 });
 
@@ -194,9 +204,9 @@ test('a recorded run replays exactly, falls and manual resets included', () => {
   for (let i = 0; i < 2500 && game.state === 'running'; i++) {
     if (i === 400) game.checkpoint();
     const ramp = map.ramps[Math.max(0, game.stage)];
-    // Let go for a while so the player falls.
-    const touching = i < 600 || i > 900;
-    const move = { dyaw: Math.fround((ramp.yaw - game.yaw) * 0.05 + Math.sin(i / 20) * 0.002), touching, keys: null };
+    // Turn away for a while so the player falls.
+    const away = i > 600 && i < 900 ? ramp.side * 0.8 : 0;
+    const move = { dyaw: Math.fround((ramp.yaw + away - game.yaw) * 0.05 + Math.sin(i / 20) * 0.002), touching: i % 100 < 80, keys: null };
     recorder.tick(move);
     game.tick(move);
     recorder.after(game);

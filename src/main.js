@@ -62,7 +62,7 @@ const game = new Game(map, (event, data) => {
     hint('');
   } else if (event === 'launch') {
     showState();
-    teach(prefs.mode === 'one' ? 'Drag left or right to steer. Keep your thumb down.' : 'Hold D to stick to a ramp on your right.');
+    teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
     if (game.time - lastContact > 0.3) buzz(12);
     lastContact = game.time;
@@ -70,7 +70,7 @@ const game = new Game(map, (event, data) => {
     stage(data);
   } else if (event === 'fall') {
     buzz(40);
-    if (!prefs.learned) hint(prefs.mode === 'one' ? 'Aim for the painted line, and hold on.' : 'Hold the key that points into the ramp.');
+    if (!prefs.learned) hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
   } else if (event === 'finish') {
     finish(data);
   }
