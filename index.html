@@ -36,7 +36,8 @@
   <p id="prompt">Loading the course…</p>
   <p id="best"></p>
   <p id="by">surf_utopia by Panzerhandschuh</p>
-  <div id="menu"><button id="open-levels">Levels</button><button id="open-locker">Locker</button></div>
+  <div id="menu"><button id="open-levels">Levels</button><button id="open-locker">Locker</button><button id="open-board">Leaderboard</button></div>
+  <p id="notice"></p>
 </section>
 
 <section id="result" hidden>
@@ -47,9 +48,10 @@
   <p id="detail"></p>
   <ul id="goals"></ul>
   <p id="earned"></p>
+  <p id="rank" aria-live="polite"></p>
   <button id="next" class="main" hidden>Next level</button>
   <button id="again" class="main">Surf again</button>
-  <button id="all-levels" class="plain">All levels</button>
+  <div class="pair"><button id="all-levels" class="plain">All levels</button><button id="see-board" class="plain">Leaderboard</button></div>
 </section>
 
 <section id="levels" role="dialog" aria-label="Levels" hidden>
@@ -72,6 +74,17 @@
   <button id="locker-close" class="main">Done</button>
 </section>
 
+<section id="board" role="dialog" aria-label="Leaderboard" hidden>
+  <h2>Leaderboard</h2>
+  <form id="name-form"><input type="text" id="name" class="field" aria-label="Your name on the leaderboard" maxlength="16" placeholder="Pick a name" autocomplete="off" spellcheck="false" enterkeyhint="done"><button>Save</button></form>
+  <p id="name-status" aria-live="polite"></p>
+  <select id="board-level" class="field" aria-label="Level"></select>
+  <div class="tabs"><label><input type="radio" name="kind" id="kind-top" value="top"><span>Top speed</span></label><label><input type="radio" name="kind" id="kind-time" value="time"><span>Fastest time</span></label></div>
+  <ol id="places"></ol>
+  <p id="board-status" aria-live="polite"></p>
+  <button id="board-close" class="main">Close</button>
+</section>
+
 <section id="panel" role="dialog" aria-label="Settings" hidden>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="mode" id="mode-one" value="one"><span><b>One thumb</b>Drag to turn. The game presses A and D.</span></label>
@@ -88,9 +101,12 @@
   <label class="row" for="guide"><span>Show the way</span><input type="checkbox" id="guide"></label>
   <label class="row" for="hands"><span>Show hands and knife</span><input type="checkbox" id="hands"></label>
   <label class="row" for="fps"><span>Show frame rate</span><input type="checkbox" id="fps"></label>
-  <label class="row" for="record" id="record-row"><span>Record my runs</span><input type="checkbox" id="record"></label>
-  <form id="code-form" hidden><input type="text" id="code" aria-label="Recording code" placeholder="Recording code" autocomplete="off" autocapitalize="none" spellcheck="false"><button>Turn on</button></form>
-  <p id="record-status" aria-live="polite"></p>
+  <label class="row" for="share" id="share-row"><span>Share my runs for the leaderboard</span><input type="checkbox" id="share"></label>
+  <p id="share-status" aria-live="polite"></p>
+  <details id="code-row"><summary>Private code</summary>
+    <form id="code-form"><input type="text" id="code" class="field" aria-label="Private code" placeholder="Private code" autocomplete="off" autocapitalize="none" spellcheck="false"><button>Turn on</button></form>
+    <button id="code-off" class="plain">Turn off on this device</button>
+    <p id="code-status" aria-live="polite"></p></details>
   <button id="close" class="main">Done</button>
 </section>
 <script type="module">

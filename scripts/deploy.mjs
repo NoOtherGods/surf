@@ -1,9 +1,11 @@
 // Deploys the game to Cloudflare Pages. The files travel inside a small worker,
 // which avoids the separate asset upload and its short-lived token.
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/deploy.mjs
-// Add TRACK_CODE=... to set or change the code that lets a device record runs.
+// Add TRACK_CODE=... to set or change the private code, which opens surf_utopia.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
+import { boards } from '../src/boards.js';
+import { COLUMNS, INDEXES, TABLES } from '../worker/schema.js';
 
 const PROJECT = 'thumb-surf';
 const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
@@ -25,6 +27,8 @@ const build = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain'
 const modules = {
   'index.js': readFileSync(new URL('worker/index.js', root), 'utf8'),
   'files.js': `export default ${JSON.stringify(files)};`,
+  'names.js': readFileSync(new URL('worker/names.js', root), 'utf8'),
+  'boards.js': `export default ${JSON.stringify(boards)};`,
   'build.js': `export default ${JSON.stringify(build)};`,
 };
 
@@ -44,14 +48,16 @@ if (!projects.some((p) => p.name === PROJECT)) {
   });
 }
 
-// Recorded runs live in a D1 database.
+// Recorded runs and leaderboards live in a D1 database.
 const json = (method, body) => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const DATABASE = 'thumb-surf-runs';
 let database = (await api(`${cloud}/d1/database?name=${DATABASE}`)).find((d) => d.name === DATABASE);
 database ??= await api(`${cloud}/d1/database`, json('POST', { name: DATABASE }));
-await api(`${cloud}/d1/database/${database.uuid}/query`, json('POST', {
-  sql: 'CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, build TEXT NOT NULL, outcome TEXT NOT NULL, ticks INTEGER NOT NULL, body TEXT NOT NULL)',
-}));
+const query = async (sql) => (await api(`${cloud}/d1/database/${database.uuid}/query`, json('POST', { sql })))[0].results;
+for (const sql of TABLES) await query(sql);
+const has = new Set((await query("SELECT name FROM pragma_table_info('runs')")).map((c) => c.name));
+for (const [name, type] of Object.entries(COLUMNS)) if (!has.has(name)) await query(`ALTER TABLE runs ADD COLUMN ${name} ${type}`);
+for (const sql of INDEXES) await query(sql);
 const production = { d1_databases: { DB: { id: database.uuid } } };
 if (process.env.TRACK_CODE) production.env_vars = { TRACK_CODE: { type: 'secret_text', value: process.env.TRACK_CODE } };
 await api(`${base}/${PROJECT}`, json('PATCH', { deployment_configs: { production } }));

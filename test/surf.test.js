@@ -6,6 +6,10 @@ import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
 import worker from '../worker/index.js';
+import { tidyName } from '../worker/names.js';
+import { boardOf } from '../src/boards.js';
+import { squeeze } from '../src/upload.js';
+import { d1 } from './d1.js';
 import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
@@ -228,24 +232,116 @@ test('a recorded run replays exactly, falls and manual resets included', () => {
   assert.equal(unpack(packed).states.length, Math.floor(packed.ticks / 10) * 7);
 });
 
-test('the site only stores runs sent with the code', async () => {
-  const rows = [];
-  const DB = { prepare: () => ({ bind: (...a) => ({ run: async () => rows.push(a) }) }) };
-  const env = { TRACK_CODE: 'abc123', DB };
-  const send = (body, code, method = 'POST', path = '/api/runs') =>
-    worker.fetch(new Request('https://x' + path, { method, headers: code ? { 'x-track-code': code } : {}, body }), env);
-  const good = JSON.stringify({ id: 'abcdefgh-1', ticks: 100, outcome: 'finished' });
-  assert.equal((await send(good)).status, 401);
-  assert.equal((await send(good, 'abc124')).status, 401);
-  assert.equal((await send('{', 'abc123')).status, 400);
-  assert.equal((await send('{"id":"x"}', 'abc123')).status, 400);
-  assert.equal(rows.length, 0);
-  assert.equal((await send(good, 'abc123')).status, 204);
-  assert.equal(rows.length, 1);
-  assert.equal((await send(undefined, 'abc123', 'GET')).status, 404);
-  // No code configured means nobody gets in.
-  const open = await worker.fetch(new Request('https://x/api/track', { headers: { 'x-track-code': '' } }), { DB });
-  assert.equal(open.status, 401);
+/** A run by the bot, recorded the way the game does it. */
+function recorded(id, choice = 0) {
+  const map = buildLevel(id);
+  const recorder = new Recorder();
+  let packed = null;
+  const game = new Game(map, (event, data) => {
+    if (event === 'launch') recorder.start(game, { map: id, board: boardOf(id), mode: 'one', rescue: false });
+    else if (event === 'finish') {
+      recorder.event('finish', data);
+      packed = recorder.stop('finished');
+    } else if (event === 'fall') recorder.event('fall');
+  });
+  const inputs = [];
+  const { tick } = Game.prototype;
+  Game.prototype.tick = function (input) {
+    inputs.push(input);
+    tick.call(this, input);
+  };
+  playHalls(map, { sides: naturalSides(map.pieces, choice), limit: 200 });
+  Game.prototype.tick = tick;
+  game.launch();
+  for (const input of inputs) {
+    if (game.state !== 'running') break;
+    recorder.tick(input);
+    game.tick(input);
+    recorder.after(game);
+  }
+  return packed;
+}
+
+const PLAYERS = ['a', 'b', 'c'].map((c) => 'p' + c.repeat(24));
+const site = (env = { TRACK_CODE: 'abc123', DB: d1() }) => ({
+  env,
+  call: (method, path, { player, code, body } = {}) =>
+    worker.fetch(new Request('https://x' + path, { method, body, headers: { 'cf-connecting-ip': '1.2.3.4', ...(player && { 'x-player': player }), ...(code && { 'x-track-code': code }) } }), env),
+});
+
+test('everyone can send runs, and finished ones are ranked', async () => {
+  const { env, call } = site();
+  const [ann, bo, cy] = PLAYERS;
+  const run = recorded('w3-1');
+  const send = async (player, change = {}) => call('POST', '/api/runs', { player, body: await squeeze(JSON.stringify({ ...run, id: `run-of-${player}-${Math.random()}`.replace('.', ''), ...change })) });
+  const first = await send(ann);
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).rank, 1);
+  // Somebody faster at the top, by a run that is otherwise the same.
+  const finish = run.events.at(-1);
+  assert.equal((await (await send(bo)).json()).of, 2);
+  await call('PUT', '/api/player', { player: ann, body: '  Ann <b>  ' });
+  const view = async (query, player) => (await call('GET', `/api/board?${query}`, { player })).json();
+  const board = await view(`board=${boardOf('w3-1')}&kind=time`, ann);
+  assert.equal(board.of, 2);
+  assert.equal(board.name, 'Ann b');
+  assert.deepEqual([board.me.rank, board.me.name, board.me.value], [1, 'Ann b', finish[2].time]);
+  assert.ok(!JSON.stringify(board).includes(ann) && !JSON.stringify(board).includes(bo), 'ids stay secret');
+  const all = await view('board=all&kind=top', cy);
+  assert.equal(all.me, null);
+  assert.ok(Math.abs(all.rows[0].value - finish[2].top) < 1);
+  // Runs that don't hang together are kept, but not ranked.
+  const early = { ...finish[2], time: 31 };
+  assert.equal((await send(cy, { events: [...run.events.slice(0, -1), [finish[0], 'finish', early]] })).status, 204);
+  assert.equal((await send(cy, { outcome: 'quit' })).status, 204);
+  assert.equal((await send(cy, { states: run.states.slice(0, 400) })).status, 204);
+  const states = unpack(run).states.map((x, i) => (i % 7 === 2 && i > 700 && i % 70 < 35 ? x + 900 : x));
+  assert.equal((await send(cy, { states: Buffer.from(states.buffer).toString('base64') })).status, 204);
+  assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS n FROM runs').get().n, 6);
+  assert.equal((await view(`board=${boardOf('w3-1')}&kind=time`, cy)).of, 2);
+  // Hidden players disappear, and anyone can take their own data back.
+  env.DB.db.exec(`UPDATE players SET hidden = 1 WHERE id = '${bo}'`);
+  assert.equal((await view('board=all&kind=top', cy)).of, 1);
+  assert.equal((await call('DELETE', '/api/player', { player: ann })).status, 204);
+  assert.equal((await view('board=all&kind=top', cy)).of, 0);
+  assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player = ?').get(ann).n, 0);
+});
+
+test('the site turns away what it should not store', async () => {
+  const { env, call } = site();
+  const [player] = PLAYERS;
+  const good = (map, board) => JSON.stringify({ id: 'abcdefgh-1', ticks: 100, outcome: 'quit', info: { map, board } });
+  const send = (body, who) => call('POST', '/api/runs', { body, ...who }).then((r) => r.status);
+  assert.equal(await send(good('sunset', 'sunset'), {}), 401);
+  assert.equal(await send(good('sunset', 'sunset'), { player: 'me' }), 401);
+  assert.equal(await send('{', { player }), 400);
+  assert.equal(await send('gz:AAAA', { player }), 400);
+  assert.equal(await send('{"id":"x"}', { player }), 400);
+  assert.equal(await send('x'.repeat(1_000_001), { player }), 413);
+  // surf_utopia needs the code.
+  assert.equal(await send(good('utopia', 'utopia'), { player }), 400);
+  assert.equal(await send(good('utopia', 'utopia'), { player, code: 'abc124' }), 400);
+  assert.equal(await send(good('utopia', 'utopia'), { player, code: 'abc123' }), 204);
+  // Nobody can overwrite another player's run.
+  assert.equal(await send(good('sunset', 'sunset').replace('100', '900'), { player: PLAYERS[1] }), 204);
+  assert.equal(env.DB.db.prepare('SELECT ticks FROM runs').get().ticks, 100);
+  for (const q of ['board=nope&kind=time', 'board=all&kind=time', 'board=sunset&kind=name']) assert.equal((await call('GET', `/api/board?${q}`)).status, 400);
+  // The code itself, and a site without one.
+  assert.equal((await call('GET', '/api/track', { code: 'abc123' })).status, 204);
+  assert.equal((await call('GET', '/api/track', { code: 'abc124' })).status, 401);
+  const closed = site({ DB: d1() });
+  assert.equal((await closed.call('GET', '/api/track', { code: '' })).status, 401);
+  // One connection can only send so much in a day.
+  env.DB.db.exec('UPDATE limits SET n = 600');
+  assert.equal(await send(good('sunset', 'sunset'), { player }), 429);
+});
+
+test('leaderboard names are tidied, and rude ones refused', () => {
+  assert.equal(tidyName('  Zoë   K. '), 'Zoë K');
+  assert.equal(tidyName('a'.repeat(40)), 'a'.repeat(16));
+  assert.equal(tidyName('<script>'), 'script');
+  for (const bad of ['', 'x', '!!!', 'F u c k', 'N1gg3r', 'sh1t', null, 5]) assert.equal(tidyName(bad), null, String(bad));
+  for (const fine of ['Kensington', 'Peacock', 'Spicy', 'Nigel', 'Surfer 1234', 'Grape']) assert.ok(tidyName(fine), fine);
 });
 
 // A made-up converted map: a floor of boxes, and a trigger volume.

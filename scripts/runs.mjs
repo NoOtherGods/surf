@@ -1,9 +1,16 @@
 // Reads recorded runs from Cloudflare and reports on them. See README.md.
+//   node scripts/runs.mjs            the latest runs
+//   node scripts/runs.mjs ID         one run in detail
+//   node scripts/runs.mjs board      every record, replayed to see if it is real
+//   node scripts/runs.mjs hide ID    take the player of a run off the leaderboards
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+
+const open = (body) => JSON.parse(body.startsWith('gz:') ? gunzipSync(Buffer.from(body.slice(3), 'base64')) : body);
 
 // A run only replays on the course and physics it was played on, so load the
 // game's source from the commit that was live at the time.
@@ -149,19 +156,39 @@ if (!database) throw new Error('No recorded runs database yet. Deploy first.');
 const query = async (sql, params = []) => (await api(`${cloud}/${database.uuid}/query`, { sql, params }))[0].results;
 const id = process.argv[2];
 
-if (id) {
+if (id === 'board') {
+  const rows = await query(`SELECT s.board, s.kind, s.value, s.run, p.name, p.hidden, r.build, r.body FROM scores s JOIN players p ON p.id = s.player LEFT JOIN runs r ON r.id = s.run
+    WHERE (SELECT COUNT(*) FROM scores b JOIN players q ON q.id = b.player WHERE q.hidden = 0 AND b.board = s.board AND b.kind = s.kind AND CASE s.kind WHEN 'time' THEN b.value < s.value ELSE b.value > s.value END) < 3
+    ORDER BY s.board, s.kind, CASE s.kind WHEN 'time' THEN s.value ELSE -s.value END LIMIT 60`);
+  for (const row of rows) {
+    let real = 'recording gone';
+    if (row.body) {
+      const run = open(row.body);
+      const { map, replay } = await version(row.build, run.info.map);
+      let top = 0;
+      const game = replay(map, run, (g) => (top = Math.max(top, g.speed)));
+      real = game.state === 'finished' && Math.abs(row.kind === 'time' ? game.time - row.value : top - row.value) < (row.kind === 'time' ? 0.05 : 25) ? 'replays' : `DOES NOT REPLAY (${game.state}, ${num(game.time, 2)} s, top ${num(top)})`;
+    }
+    console.log(`${row.board.padEnd(12)} ${row.kind.padEnd(4)} ${num(row.value, row.kind === 'time' ? 2 : 0).padStart(7)}  ${row.name.padEnd(16)} ${row.run}  ${row.hidden ? 'hidden' : real}`);
+  }
+} else if (id === 'hide') {
+  const [row] = await query('SELECT player FROM runs WHERE id = ?', [process.argv[3]]);
+  if (!row?.player) throw new Error('No such run, or it has no player');
+  await query('UPDATE players SET hidden = 1 WHERE id = ?', [row.player]);
+  console.log('Hidden');
+} else if (id) {
   const [row] = await query('SELECT * FROM runs WHERE id = ?', [id]);
   if (!row) throw new Error(`No run ${id}`);
-  await detail(row, JSON.parse(row.body));
+  await detail(row, open(row.body));
 } else {
-  const rows = await query('SELECT * FROM runs ORDER BY created DESC LIMIT 100');
-  console.log(`${rows.length} runs${rows.length === 100 ? ' (latest 100)' : ''}`);
+  const rows = await query('SELECT r.*, p.name FROM runs r LEFT JOIN players p ON p.id = r.player ORDER BY r.created DESC LIMIT 40');
+  console.log(`${rows.length} runs${rows.length === 40 ? ' (latest 40)' : ''}`);
   const all = [];
   for (const row of rows) {
-    const run = JSON.parse(row.body);
+    const run = open(row.body);
     const a = analyse(run, await version(row.build, run.info.map));
     all.push({ run, a, build: `${row.build} ${run.info.map ?? 'sunset'}` });
-    console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${run.info.map ?? 'sunset'}  ${run.info.mode}  ${run.outcome.padEnd(8)} ${num(run.ticks / 100, 2).padStart(6)} s  ramp ${a.ramps.filter(Boolean).length}  falls ${a.falls.length}  top ${num(a.top)}  frame ${run.frames.median}/${run.frames.p95} ms${a.drift > 1 ? `  drift ${num(a.drift, 1)} (played on other physics or browser)` : ''}`);
+    console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${(row.name ?? '-').padEnd(16)} ${run.info.map ?? 'sunset'}  ${run.info.mode}  ${run.outcome.padEnd(8)} ${num(run.ticks / 100, 2).padStart(6)} s  ramp ${a.ramps.filter(Boolean).length}  falls ${a.falls.length}  top ${num(a.top)}  frame ${run.frames.median}/${run.frames.p95} ms${a.drift > 1 ? `  drift ${num(a.drift, 1)} (played on other physics or browser)` : ''}`);
   }
   for (const build of new Set(all.map((x) => x.build))) {
     const { map } = await version(...build.split(' '));

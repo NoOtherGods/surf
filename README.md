@@ -25,22 +25,31 @@ three.js 0.187.0 is copied into `vendor/`, so nothing but the web font comes fro
 Live at https://thumb-surf.pages.dev. To redeploy, set `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN`, then run `node scripts/deploy.mjs`.
 
-## Recorded runs
+## Runs and leaderboards
 
-A device records its runs once the recording code is entered in settings. Nobody
-else is recorded. Each run keeps every input, so it replays exactly, along with
-the raw thumb movement and frame times. To read them, with the same two
-Cloudflare variables set:
+Everyone's runs are sent to the site, which the start screen says. Sharing can be
+turned off in settings, where players can also delete all they have sent. Each run
+keeps every input, so it replays exactly, along with the raw thumb movement, screen
+size and frame times. Players are a random id and a name they pick. Addresses are
+not stored: a scrambled one is kept for a day, to limit how much anyone can send.
 
-    node scripts/runs.mjs           # all runs, then patterns across them
-    node scripts/runs.mjs <id>      # one run in detail
+The site checks that a finished run hangs together before ranking it, but doesn't
+replay it. To read runs and check records, with the same two variables set:
+
+    node scripts/runs.mjs            # the latest runs, then patterns across them
+    node scripts/runs.mjs <id>       # one run in detail
+    node scripts/runs.mjs board      # the top records, replayed to see if they are real
+    node scripts/runs.mjs hide <id>  # take the player of a run off the leaderboards
+
+The newest 3,000 runs are kept, plus every record and all runs sent with the
+private code.
 
 ## surf_utopia
 
 surf_utopia is **by Panzerhandschuh** and licensed CC BY-NC-ND 4.0
 ([original](https://gamebanana.com/mods/72161), [full credits](CREDITS.md)). It may
 not be shared in modified form without permission, so the map is not in this
-repository and the live site only gives it to devices with the recording code.
+repository and the live site only gives it to devices with the private code.
 To convert your own copy of a Source map (BSP version 19 to 21):
 
     python3 -I scripts/import_bsp.py surf_utopia_v3.bsp utopia.bin --above -8400
@@ -62,8 +71,9 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/hands.js`: the hands and butterfly knife
 - `src/skeleton.js`, `scripts/sculpt.mjs`, `src/handmesh.js`: the hand's bones, the script that sculpts the glove round them, and what it wrote
 - `src/camera.js`: automatic up and down look
-- `src/record.js`, `src/upload.js`: recording runs on devices that have the code
-- `worker/index.js`: serves the site and stores recorded runs
+- `src/record.js`, `src/upload.js`: recording and sending runs
+- `src/boards.js`: which leaderboards there are
+- `worker/`: serves the site, stores runs and ranks them
 - `src/map.js`: Sunset and the tutorial, one entry per ramp
 - `src/bsp.js`, `src/utopia.js`: loading a converted map, and how surf_utopia is played
 - `src/game.js`: run state, checkpoints, timing
