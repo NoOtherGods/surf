@@ -21,8 +21,6 @@ const server = http.createServer((q, r) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.route('**/cdn.jsdelivr.net/**', (r) =>
-    r.fulfill({ contentType: 'text/javascript', path: path.join(root, 'node_modules/three/build', path.basename(r.request().url())) }));
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForFunction(() => window.surf);
   await page.waitForTimeout(800);

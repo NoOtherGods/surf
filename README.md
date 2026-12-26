@@ -17,9 +17,12 @@ to the checkpoint, and `A`/`D` strafe in pro mode. Each mode keeps its own best 
 There is no build step.
 
     npm start    # serves the folder; open the printed network address on your phone
-    npm install && npm test
+    npm test
 
-The page loads three.js from jsDelivr, so it needs a connection.
+three.js 0.187.0 is copied into `vendor/`, so nothing but the web font comes from another site.
+
+Live at https://thumb-surf.pages.dev. To redeploy, set `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN`, then run `node scripts/deploy.mjs`.
 
 ## Where things are
 
