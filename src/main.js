@@ -29,9 +29,10 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: 'sunset', code: '', learned: false, ...load('prefs', {}) };
-const sunset = buildMap();
-let map = sunset;
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', learned: false, ...load('prefs', {}) };
+prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
+const courses = { sunset: buildMap('sunset'), tutorial: buildMap('tutorial') };
+let map = courses[prefs.course] ?? courses.sunset;
 // Times are kept per course and per control mode.
 const bestKey = () => (map.id === 'sunset' ? '' : map.id + '.') + prefs.mode;
 const bests = {};
@@ -69,8 +70,9 @@ const game = new Game(map, (event, data) => {
     hint('');
   } else if (event === 'launch') {
     showState();
-    view.hands.flip();
-    teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
+    view.hands.draw();
+    if (map.id === 'tutorial') lesson(0);
+    else teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
     if (game.time - lastContact > 0.3) buzz(12);
     lastContact = game.time;
@@ -78,7 +80,8 @@ const game = new Game(map, (event, data) => {
     stage(data);
   } else if (event === 'fall') {
     buzz(40);
-    if (!prefs.learned && map.id === 'sunset') hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
+    if (map.id === 'tutorial') lesson(game.stage, true);
+    else if (!prefs.learned && map.id === 'sunset') hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
   } else if (event === 'rescue') {
     buzz(40);
     $('split').textContent = 'Rescued';
@@ -126,17 +129,17 @@ function showState() {
   $('best').textContent = [best && `Best ${best.time.toFixed(2)}`, prefs.code && canRecord && 'recording runs'].filter(Boolean).join(', ');
 }
 
-function hint(text) {
+function hint(text, title) {
   $('hint').replaceChildren();
   if (!text) return;
   const s = document.createElement('span');
-  s.textContent = text;
+  if (title) s.append(Object.assign(document.createElement('b'), { textContent: title }));
+  s.append(text);
   $('hint').append(s);
 }
 const teach = (text) => hint(prefs.learned || map.id !== 'sunset' ? '' : text);
 
 function stage({ stage: n, time }) {
-  if (n > 0) view.hands.flip();
   splits[n] = time;
   const best = getBest()?.splits?.[n];
   if (best != null) {
@@ -144,11 +147,24 @@ function stage({ stage: n, time }) {
     $('split').textContent = `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
     splitTimer = 2;
   }
-  if (prefs.mode === 'one') {
+  if (map.id === 'tutorial') lesson(n);
+  else if (prefs.mode === 'one') {
     teach(['Steer into the ramp to climb, away to drop and speed up.', 'Fly to the next painted line.', 'Smooth turns in the air build speed.'][n] ?? '');
   } else {
     teach(['Ride off the end, then switch to A.', 'Turn left with A, right with D.'][n] ?? '');
   }
+}
+
+// The keys to hold, for players who press them themselves.
+const keyFor = (n) => (map.ramps[n].side > 0 ? 'D' : 'A');
+
+/** What this stage of the tutorial teaches, or a tip after falling. */
+function lesson(n, fell = false) {
+  const { title, text, tip } = map.ramps[Math.max(0, n)].lesson;
+  const next = map.ramps[n + 1]?.lesson;
+  // After a fall the trouble was the jump to the next ramp, so help with that.
+  const words = fell ? next?.tip ?? tip : text;
+  hint(prefs.mode === 'pro' ? `${words} Hold ${keyFor(Math.max(0, n))}.` : words, `${Math.max(0, n) + 1}. ${title}`);
 }
 
 function finish({ time, falls }) {
@@ -168,6 +184,7 @@ function finish({ time, falls }) {
       : `${(time - old.time).toFixed(2)} s off your best`;
   $('final').textContent = time.toFixed(2);
   $('detail').textContent = `Top speed ${Math.round(topSpeed)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
+  $('next').hidden = map.id !== 'tutorial';
   document.exitPointerLock?.();
   buzz([20, 40, 60]);
   showState();
@@ -233,7 +250,7 @@ async function chooseCourse(id) {
   save('prefs', prefs);
   input.clear();
   game.restart(); // ends a recording under the old course
-  map = id === 'utopia' ? loaded : sunset;
+  map = courses[id] ?? loaded;
   view.setMap(map);
   game.setMap(map);
   window.surf.map = map;
@@ -243,7 +260,7 @@ async function chooseCourse(id) {
 
 function showRecording(message) {
   // surf_utopia may not be shared publicly, so only the code opens it.
-  $('courses').hidden = !canRecord || !prefs.code;
+  $('utopia').hidden = !canRecord || !prefs.code;
   $('record-row').hidden = $('record-status').hidden = !canRecord;
   $('record').checked = !!prefs.code;
   $('code-form').hidden = true;
@@ -274,7 +291,7 @@ $('record').addEventListener('change', (e) => {
   prefs.code = uploader.code = '';
   recorder.stop();
   uploader.clear();
-  chooseCourse('sunset');
+  if (map.id === 'utopia' || wanted === 'utopia') chooseCourse('sunset');
   loaded = null;
   save('prefs', prefs);
   showRecording();
@@ -303,6 +320,7 @@ function openPanel(open) {
 
 $('restart').addEventListener('click', restart);
 $('again').addEventListener('click', restart);
+$('next').addEventListener('click', () => chooseCourse('sunset'));
 $('settings').addEventListener('click', () => openPanel($('panel').hidden));
 $('close').addEventListener('click', () => openPanel(false));
 for (const mode of ['one', 'pro']) {
@@ -312,7 +330,7 @@ for (const mode of ['one', 'pro']) {
     restart(); // a run belongs to one mode only
   });
 }
-for (const id of ['sunset', 'utopia']) $('map-' + id).addEventListener('change', () => chooseCourse(id));
+for (const id of ['tutorial', 'sunset', 'utopia']) $('map-' + id).addEventListener('change', () => chooseCourse(id));
 $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
   applyPrefs();

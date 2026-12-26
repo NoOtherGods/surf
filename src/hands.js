@@ -6,7 +6,61 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const GLOVE = '#33203f';
 const TRIM = '#e8354a';
 const SLEEVE = '#0c8c94';
-const FLIP = 0.75; // seconds
+
+// Animations are keyframes: seconds, then only what differs from the resting
+// pose. blade and bite are the angles of the two moving parts, in half turns:
+// blade 1 is folded into the handles. spin turns the whole knife round its
+// pivot. open loosens the fingers. The rest moves the hand, in centimetres and
+// radians.
+const REST = { blade: 0, bite: 0, spin: 0, open: 0, x: 0, y: 0, z: 0, tip: 0, turn: 0, roll: 0 };
+const ANGLES = ['blade', 'bite', 'spin'];
+const clip = (hold, keys) => ({ hold, keys: keys.map(([t, pose]) => [t, { ...REST, ...pose }]) });
+
+const DRAW = clip(null, [
+  [0, { blade: 1, bite: 4, spin: -0.5, open: 0.6, x: 3, y: -13, tip: 0.5, turn: -0.7, roll: -0.7 }],
+  [0.2, { blade: 1, bite: 3.6, spin: -0.3, open: 0.8, x: 1, y: -3, tip: 0.2, turn: -0.5, roll: -0.35 }],
+  [0.36, { blade: 0.1, bite: 2.7, spin: 0, open: 1, y: 1.5, turn: -0.2, roll: 0.3 }],
+  [0.52, { blade: 0, bite: 1.5, spin: 0, open: 0.8, y: 2, turn: 0.1, roll: 0.42 }],
+  [0.66, { bite: 0.15, open: 0.3, y: 0.8, roll: -0.12 }],
+  [0.72, { roll: -0.2, y: -0.5, tip: 0.08 }],
+  [0.95, {}],
+]);
+
+// Held up and turned over while riding a ramp: a rollover, then show both
+// sides. It stays on the last pose, and after a while does another flourish.
+const SHOW = { x: -2.5, y: 3.2, z: 3, tip: 0.1, turn: 0.35, roll: 0.62 };
+const INSPECT = clip(SHOW, [
+  [0, {}],
+  [0.24, { bite: -0.5, open: 0.7, x: -1.2, y: 2.2, z: 1.5, roll: 0.1 }],
+  [0.42, { blade: 0.35, bite: -1.25, spin: 0.5, open: 1, x: -2, y: 3.4, z: 2.5, turn: -0.15, roll: 0.05 }],
+  [0.6, { blade: 0.95, bite: -2, spin: 1.15, open: 1, x: -2.4, y: 3.8, z: 3, turn: -0.3, roll: 0.15 }],
+  [0.78, { blade: 0.5, bite: -2.9, spin: 1.8, open: 1, x: -2.5, y: 3.5, z: 3, turn: -0.1, roll: 0.3 }],
+  [0.94, { blade: 0, bite: -3.8, spin: 2, open: 0.5, x: -2.5, y: 3.1, z: 3, turn: 0.15, roll: 0.55 }],
+  [1.04, { bite: -4, spin: 2, ...SHOW, roll: 0.74, y: 2.6 }],
+  [1.25, { bite: -4, spin: 2, ...SHOW }],
+]);
+const AGAIN = 3.4; // seconds of holding before the next flourish
+const SETTLE = 0.16; // seconds to blend from one animation into another
+
+function sample({ keys }, t) {
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const [t0, a] = keys[i];
+  const [t1, b] = keys[i + 1];
+  const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+  // Curves through the keys, so spins keep their speed across them.
+  const before = keys[Math.max(0, i - 1)][1];
+  const after = keys[Math.min(keys.length - 1, i + 2)][1];
+  const out = {};
+  for (const k in REST) {
+    const m0 = i === 0 ? 0 : (b[k] - before[k]) / 2;
+    const m1 = i === keys.length - 2 ? 0 : (after[k] - a[k]) / 2;
+    const u2 = u * u;
+    const u3 = u2 * u;
+    out[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * m1;
+  }
+  return out;
+}
 
 /** A rounded, tapering limb through some points: fingers and forearms. */
 function limb(points, from, to, sides = 9) {
@@ -34,18 +88,23 @@ function limb(points, from, to, sides = 9) {
 const ball = (at, size, turn = [0, 0, 0]) =>
   new THREE.SphereGeometry(1, 14, 10).scale(...size).rotateX(turn[0]).rotateY(turn[1]).rotateZ(turn[2]).translate(...at);
 
-/** Many shapes as one mesh, so each colour costs one draw call. */
-function solid(geos, material) {
-  const position = [];
-  const normal = [];
-  for (const g of geos.flat()) {
-    const flat = g.index ? g.toNonIndexed() : g;
-    for (const x of flat.attributes.position.array) position.push(x);
-    for (const x of flat.attributes.normal.array) normal.push(x);
-  }
+/** Many shapes as one mesh, so each colour costs one draw call. loose: the same shapes in a second pose. */
+function solid(geos, material, loose) {
+  const join = (list, name) => {
+    const all = [];
+    for (const g of list.flat()) {
+      const flat = g.index ? g.toNonIndexed() : g;
+      for (const x of flat.attributes[name].array) all.push(x);
+    }
+    return new THREE.Float32BufferAttribute(all, 3);
+  };
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  out.setAttribute('position', join(geos, 'position'));
+  out.setAttribute('normal', join(geos, 'normal'));
+  if (loose) {
+    out.morphAttributes.position = [join(loose, 'position')];
+    out.morphAttributes.normal = [join(loose, 'normal')];
+  }
   return new THREE.Mesh(out, material);
 }
 
@@ -92,7 +151,12 @@ export class Hands {
     this.scene.add(this.right, this.left);
 
     this.clock = 0;
-    this.flipping = 1; // 0 to 1 through the flip
+    this.clip = null; // what the knife is doing, and for how long
+    this.t = 0;
+    this.pose = { ...REST };
+    this.from = this.pose;
+    this.blend = 1;
+    this.riding = 0; // seconds on a ramp, or below zero since leaving it
     this.sway = 0;
     this.lift = 0;
     this.bump = 0;
@@ -109,15 +173,20 @@ export class Hands {
   fist(glove, trim, sleeve) {
     const g = new THREE.Group();
     const parts = [ball([1.9, -0.2, 0.7], [1.5, 3.6, 2.1], [0, 0.4, 0])];
+    const loose = [...parts];
     for (let i = 0; i < 4; i++) {
       const y = 2.6 - i * 1.75;
       const r = [1, 1.06, 1, 0.86][i];
       parts.push(limb([v(2.2, y, -0.7), v(0.9, y + 0.1, -2.1 * r), v(-1, y, -1.9 * r), v(-1.9 * r, y - 0.1, -0.4), v(-1.3, y - 0.1, 0.95)], 0.98 * r, 0.76 * r));
+      loose.push(limb([v(2.2, y, -0.7), v(1.3, y + 0.3, -2.9 * r), v(-0.4, y + 0.5, -4 * r), v(-2.4 * r, y + 0.5, -3.9 * r), v(-3.9 * r, y + 0.2, -2.9 * r)], 0.98 * r, 0.76 * r));
     }
     parts.push(limb([v(2, 1.2, 2.2), v(1.3, 3, 2.3), v(0.1, 3.5, 1.9), v(-1.1, 3.1, 1.5)], 1.15, 0.8));
+    loose.push(limb([v(2, 1.2, 2.2), v(1.9, 3, 2.9), v(1.3, 4.4, 3), v(0.5, 5.3, 2.7)], 1.15, 0.8));
     const wrist = v(2, -2.4, 1.6);
     parts.push(limb([v(1.9, -1, 1), wrist, v(2.6, -5, 3.4)], 1.9, 2.3, 12));
-    g.add(solid(parts, glove), solid([0, 1, 2, 3].map((i) => ball([2.6, 2.6 - i * 1.75, -1.1], [0.62, 0.66, 0.62])), trim));
+    loose.push(parts.at(-1));
+    this.fingers = solid(parts, glove, loose);
+    g.add(this.fingers, solid([0, 1, 2, 3].map((i) => ball([2.6, 2.6 - i * 1.75, -1.1], [0.62, 0.66, 0.62])), trim));
     g.add(...this.arm(wrist, v(9, -20, 17), trim, sleeve));
     return g;
   }
@@ -170,21 +239,59 @@ export class Hands {
     this.reach = Math.tan((this.camera.fov * Math.PI) / 360) * 40 * aspect; // half the width, 40 cm out
   }
 
-  /** Open the knife with a flourish. */
-  flip() {
-    if (!this.calm) this.flipping = 0;
+  play(next) {
+    this.clip = next;
+    this.t = 0;
+    this.from = { ...this.pose };
+    // Unwind whole turns, so blending never spins backwards through them.
+    for (const k of ANGLES) this.from[k] -= Math.round(this.from[k] / 2) * 2;
+    this.blend = 0;
+  }
+
+  /** Bring the knife out and flick it open. */
+  draw() {
+    if (this.calm) return;
+    this.play(DRAW);
+    this.blend = 1; // it comes from off screen
+  }
+
+  /** Inspect the knife on ramps, carry it normally in the air. */
+  animate(onRamp, dt) {
+    // Ramps come with small bumps, so ignore short changes either way.
+    this.riding = onRamp ? Math.max(0, this.riding) + dt : Math.min(0, this.riding) - dt;
+    this.t += dt;
+    if (this.clip === DRAW && this.t > 0.95) this.clip = null;
+    if (this.clip === null && this.riding > 0.12) this.play(INSPECT);
+    if (this.clip === INSPECT && this.riding < -0.12) this.play(null);
+
+    let goal = REST;
+    if (this.clip) {
+      const end = this.clip.keys.at(-1)[0];
+      if (this.clip.hold && this.t > end) {
+        // Holding it up: tilt it slowly to catch the light on both sides.
+        const held = this.t - end;
+        const e = Math.min(1, held / 0.5);
+        goal = { ...sample(this.clip, end) };
+        goal.turn += Math.sin(held * 1.9) * 0.55 * e;
+        goal.tip += Math.sin(held * 1.3) * 0.12 * e;
+        if (held > AGAIN) this.play(INSPECT);
+      } else goal = sample(this.clip, this.t);
+    }
+    this.blend = Math.min(1, this.blend + dt / SETTLE);
+    const u = this.blend * this.blend * (3 - 2 * this.blend);
+    for (const k in REST) this.pose[k] = this.from[k] + (goal[k] - this.from[k]) * u;
   }
 
   update(game, yaw, dt) {
     const ease = (rate) => 1 - Math.exp(-rate * dt);
     this.clock += dt;
-    this.flipping = Math.min(1, this.flipping + dt / FLIP);
 
     const turned = this.lastYaw === null || this.calm ? 0 : Math.max(-3, Math.min(3, (yaw - this.lastYaw) / dt));
     this.lastYaw = yaw;
     this.sway += (turned - this.sway) * ease(7);
     const riding = !!game.rampNormal;
     this.lift += ((this.calm || riding || game.state !== 'running' ? 0 : Math.max(-1, Math.min(1, -game.vel[1] / 900))) - this.lift) * ease(5);
+    if (!this.calm) this.animate(riding && game.state === 'running', dt);
     if (riding && !this.wasRiding && !this.calm) this.bump = 1;
     this.wasRiding = riding;
     this.bump *= Math.exp(-6 * dt);
@@ -199,11 +306,16 @@ export class Hands {
     this.left.position.set(-out + slide, base - 1 + drop * 1.2 + this.lift, -38);
     this.left.rotation.set(0.5 + this.lift * 0.2, -0.3 + this.sway * 0.03, 0.25 + this.sway * 0.05 - this.lift * 0.15);
 
-    // From folded to open, with one extra turn of the loose handle.
-    const t = this.flipping;
-    const e = t * t * (3 - 2 * t);
-    this.blade.rotation.z = Math.PI * (1 - e);
-    this.bite.rotation.z = Math.PI * 4 * (1 - e);
-    this.right.rotation.z += Math.sin(t * Math.PI) * 0.25;
+    const p = this.pose;
+    this.right.position.x += p.x;
+    this.right.position.y += p.y;
+    this.right.position.z += p.z;
+    this.right.rotation.x += p.tip;
+    this.right.rotation.y += p.turn;
+    this.right.rotation.z += p.roll;
+    this.blade.rotation.z = p.blade * Math.PI;
+    this.bite.rotation.z = p.bite * Math.PI;
+    this.knife.rotation.z = p.spin * Math.PI;
+    this.fingers.morphTargetInfluences[0] = Math.max(0, Math.min(1, p.open));
   }
 }

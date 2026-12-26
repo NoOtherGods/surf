@@ -34,7 +34,7 @@ async function version(build, course = 'sunset') {
     utopia ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', ['utopia'])).map((r) => r.part).join('');
     map = buildUtopia(await unpackMap(utopia));
   } else {
-    map = (await import(new URL('src/map.js', base))).buildMap();
+    map = (await import(new URL('src/map.js', base))).buildMap(course);
   }
   const loaded = { map, replay: record.replay, unpack: record.unpack };
   versions.set(key, loaded);

@@ -11,7 +11,7 @@ import { Flick } from '../src/flick.js';
 import { playRun } from './bot.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
-import { Route } from '../src/route.js';
+import { Route, routes } from '../src/route.js';
 
 const map = buildMap();
 
@@ -444,4 +444,68 @@ test('a recorded run with a rescue in it replays exactly', () => {
   assert.ok(rescues > 0, `${rescues} rescues`);
   assert.deepEqual(again.pos, game.pos);
   assert.equal(again.falls, game.falls);
+});
+
+const tutorial = buildMap('tutorial');
+
+test('the tutorial has ten stages, each with a lesson, and can be finished', () => {
+  assert.equal(tutorial.ramps.length, 10);
+  for (const r of tutorial.ramps) assert.ok(r.lesson.title && r.lesson.text && r.lesson.tip);
+  const clean = playRun(tutorial);
+  assert.ok(clean.finished);
+  assert.equal(clean.falls, 0);
+  for (const seed of [1, 2, 3]) assert.ok(playRun(tutorial, { delay: 0.2, wobble: 0.2, seed: seed * 977 }).finished);
+});
+
+// Start on ramp k at a given speed. Does the bot reach the next one?
+function jumpFrom(k, speed, clumsy = {}) {
+  const launch = Game.prototype.launch;
+  let made = false;
+  Game.prototype.launch = function () {
+    launch.call(this);
+    this.stage = k;
+    this.entrySpeed = speed;
+    this.checkpoint();
+    const tell = this.onEvent;
+    this.onEvent = (e, d) => {
+      if (e === 'stage' || e === 'finish') made = true;
+      if (e === 'stage' || e === 'fall') this.state = 'finished';
+      tell(e, d);
+    };
+  };
+  try {
+    playRun(tutorial, { limit: 12, ...clumsy });
+  } finally {
+    Game.prototype.launch = launch;
+  }
+  return made;
+}
+
+test('every tutorial jump can be made even after a slow respawn', () => {
+  for (let k = 0; k < 10; k++) assert.ok(jumpFrom(k, 500), `from stage ${k + 1}`);
+});
+
+test('the tutorial gets harder: clumsy players miss more as it goes on', () => {
+  const missed = [];
+  for (let k = 0; k < 9; k++) {
+    let n = 0;
+    for (const [delay, wobble] of [[0.2, 0.5], [0.5, 0.6], [0.6, 0.9]]) {
+      for (let i = 1; i <= 10; i++) if (!jumpFrom(k, 700 + k * 70, { delay, wobble, seed: i * 977 + k })) n++;
+    }
+    missed.push(n / 30);
+  }
+  const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  const [early, middle, late] = [missed.slice(0, 3), missed.slice(3, 6), missed.slice(6)].map(mean);
+  assert.ok(early < 0.05, `early ${missed}`);
+  assert.ok(middle >= early && late > middle + 0.15, `${missed}`);
+});
+
+test('the guide line passes over every ramp of its course', () => {
+  for (const id of ['sunset', 'tutorial']) {
+    for (const r of buildMap(id).ramps) {
+      const middle = r.at(r.len / 2);
+      const near = Math.min(...routes[id][0].map((p) => Math.hypot(...add(p, middle, -1))));
+      assert.ok(near < 400, `${id} ramp ${r.index + 1}: ${near}`);
+    }
+  }
 });

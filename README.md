@@ -1,7 +1,8 @@
 # Thumb surf
 
 Counter-Strike surfing, playable with one thumb. Drag to turn; the game presses
-A and D for you. Five ramps, a clock, instant restart and a ghost of your best run.
+A and D for you. A ten-stage tutorial, a five-ramp course, a clock, instant restart
+and a ghost of your best run.
 
 | | One thumb | Pro |
 |---|---|---|
@@ -55,7 +56,7 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/camera.js`: automatic up and down look
 - `src/record.js`, `src/upload.js`: recording runs on devices that have the code
 - `worker/index.js`: serves the site and stores recorded runs
-- `src/map.js`: the course, one line per ramp
+- `src/map.js`: Sunset and the tutorial, one entry per ramp
 - `src/bsp.js`, `src/utopia.js`: loading a converted map, and how surf_utopia is played
 - `src/game.js`: run state, checkpoints, timing
 - `src/input.js`, `src/scene.js`, `src/sound.js`, `src/main.js`: the browser side
