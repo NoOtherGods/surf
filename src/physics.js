@@ -98,11 +98,13 @@ export function trace(brushes, a, b) {
   return best;
 }
 
+// Leave a surface by a hair. Without this, rounding can leave the clipped
+// velocity pointing into the surface, and the rest of the tick is lost to
+// hitting it again: the player freezes in place for that tick.
+const NUDGE = 1e-4;
+
 export function clipVelocity(v, n) {
-  let out = add(v, n, -dot(v, n));
-  const adjust = dot(out, n);
-  if (adjust < 0) out = add(out, n, -adjust);
-  return out;
+  return add(v, n, NUDGE - dot(v, n));
 }
 
 /** Slide along everything we hit this tick. Returns the contacts. */

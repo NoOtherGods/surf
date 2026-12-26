@@ -5,7 +5,7 @@
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none}
 body{position:fixed;inset:0;background:#f58f68;color:var(--paper);font:500 17px/1.4 "Barlow Semi Condensed","Arial Narrow",sans-serif}
 #view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}
-#glow{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 58%,#fff3e2cc 115%)}
+#meter{position:absolute;left:var(--l);top:calc(var(--t) + 68px);background:var(--ink);padding:3px 9px;border-radius:7px;font-size:14px;pointer-events:none}
 #hud{position:absolute;top:calc(var(--t) + 12px);left:var(--l);right:var(--r);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
 #hud button{pointer-events:auto;width:48px;height:48px;border:0;border-radius:50%;background:var(--paper);color:var(--ink);padding:12px;cursor:pointer}
 svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -17,8 +17,9 @@ svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #split{height:24px;margin-top:6px;font-weight:700;font-variant-numeric:tabular-nums}
 #hint{position:absolute;left:var(--l);right:var(--r);top:calc(var(--t) + 100px);margin:0;text-align:center;pointer-events:none}
 #hint span{display:inline-block;background:var(--ink);padding:8px 16px;border-radius:10px;font-size:18px;max-width:32ch}
-#speedo{position:absolute;bottom:calc(var(--b) + 20px);left:0;right:0;width:max-content;margin:auto;padding:6px 18px 8px;border-radius:14px;background:#3a1230d9;pointer-events:none}
+#speedo{position:absolute;bottom:calc(var(--b) + 20px);left:0;right:0;width:176px;text-align:center;contain:layout paint;margin:auto;padding:6px 18px 8px;border-radius:14px;background:#3a1230d9;pointer-events:none}
 #speed{font:italic 800 46px/1 "Barlow Semi Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+#speedo.gain #speed{color:#ffd27a}
 #speedo span{margin-left:6px;font-size:16px}
 #pads{display:none;position:absolute;left:var(--l);bottom:calc(var(--b) + 76px);gap:8px;pointer-events:none}
 [data-mode=pro] #pads{display:flex}
@@ -30,7 +31,7 @@ section{position:absolute}
 #intro p{margin:6px 0 0;padding:8px 18px;border-radius:12px;background:var(--ink);font-size:20px;font-weight:700}
 #intro p:empty{display:none}
 #intro #best{font-size:17px;font-weight:500}
-body:not([data-state=ready]):not([data-state=loading]) #intro,[data-state=ready] #speedo,[data-state=ready] #clock,[data-state=loading] #hud,[data-state=loading] #speedo,[data-state=finished] #speedo,[data-state=finished] #clock{visibility:hidden}
+body:not([data-state=ready]):not([data-state=loading]) #intro,[data-state=ready] #speedo,[data-state=ready] #clock,[data-state=loading] #hud,[data-state=loading] #speedo,[data-state=finished] #speedo,[data-state=finished] #meter,[data-state=finished] #clock{visibility:hidden}
 #result,#panel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;background:var(--paper);color:var(--ink);border-radius:20px;padding:24px;touch-action:pan-y}
 #result{text-align:center}
 #result p{margin:0}

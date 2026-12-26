@@ -25,11 +25,11 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, sound: true, ghost: true, learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, sound: true, ghost: true, fps: false, learned: false, ...load('prefs', {}) };
 const map = buildMap();
 const sound = new Sound();
 const view = new View($('view'), map);
-const bests = { one: load('best.one', null), pro: load('best.pro', null) };
+const bests = { one: load('best2.one', null), pro: load('best2.pro', null) };
 let splits = [];
 let topSpeed = 0;
 let paused = false;
@@ -105,7 +105,7 @@ function finish({ time, falls }) {
   const record = !old || time < old.time;
   if (record) {
     bests[prefs.mode] = { time, splits, track: game.track };
-    save('best.' + prefs.mode, bests[prefs.mode]);
+    save('best2.' + prefs.mode, bests[prefs.mode]);
   }
   prefs.learned = true;
   save('prefs', prefs);
@@ -136,6 +136,8 @@ function applyPrefs() {
   $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
   $('sound').checked = prefs.sound;
   $('ghost').checked = prefs.ghost;
+  $('fps').checked = prefs.fps;
+  $('meter').hidden = !prefs.fps;
   save('prefs', prefs);
 }
 
@@ -161,7 +163,7 @@ $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
   applyPrefs();
 });
-for (const k of ['sound', 'ghost']) {
+for (const k of ['sound', 'ghost', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k] = e.target.checked;
     applyPrefs();
@@ -193,6 +195,15 @@ function ghostAt(time) {
 let last = performance.now();
 let bank = 0;
 let previous = game.pos;
+let frames = 0;
+
+// Only touch the page when something changed; layout is not free on a phone.
+const shown = {};
+function put(id, value) {
+  if (shown[id] === value) return;
+  shown[id] = value;
+  $(id).textContent = value;
+}
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -222,14 +233,16 @@ function frame(now) {
   const pos = game.pos.map((c, i) => previous[i] + (c - previous[i]) * a);
   view.render(game, pos, game.yaw + input.turn, ghostAt(game.time), dt || 0.001);
 
-  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal);
-  $('time').textContent = game.time.toFixed(2);
-  $('speed').textContent = Math.round(game.speed);
-  $('glow').style.opacity = game.state === 'running' ? Math.max(0, Math.min(0.8, game.gain / 120)).toFixed(2) : 0;
-  dots.forEach((d, i) => d.classList.toggle('on', i <= game.stage));
+  if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';
   $('padA').classList.toggle('on', input.keys === -1);
   $('padD').classList.toggle('on', input.keys === 1);
-  if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';
+  if (++frames % 4) return; // the rest is readable at 15 Hz
+  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal);
+  put('time', game.time.toFixed(2));
+  put('speed', Math.round(game.speed));
+  $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);
+  dots.forEach((d, i) => d.classList.toggle('on', i <= game.stage));
+  if (prefs.fps) put('meter', `${view.fps} fps, ${view.canvas.width} × ${view.canvas.height}`);
 }
 
 applyPrefs();

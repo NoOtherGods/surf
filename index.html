@@ -11,7 +11,7 @@
 </head>
 <body data-state="loading">
 <canvas id="view" aria-label="Surf course"></canvas>
-<div id="glow"></div>
+<div id="meter" hidden></div>
 
 <div id="hud">
   <button id="restart" aria-label="Restart run"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/></svg></button>
@@ -44,6 +44,7 @@
   <input type="range" id="sens" min="0.08" max="0.5" step="0.02">
   <label class="row" for="sound"><span>Wind and ramp sound</span><input type="checkbox" id="sound"></label>
   <label class="row" for="ghost"><span>Race my best run</span><input type="checkbox" id="ghost"></label>
+  <label class="row" for="fps"><span>Show frame rate</span><input type="checkbox" id="fps"></label>
   <button id="close" class="main">Done</button>
 </section>
 <script type="module">

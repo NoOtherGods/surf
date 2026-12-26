@@ -20,7 +20,7 @@ function canvasTexture(w, h, draw) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -50,6 +50,16 @@ const deckTexture = (paint) =>
     g.fillRect(0, 0, w / 2, h / 2);
     g.fillRect(w / 2, h / 2, w / 2, h / 2);
   });
+
+/** One geometry from many, so scenery costs one draw call. */
+function merge(parts) {
+  const flat = parts.map((g) => g.toNonIndexed());
+  const out = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+    out.setAttribute(name, new THREE.Float32BufferAttribute(flat.flatMap((g) => [...g.attributes[name].array]), size));
+  }
+  return out;
+}
 
 /** Flat-shaded mesh from a brush. uv(faceNormal, vertex) gives texture space. */
 function brushMesh(brush, materialFor) {
@@ -86,7 +96,10 @@ export class View {
     this.canvas = canvas;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.ratio = Math.min(devicePixelRatio || 1, 2);
+    this.ratio = Math.min(devicePixelRatio || 1, 1.5);
+    this.window = [];
+    this.capped = false;
+    this.fps = 0;
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(HAZE, 3000, 24000);
     this.camera = new THREE.PerspectiveCamera(80, 1, 4, 70000);
@@ -94,7 +107,6 @@ export class View {
     this.pitch = -0.1;
     this.roll = 0;
     this.fovKick = 0;
-    this.slow = 0;
 
     this.scene.add(new THREE.HemisphereLight('#fff1dc', '#9c4a6b', 2.1));
     const sun = new THREE.DirectionalLight('#ffe2b0', 1.7);
@@ -106,6 +118,13 @@ export class View {
     this.addMarkers();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
+    this.warmUp();
+  }
+
+  /** Compile shaders and upload textures now, not mid-run. */
+  warmUp() {
+    this.scene.traverse((o) => o.material?.map && this.renderer.initTexture(o.material.map));
+    this.renderer.compile(this.scene, this.camera);
   }
 
   addSky() {
@@ -115,7 +134,7 @@ export class View {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
         fragmentShader: `varying vec3 d;void main(){
           vec3 n=normalize(d);float h=n.y;
           vec3 c=mix(vec3(.976,.66,.47),vec3(.94,.42,.40),smoothstep(.02,.30,h));
@@ -126,7 +145,8 @@ export class View {
           gl_FragColor=vec4(c,1.);}`,
       }),
     );
-    sky.renderOrder = -1;
+    // Near things draw first so hidden sky and sea pixels are never shaded.
+    sky.renderOrder = 3;
     sky.frustumCulled = false;
     this.sky = sky;
     this.scene.add(sky);
@@ -150,24 +170,27 @@ export class View {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(100000, 100000), new THREE.MeshBasicMaterial({ map: waves }));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, SEA_Y, -12000);
+    sea.renderOrder = 2;
     this.scene.add(sea);
 
     // Sea stacks either side of the course, for parallax.
     const rock = new THREE.MeshLambertMaterial({ color: '#8d3f5c', flatShading: true });
     const grass = new THREE.MeshLambertMaterial({ color: '#2f7f63', flatShading: true });
+    const rocks = [];
+    const caps = [];
     for (let i = 0; i < 26; i++) {
       const side = i % 2 ? 1 : -1;
       const r = 500 + ((i * 379) % 900);
       const h = 1500 + ((i * 733) % 3600);
       const x = side * (4200 + ((i * 1511) % 6500)) + (i > 13 ? 1800 : 0);
       const z = 2500 - i * 1150;
-      const stack = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 1.15, h, 9, 3), rock);
-      stack.position.set(x, SEA_Y + h / 2, z);
-      stack.rotation.y = i;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.8, 140, 9), grass);
-      cap.position.set(x, SEA_Y + h + 60, z);
-      cap.rotation.y = i;
-      this.scene.add(stack, cap);
+      rocks.push(new THREE.CylinderGeometry(r * 0.72, r * 1.15, h, 9).rotateY(i).translate(x, SEA_Y + h / 2, z));
+      caps.push(new THREE.CylinderGeometry(r * 0.6, r * 0.8, 140, 9).rotateY(i).translate(x, SEA_Y + h + 60, z));
+    }
+    for (const [parts, material] of [[rocks, rock], [caps, grass]]) {
+      const mesh = new THREE.Mesh(merge(parts), material);
+      mesh.renderOrder = 1;
+      this.scene.add(mesh);
     }
   }
 
@@ -286,11 +309,27 @@ export class View {
 
     this.renderer.render(this.scene, this.camera);
 
-    // Trade sharpness for frame rate on slower phones.
-    this.slow = dt > 0.022 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
-    if (this.slow > 45 && this.ratio > 1) {
-      this.ratio = Math.max(1, this.ratio - 0.4);
-      this.slow = 0;
+    this.adapt(dt);
+  }
+
+  /** Trade sharpness for frame rate, but only while that actually helps. */
+  adapt(dt) {
+    this.window.push(dt);
+    if (this.window.length < 30) return;
+    const typical = this.window.sort((a, b) => a - b)[15];
+    this.window = [];
+    this.fps = Math.round(1 / typical);
+    if (this.before) {
+      // Fewer pixels, same speed: the phone is capping frames (low power mode).
+      if (typical > this.before.typical * 0.9) {
+        this.capped = true;
+        this.ratio = this.before.ratio;
+        this.resize();
+      }
+      this.before = null;
+    } else if (typical > 0.0195 && this.ratio > 0.75 && !this.capped) {
+      this.before = { typical, ratio: this.ratio };
+      this.ratio = Math.max(0.75, this.ratio * 0.75);
       this.resize();
     }
   }
