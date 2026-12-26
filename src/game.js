@@ -5,6 +5,12 @@ import { AutoStrafe } from './autostrafe.js';
 export const RUN_SPEED = 600;
 export const JUMP_SPEED = 220;
 const WALK_ACCEL = 5;
+// The optional rescue: what counts as a crash, and when to step in.
+const CRASH_LOSS = 0.4; // share of speed lost to impacts
+const CRASH_WINDOW = 30; // ticks those impacts may be spread over
+const CRASH_WAIT = 80; // ticks to recover by yourself
+const STALL_SPEED = 250;
+const STALL_WAIT = 100;
 const SAVE_AFTER = 25; // ticks on a ramp before it is worth respawning on
 const SAVE_EVERY = 300; // ticks
 export const GHOST_EVERY = 5; // ticks between ghost samples
@@ -12,6 +18,7 @@ export const GHOST_EVERY = 5; // ticks between ghost samples
 /** One player, one map, fixed ticks. Emits events through onEvent(name, data). */
 export class Game {
   constructor(map, onEvent = () => {}) {
+    this.wantRescue = false; // the player's setting
     this.map = map;
     this.onEvent = () => {};
     this.auto = new AutoStrafe();
@@ -41,6 +48,8 @@ export class Game {
     this.riding = 0;
     this.retries = 0;
     this.respawnedAt = -Infinity;
+    this.crash = null;
+    this.slow = 0;
     this.teleported = true;
     this.auto.reset();
     this.onEvent('restart');
@@ -61,6 +70,7 @@ export class Game {
     this.vel = f.map((c) => c * (this.map.run ?? RUN_SPEED));
     this.vel[1] = JUMP_SPEED;
     this.state = 'running';
+    this.rescue = this.wantRescue; // fixed for the run, so recordings replay
     this.onEvent('launch');
   }
 
@@ -106,6 +116,8 @@ export class Game {
   }
 
   respawned() {
+    this.crash = null;
+    this.slow = 0;
     this.falls++;
     this.rampNormal = null;
     this.teleported = true;
@@ -134,6 +146,7 @@ export class Game {
     this.key = this.state === 'finished' ? 0 : keys ?? auto;
 
     const before = this.speed;
+    const wasFast = Math.hypot(...this.vel);
     const contacts = airTick(this.map.brushes, this, this.yaw, this.key);
     const onGround = contacts.find((c) => c.normal[1] >= WALKABLE);
     const wall = contacts.find((c) => c.normal[1] < WALKABLE && c.normal[1] > 0.05);
@@ -155,6 +168,11 @@ export class Game {
       }
     }
     if (this.state !== 'running') return;
+    if (this.rescue && this.isStuck(wasFast)) {
+      this.onEvent('rescue');
+      this.checkpoint();
+      return;
+    }
     if (!this.map.ramps) {
       this.follow();
       return;
@@ -175,6 +193,24 @@ export class Game {
       this.onEvent('fall');
       this.checkpoint();
     }
+  }
+
+  /** Has the player crashed or run out of speed, with a ramp to go back to? */
+  isStuck(before) {
+    if (this.map.ramps ? this.stage < 0 : !this.saves.length) return false;
+    const now = Math.hypot(...this.vel);
+    this.slow = now < STALL_SPEED ? this.slow + 1 : 0;
+    if (this.slow >= STALL_WAIT) return true;
+
+    // An impact takes more in one tick than climbing or friction can.
+    if (before - now > 40) {
+      if (!this.crash || (!this.crash.bad && this.ticks - this.crash.at > CRASH_WINDOW)) this.crash = { at: this.ticks, speed: before };
+      if (now < this.crash.speed * (1 - CRASH_LOSS)) this.crash.bad = true;
+    }
+    if (!this.crash) return false;
+    const waited = this.ticks - this.crash.at;
+    if (!this.crash.bad ? waited > CRASH_WINDOW : now > this.crash.speed * 0.75) this.crash = null;
+    return !!this.crash?.bad && waited >= CRASH_WAIT;
   }
 
   finish() {
@@ -206,7 +242,7 @@ export class Game {
     }
     this.riding = this.rampNormal ? this.riding + 1 : 0;
     const since = this.ticks - (this.saves.at(-1)?.ticks ?? -Infinity);
-    if (this.riding >= SAVE_AFTER && since >= SAVE_EVERY && this.ticks - this.respawnedAt > 100 && this.speed > 300) {
+    if (this.riding >= SAVE_AFTER && !this.crash && since >= SAVE_EVERY && this.ticks - this.respawnedAt > 100 && this.speed > 300) {
       this.saves.push({ pos: this.pos, vel: this.vel, yaw: this.yaw, ticks: this.ticks });
       if (this.saves.length > 8) this.saves.shift();
     }

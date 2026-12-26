@@ -85,6 +85,7 @@ export function replay(map, packed, onTick = () => {}) {
   const run = unpack(packed);
   const game = new Game(map);
   game.yaw = run.yaw;
+  game.wantRescue = !!run.info?.rescue;
   game.launch();
   const resets = new Set(run.events.filter(([, name]) => name === 'reset').map(([tick]) => tick));
   for (let i = 0; i < run.ticks; i++) {

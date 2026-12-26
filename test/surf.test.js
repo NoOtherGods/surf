@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airTick, rightOf, dot, trace, makeBrush } from '../src/physics.js';
+import { airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game } from '../src/game.js';
 import { AutoStrafe } from '../src/autostrafe.js';
@@ -11,6 +11,7 @@ import { Flick } from '../src/flick.js';
 import { playRun } from './bot.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
+import { Route } from '../src/route.js';
 
 const map = buildMap();
 
@@ -338,4 +339,109 @@ test('the body does not hit what the camera has clearly passed', () => {
   assert.equal(pass(block([-50, -100, -10], [50, eye - 45, 10])), 1);
   assert.equal(pass(block([12, -100, -10], [50, 100, 10])), 1);
   assert.ok(pass(block([-50, -100, -10], [50, eye - 30, 10])) < 1);
+});
+
+// Fly off ramp 1 and into a wall put in the way.
+function crashRun(wantRescue) {
+  const ramp = map.ramps[0];
+  const course = buildMap();
+  const at = add(ramp.at(ramp.len * 0.6), [0, 60, 0]);
+  const wall = { kind: 'world', planes: [{ n: [0, 0, 1], d: at[2] - 300 }, { n: [0, 0, -1], d: 340 - at[2] }] };
+  course.brushes.push(wall);
+  const events = [];
+  const game = new Game(course, (e) => events.push([e, game?.ticks]));
+  game.wantRescue = wantRescue;
+  game.launch();
+  game.stage = 0;
+  game.pos = at;
+  game.vel = [0, 0, -1500];
+  for (let i = 0; i < 105; i++) game.tick({ touching: true });
+  return { game, events };
+}
+
+test('a crash is rescued within a second, but only when asked for', () => {
+  const on = crashRun(true);
+  const hit = on.events.find(([e]) => e === 'rescue');
+  assert.ok(hit && hit[1] <= 105, 'rescued');
+  assert.equal(on.game.falls, 1);
+  assert.ok(on.game.speed >= 500);
+  assert.ok(!crashRun(false).events.some(([e]) => e === 'rescue'));
+});
+
+test('stalling is rescued, and the recording says rescue was on', () => {
+  const course = { ...bare, id: 'x', brushes: [], respawnSpeed: 0, start: { pos: [0, 0, 0], yaw: 0 } };
+  const recorder = new Recorder();
+  let rescues = 0;
+  const game = new Game(course, (e) => {
+    if (e === 'launch') recorder.start(game, { rescue: game.rescue });
+    if (e === 'rescue') rescues++;
+  });
+  game.wantRescue = true;
+  game.launch();
+  const save = { pos: [5, 0, 0], vel: [0, 0, -100], yaw: 0, ticks: 0 };
+  game.saves = [save];
+  for (let i = 0; i < 150; i++) {
+    if (game.falls === 0) game.vel = [0, 0, 0]; // held still in the air
+    const move = { dyaw: 0.001, touching: true, keys: null };
+    recorder.tick(move);
+    game.tick(move);
+    recorder.after(game);
+  }
+  assert.equal(rescues, 1);
+  assert.equal(unpack(recorder.stop('left')).info.rescue, true);
+});
+
+test('clean runs are never rescued', () => {
+  const real = Game.prototype.isStuck;
+  const launch = Game.prototype.launch;
+  let stuck = 0;
+  Game.prototype.isStuck = function (before) {
+    const s = real.call(this, before);
+    if (s) stuck++;
+    return s;
+  };
+  Game.prototype.launch = function () {
+    this.wantRescue = true;
+    return launch.call(this);
+  };
+  try {
+    for (const seed of [1, 2, 3]) assert.ok(playRun(map, { seed, delay: 0.1, wobble: 0.03 }).finished);
+  } finally {
+    Game.prototype.isStuck = real;
+    Game.prototype.launch = launch;
+  }
+  assert.equal(stuck, 0);
+});
+
+test('the guide points onward from wherever the player is, on their side', () => {
+  const points = Array.from({ length: 60 }, (_, i) => [500, 0, -i * 400]);
+  const route = new Route(points, true);
+  assert.deepEqual(route.ahead([480, 10, -810], 2), [[500, 0, -1200], [500, 0, -1600], [500, 0, -2000]]);
+  assert.deepEqual(route.ahead([-490, 0, -1190], 1), [[-500, 0, -1600], [-500, 0, -2000]]);
+  assert.deepEqual(route.ahead([-500, 0, -20000], 1), [[-500, 0, -20400], [-500, 0, -20800]]);
+  assert.deepEqual(route.ahead([-500, 0, 0], 1), [[-500, 0, -400], [-500, 0, -800]]);
+});
+
+test('a recorded run with a rescue in it replays exactly', () => {
+  const course = buildMap();
+  const block = course.ramps[1].at(900)[2];
+  course.brushes.push({ kind: 'world', planes: [{ n: [0, 0, 1], d: block }, { n: [0, 0, -1], d: 40 - block }] });
+  const recorder = new Recorder();
+  let rescues = 0;
+  const game = new Game(course, (e) => {
+    if (e === 'launch') recorder.start(game, { rescue: game.rescue });
+    if (e === 'rescue') rescues++;
+  });
+  game.wantRescue = true;
+  game.launch();
+  for (let i = 0; i < 1200; i++) {
+    const move = { dyaw: Math.fround(Math.sin(i / 40) * 0.002), touching: true, keys: null };
+    recorder.tick(move);
+    game.tick(move);
+    recorder.after(game);
+  }
+  const again = replay(course, recorder.stop('left'));
+  assert.ok(rescues > 0, `${rescues} rescues`);
+  assert.deepEqual(again.pos, game.pos);
+  assert.equal(again.falls, game.falls);
 });

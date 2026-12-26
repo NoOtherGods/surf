@@ -29,7 +29,7 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, fps: false, course: 'sunset', code: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: 'sunset', code: '', learned: false, ...load('prefs', {}) };
 const sunset = buildMap();
 let map = sunset;
 // Times are kept per course and per control mode.
@@ -79,6 +79,10 @@ const game = new Game(map, (event, data) => {
   } else if (event === 'fall') {
     buzz(40);
     if (!prefs.learned && map.id === 'sunset') hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
+  } else if (event === 'rescue') {
+    buzz(40);
+    $('split').textContent = 'Rescued';
+    splitTimer = 1.5;
   } else if (event === 'finish') {
     finish(data);
   }
@@ -87,7 +91,7 @@ const game = new Game(map, (event, data) => {
 function record(event, data) {
   if (event === 'launch' && prefs.code && canRecord) {
     recorder.start(game, {
-      map: map.id, mode: prefs.mode, sens: prefs.sens, flick: prefs.flick,
+      map: map.id, mode: prefs.mode, sens: prefs.sens, flick: prefs.flick, rescue: game.rescue, guide: prefs.guide,
       touch: matchMedia('(pointer: coarse)').matches,
       screen: [innerWidth, innerHeight, devicePixelRatio],
     });
@@ -98,7 +102,7 @@ function record(event, data) {
     endRecording('finished');
   } else if (event === 'checkpoint') {
     // A fall resets inside a tick; a second finger does it between ticks.
-    if (lastEvent !== 'fall') recorder.event('reset');
+    if (lastEvent !== 'fall' && lastEvent !== 'rescue') recorder.event('reset');
   } else if (event !== 'launch') {
     recorder.event(event, event === 'ramp' ? data.index ?? data.kind : data);
   }
@@ -187,6 +191,8 @@ function applyPrefs() {
   $('sound').checked = prefs.sound;
   $('ghost').checked = prefs.ghost;
   $('hands').checked = view.showHands = prefs.hands;
+  $('rescue').checked = game.wantRescue = prefs.rescue; // from the next run
+  $('guide').checked = view.showGuide = prefs.guide;
   $('fps').checked = prefs.fps;
   $('meter').hidden = !prefs.fps;
   save('prefs', prefs);
@@ -315,7 +321,7 @@ $('flick').addEventListener('input', (e) => {
   prefs.flick = Number(e.target.value);
   applyPrefs();
 });
-for (const k of ['sound', 'ghost', 'hands', 'fps']) {
+for (const k of ['sound', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k] = e.target.checked;
     applyPrefs();

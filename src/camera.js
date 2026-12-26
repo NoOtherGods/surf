@@ -1,4 +1,4 @@
-import { trace, add, GRAVITY, EYE } from './physics.js';
+import { trace, add, dot, GRAVITY, EYE } from './physics.js';
 
 const STIFFNESS = 2.6; // how fast the camera follows; higher is snappier
 const CLIMB_STIFFNESS = 4; // quicker when following a climb
@@ -7,7 +7,8 @@ const HIGHEST = 0.24;
 const FALLING = 350; // u/s of fall before the landing gets its full glance
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-/** Where the player lands if they fly straight, and when. Null if never. */
+/** Where the player lands if they fly straight, when, and the
+ * share of speed the impact takes. Null if never. */
 export function predictLanding(brushes, pos, vel) {
   let p = pos;
   let v = vel;
@@ -17,7 +18,10 @@ export function predictLanding(brushes, pos, vel) {
     const hit = trace(brushes, p, next);
     if (hit.startSolid) return null;
     if (hit.normal) {
-      return { point: add(p, add(next, p, -1), hit.fraction), normal: hit.normal, time: (i + hit.fraction) * dt };
+      const into = [v[0], v[1] - GRAVITY * dt * hit.fraction, v[2]];
+      const speed = Math.hypot(...into);
+      const lost = 1 - Math.sqrt(Math.max(0, 1 - (dot(into, hit.normal) / speed) ** 2));
+      return { point: add(p, add(next, p, -1), hit.fraction), normal: hit.normal, time: (i + hit.fraction) * dt, lost };
     }
     p = next;
     v = [v[0], v[1] - GRAVITY * dt, v[2]];

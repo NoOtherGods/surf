@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { add, dot, cross, normalize, rightOf, HULL_HALF, HULL_HEIGHT, EYE } from './physics.js';
 import { Hands } from './hands.js';
+import { Route, routes } from './route.js';
 import { AutoPitch, predictLanding } from './camera.js';
 
 const SEA_Y = -3900;
 const HAZE = '#f9a878';
+const GUIDE = '#12e6d2';
 const PAINT = [
   ['#fff3e2', '#e8354a'],
   ['#fff3e2', '#0c8c94'],
@@ -119,6 +121,7 @@ export class View {
     this.scene.add(this.world);
     this.addCourse();
     this.addMarkers();
+    this.route = new Route(...routes[map.id]);
     this.hands = new Hands(this.calm);
     this.renderer.autoClear = false;
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -285,6 +288,7 @@ export class View {
     this.world.traverse((o) => o.geometry?.dispose());
     this.world.clear();
     this.map = map;
+    this.route = new Route(...routes[map.id]);
     this.scenery.visible = !map.meshes;
     this.addCourse();
     this.warmUp();
@@ -301,7 +305,16 @@ export class View {
       new THREE.MeshBasicMaterial({ color: '#3a1230', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }),
     );
     this.landing.visible = false;
-    this.scene.add(this.ghost, this.landing);
+    // The guide: darts along a good line, and a cross where a landing would crash.
+    const dart = new THREE.ConeGeometry(30, 110, 4).rotateY(Math.PI / 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2);
+    this.darts = new THREE.InstancedMesh(dart, new THREE.MeshBasicMaterial({ color: GUIDE }), 14);
+    this.darts.frustumCulled = false;
+    this.darts.visible = false;
+    const bars = [1, -1].map((s) => new THREE.PlaneGeometry(130, 20).rotateZ((s * Math.PI) / 4));
+    this.danger = new THREE.Mesh(merge(bars), new THREE.MeshBasicMaterial({ color: '#ff2036', side: THREE.DoubleSide, depthTest: false, transparent: true }));
+    this.danger.renderOrder = 5; // over everything, or the course covers it
+    this.danger.visible = false;
+    this.scene.add(this.ghost, this.landing, this.darts, this.danger);
   }
 
   resize() {
@@ -333,6 +346,7 @@ export class View {
     this.sky.position.copy(this.camera.position);
 
     this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;
+    this.guide(pos, land);
     if (this.landing.visible) {
       const n = new THREE.Vector3(...land.normal);
       this.landing.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
@@ -350,6 +364,38 @@ export class View {
     }
 
     this.adapt(dt);
+  }
+
+  guide(pos, land) {
+    const on = !!this.showGuide;
+    const crash = on && this.landing.visible && land.lost > 0.35;
+    this.landing.material.color.set(on ? GUIDE : '#3a1230');
+    this.danger.visible = crash;
+    if (crash) {
+      const n = new THREE.Vector3(...land.normal);
+      this.danger.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
+      this.danger.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      this.danger.scale.setScalar(Math.max(1, Math.hypot(...add(land.point, pos, -1)) / 700));
+      this.landing.visible = false;
+    }
+    this.darts.visible = on;
+    if (!on) return;
+    const line = this.route.ahead(pos, this.darts.count);
+    const m = new THREE.Object3D();
+    for (let i = 0; i < this.darts.count; i++) {
+      const p = line[i];
+      const next = line[i + 1];
+      const far = p && Math.hypot(...add(p, pos, -1));
+      // Shrink away before they reach the camera; grow a little with distance.
+      m.scale.setScalar(next ? Math.min(1, Math.max(0, (far - 250) / 350)) * Math.max(1, far / 1400) : 0);
+      if (next) {
+        m.position.set(p[0], p[1] + 14, p[2]);
+        m.lookAt(p[0] * 2 - next[0], p[1] * 2 - next[1] + 14, p[2] * 2 - next[2]);
+      }
+      m.updateMatrix();
+      this.darts.setMatrixAt(i, m.matrix);
+    }
+    this.darts.instanceMatrix.needsUpdate = true;
   }
 
   /** Trade sharpness for frame rate, but only while that actually helps. */
