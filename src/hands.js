@@ -314,7 +314,7 @@ export class Hands {
     // Turned about its ring, which is in the hand or slides over the fingertip.
     group.rotation.set(SLANT * p.hook + p.kp, p.kw, (p.spin + p.flip) * Math.PI);
     // At rest the edge runs along the knuckles; a raised hand shows the flat.
-    group.rotateY((p.whirl - p.hold / 2) * Math.PI);
+    group.rotateY((p.whirl - (this.knife.trick === 'swing' ? 0 : p.hold / 2)) * Math.PI);
     const centre = p.flip || p.at || p.by ? [p.by, p.at] : pivot;
     const u = p.hook;
     const [a, b, c] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
@@ -470,7 +470,7 @@ export class Hands {
       this.left.position.lerp(SPOT.add(this.right.position), p.meet);
     }
     this.moveKnife(p);
-    const turning = Math.max(0, 4 * p.hold * (1 - p.hold));
+    const turning = this.knife.trick === 'swing' ? 0 : Math.max(0, 4 * p.hold * (1 - p.hold));
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
     this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i) + Math.max(this.slack[i], GIVE[i] * turning)))));
     // The index finger alone can point.
