@@ -309,15 +309,15 @@ float lineAt(float x,float w){float p=fwidth(x);return (1.-smoothstep(w,w+p,abs(
 `;
 
 /** look: { face, face2, edge, keel, seam, boost, hop, hop2, glow } */
-export function paintedRamps(look, seams = 512) {
+export function paintedRamps(look, seams = 512, over = {}) {
   const c = (x) => ({ value: new THREE.Color(x) });
   const u = { kF: c(look.face), kF2: c(look.face2), kE: c(look.edge), kK: c(look.keel), kS: c(look.seam), kB: c(look.boost), kH: c(look.hop), kH2: c(look.hop2), kG: { value: look.glow ?? 0 }, kSeam: { value: look.seamAmount ?? 0.35 } };
   return dress(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
-    key: `ramp${look.self ?? 0}`,
+    key: `ramp${look.self ?? 0}${over.key ?? ''}`,
     vertex: 'attribute float part;varying vec2 vR;varying float vP;',
     move: 'vR=uv;vP=part;',
-    head: `${RAMP_HEAD}uniform vec3 kF,kF2,kE,kK,kS,kB,kH,kH2;uniform float kG,kSeam;`,
-    uniforms: u,
+    head: `${RAMP_HEAD}uniform vec3 kF,kF2,kE,kK,kS,kB,kH,kH2;uniform float kG,kSeam;${over.head ?? ''}`,
+    uniforms: { ...u, ...over.uniforms },
     body: `
       float hop=step(15.,vP),q=vP-20.*hop,boost=step(5.,q);q-=10.*boost;
       vec3 c;
@@ -337,6 +337,7 @@ export function paintedRamps(look, seams = 512) {
         }
         c=mix(c,kE,rail);light+=kE*kG*rail*(.55+.75*uBeat);
       }
+      ${over.body ?? ''}
       light+=c*${(look.self ?? 0).toFixed(2)};diffuseColor.rgb=c;`,
   });
 }
@@ -369,11 +370,42 @@ export function layRamps(map, material, group, shape) {
 // --- Where things are --------------------------------------------------------
 
 /** Answers about a course's path, for placing scenery that never gets in the way. */
+const CELL = 4000;
 export class Way {
   constructor(map) {
     this.path = map.path;
     this.length = map.path.at(-1).at;
     this.low = Math.min(...map.path.map((s) => s.p[1]));
+    this.size = this.length / 45000; // scenery is planned for a course this long
+    // Points by where they are, so that long courses stay quick to ask about.
+    this.cells = new Map();
+    for (const s of map.path) {
+      const id = `${Math.floor(s.p[0] / CELL)} ${Math.floor(s.p[2] / CELL)}`;
+      if (!this.cells.has(id)) this.cells.set(id, []);
+      this.cells.get(id).push(s);
+    }
+  }
+
+  /** Points of the path in the squares that a circle touches. */
+  around(x, z, reach) {
+    const out = [];
+    for (let i = Math.floor((x - reach) / CELL); i <= (x + reach) / CELL; i++) {
+      for (let j = Math.floor((z - reach) / CELL); j <= (z + reach) / CELL; j++) {
+        const list = this.cells.get(`${i} ${j}`);
+        if (list) for (const s of list) out.push(s);
+      }
+    }
+    return out;
+  }
+
+  /** A place for something huge ahead of the start or the end: as near to where it was wanted as leaves the course free. */
+  landmark(s, ahead, right, up, radius, low, high) {
+    let p;
+    for (let k = 0; k < 40; k++) {
+      p = s.p.clone().addScaledVector(s.ahead, ahead).addScaledVector(s.right, right + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1500).add(v(0, up, 0));
+      if (this.clear(p, radius, p.y + low, p.y + high, 1500)) break;
+    }
+    return p;
   }
 
   at(d) {
@@ -394,7 +426,7 @@ export class Way {
 
   /** Whether something round, from low to high, stays out of the riders' way. */
   clear(p, radius, low, high, room = 1150) {
-    return this.path.every(({ p: q }) => {
+    return this.around(p.x, p.z, radius + room).every(({ p: q }) => {
       const d = Math.hypot(p.x - q[0], p.z - q[2]);
       return d > radius + room || q[1] - 1300 > high || q[1] + 1900 < low;
     });
@@ -403,7 +435,8 @@ export class Way {
   /** The nearest stretch, seen from above: how far, and how high the path is there. */
   near(x, z) {
     let [best, y] = [Infinity, 0];
-    for (const { p } of this.path) {
+    const close = this.around(x, z, 6000);
+    for (const { p } of close.length ? close : this.path) {
       const d = (p[0] - x) ** 2 + (p[2] - z) ** 2;
       if (d < best) [best, y] = [d, p[1]];
     }

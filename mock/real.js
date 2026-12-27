@@ -50,10 +50,10 @@ void top(sampler2D t,sampler2D b,vec3 w,float s,out vec3 c,out vec3 k){vec2 u=ve
 const BEND = 'normal=normalize((viewMatrix*vec4(normalize(normalize(vWN)*faceDirection+bend),0.)).xyz);';
 
 /** Rock on what is steep, grass on what is not, wet and bare near the water. */
-const groundMaterial = ({ assets: a }, { rock, grass, tint, green, sea = -1e9, scale = 1500, line = 0.72 }) => dress(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
+const groundMaterial = ({ assets: a }, { rock, grass, tint, green, sea = { value: -1e9 }, scale = 1500, line = 0.72 }) => dress(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
   key: `ground${rock}`,
   head: `${TRI}uniform sampler2D tR,nR,tG,nG,tC,nC;uniform vec3 kR,kG;uniform float uSea;vec3 bend;`,
-  uniforms: { tR: { value: a[rock][0] }, nR: { value: a[rock][1] }, tG: { value: a[grass][0] }, nG: { value: a[grass][1] }, tC: { value: a.crag[0] }, nC: { value: a.crag[1] }, kR: { value: new THREE.Color(tint) }, kG: { value: new THREE.Color(green) }, uSea: { value: sea } },
+  uniforms: { tR: { value: a[rock][0] }, nR: { value: a[rock][1] }, tG: { value: a[grass][0] }, nG: { value: a[grass][1] }, tC: { value: a.crag[0] }, nC: { value: a.crag[1] }, kR: { value: new THREE.Color(tint) }, kG: { value: new THREE.Color(green) }, uSea: sea },
   body: `vec3 n=normalize(vWN);vec3 c1,k1,c2,k2,c3,k3;float big=vnoise(vW.xz/2100.),mid=vnoise(vW.xz/520.+vW.y/700.);
     side(tR,nR,vW,n,${scale.toFixed(1)},c1,k1);vec3 far=texture2D(tR,(abs(n.x)>abs(n.z)?vW.zy:vW.xy)/${(scale * 5.3).toFixed(1)}).rgb;
     float l=dot(far,vec3(.33));c1=mix(vec3(dot(c1,vec3(.33))),c1,.55)*kR*(.55+l*1.7);
@@ -178,9 +178,9 @@ function water(kit, w, height, level, { deep, shallow }) {
   const [x0, z0] = [Math.min(...xs) - pad, Math.min(...zs) - pad];
   const [sx, sz] = [Math.max(...xs) + pad - x0, Math.max(...zs) + pad - z0];
   // How deep it is everywhere, for its colour and the foam along the shore.
-  const n = 256;
+  const n = way.size > 2 ? 384 : 256;
   const d = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = clamp((level - height(x0 + ((i + 0.5) / n) * sx, z0 + ((j + 0.5) / n) * sz)) / 1200) * 255;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = clamp((level(x0 + ((i + 0.5) / n) * sx, z0 + ((j + 0.5) / n) * sz) - height(x0 + ((i + 0.5) / n) * sx, z0 + ((j + 0.5) / n) * sz)) / 1200) * 255;
   const depth = new THREE.DataTexture(d, n, n, THREE.RedFormat);
   depth.magFilter = depth.minFilter = THREE.LinearFilter;
   depth.needsUpdate = true;
@@ -203,7 +203,7 @@ function water(kit, w, height, level, { deep, shallow }) {
   });
   m.addEventListener('dispose', () => { m.uniforms.tN.value.dispose(); depth.dispose(); });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(200000, 200000).rotateX(-Math.PI / 2), m);
-  mesh.position.set(x0 + sx / 2, level, z0 + sz / 2);
+  mesh.position.set(x0 + sx / 2, 0, z0 + sz / 2);
   mesh.renderOrder = 1;
   return mesh;
 }
@@ -231,19 +231,26 @@ function boulders(kit, height, material, count, seed) {
   };
   const out = new THREE.Group();
   for (let k = 0; k < 3; k++) {
-    const mesh = new THREE.InstancedMesh(rock(k), material, count);
+    const shape = rock(k);
+    const cells = new Map(); // by where they are, so that those out of sight are not drawn
     let n = 0;
     for (let i = 0; i < count * 5 && n < count; i++) {
       const s = way.beside(r() * way.length, (r() < 0.5 ? -1 : 1) * mix(300, 5200, r()));
       const size = 60 + r() ** 3 * 520;
       const y = height(s.p.x, s.p.z);
       if (!way.clear(s.p, size, y, y + size, 260) && y + size > s.p.y - 1500) continue;
-      mesh.setMatrixAt(n++, new THREE.Matrix4().compose(v(s.p.x, y, s.p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5)), v(size, size, size)));
+      n++;
+      const id = `${Math.round(s.p.x / 12000)} ${Math.round(s.p.z / 12000)}`;
+      if (!cells.has(id)) cells.set(id, []);
+      cells.get(id).push(new THREE.Matrix4().compose(v(s.p.x, y, s.p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5)), v(size, size, size)));
     }
-    mesh.count = n;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    out.add(mesh);
+    for (const list of cells.values()) {
+      const mesh = new THREE.InstancedMesh(shape, material, list.length);
+      list.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.computeBoundingSphere();
+      mesh.castShadow = mesh.receiveShadow = true;
+      out.add(mesh);
+    }
   }
   return out;
 }
@@ -272,20 +279,29 @@ export const saltwind = {
     const sea = way.low - 2100;
     const [dx, dz] = [0.71, -0.71]; // which way the open water is
     const first = way.at(0);
-    const spot = first.p.clone().addScaledVector(first.ahead, 25500).addScaledVector(first.right, 1500);
+    const spot = way.landmark(first, 25500, 1500, -2500, 2600, -2000, 12000);
+    const rockAt = way.near(spot.x, spot.z).y - 1500;
+    // On a long way down the sea keeps its distance below, and sinks with it.
+    const seaAt = (y) => Math.max(sea, y - 19000);
+    const levels = { value: seaAt(0) };
     const land = terrain(way, {
       seed: 8, low: -1650, wide: 1300, steep: 1.25, crest: 3600, rough: 2300, fine: 32, close: 9500, reach: 30000,
-      material: groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#f3ead9', green: '#8fa05a', sea }),
-      shape(x, z, h, { side }) {
+      material: groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#f3ead9', green: '#8fa05a', sea: levels }),
+      shape(x, z, h, { side, y }) {
         const out = side[0] * dx + side[1] * dz + 1500 * (fbm(x / 5200, z / 5200, 3) - 0.5) * 2;
         const t = smooth(-300, 2600, out);
         const stack = smooth(0.60, 0.66, fbm(x / 3600 + 31, z / 3600, 3)) * smooth(3600, 6000, out) * (2600 + 1800 * fbm(x / 2000, z / 2000, 2));
-        const rock = way.near(spot.x, spot.z).y - 1500 + 500 * fbm(x / 900, z / 900, 3);
+        const rock = rockAt + 500 * fbm(x / 900, z / 900, 3);
         const head = smooth(4200, 1500, Math.hypot(x - spot.x, z - spot.z) * (0.75 + 0.5 * fbm(x / 1700, z / 1700, 3)));
-        return mix(mix(h, sea - 900 + stack, t), rock, head);
+        return mix(mix(h, seaAt(y) - 900 + stack, t), rock, head);
       },
     });
-    group.add(land.group, water(kit, this, land.height, sea, { deep: '#0b4a6e', shallow: '#2f9fae' }));
+    const surface = water(kit, this, land.height, (x, z) => seaAt(way.near(x, z).y), { deep: '#0b4a6e', shallow: '#2f9fae' });
+    group.add(land.group, surface);
+    kit.ticks.push((t, dt, y) => {
+      levels.value = seaAt(y);
+      surface.position.y = levels.value;
+    });
     const soup = new Soup();
     const G = shapes();
     legs(kit, land.height, (p, h, turn) => {
@@ -311,9 +327,9 @@ export const saltwind = {
     const end = way.at(way.length);
     lighthouse(end.p.clone().addScaledVector(end.ahead, 7000).addScaledVector(end.right, 1500), 0.9);
     soup.build(stoneMaterial(kit, 'concrete', { scale: 900, gain: 2.6, colour: 0.2 }), group);
-    group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#efe5d3', green: '#8fa05a', sea, scale: 700, line: 0.86 }), 130, 5));
+    group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#efe5d3', green: '#8fa05a', sea: levels, scale: 700, line: 0.86 }), Math.round(130 * way.size), 5));
     const r = dice(9);
-    group.add(birds(Array.from({ length: 70 }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 6000, 200 + r() * 1500); return { p: s.p, r: 300 + r() * 900 }; }), '#f4f4f0', 42));
+    group.add(birds(Array.from({ length: Math.round(70 * way.size) }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 6000, 200 + r() * 1500); return { p: s.p, r: 300 + r() * 900 }; }), '#f4f4f0', 42));
     return land;
   },
 };
@@ -381,15 +397,15 @@ export const ruins = {
       for (let i = 0; i < 9; i++) if (i !== 3 && i !== 6) soup.add(G.unit, p.clone().addScaledVector(x, (i - 4) * 2.25 * k).add(v(0, 26 * k, 0)), { turn, scale: [1.2 * k, (i % 2 ? 1.6 : 2.2) * k, 5 * k], colour: STONE });
     };
     const first = way.at(0);
-    const far = first.p.clone().addScaledVector(first.ahead, 26000).addScaledVector(first.right, -1500);
-    colossus(far.setY(way.near(far.x, far.z).y - 3600), 0.12, 560);
+    const far = way.landmark(first, 26000, -1500, -9000, 7200, -3000, 15500);
+    colossus(far.setY(land.height(far.x, far.z) - 900), 0.12, 560);
     const end = way.at(way.length);
     const goal = end.p.clone().addScaledVector(end.ahead, 6500);
     colossus(goal.setY(end.p.y - 3000), end.yaw, 300);
     soup.build(stoneMaterial(kit, 'blocks', { scale: 760, moss: 0.75 }), group);
-    group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#b9a894', green: '#71803f', scale: 700, line: 0.8 }), 120, 7));
+    group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#b9a894', green: '#71803f', scale: 700, line: 0.8 }), Math.round(120 * way.size), 7));
     const r = dice(5);
-    group.add(birds(Array.from({ length: 50 }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 5000, 700 + r() * 1500); return { p: s.p, r: 400 + r() * 900 }; }), '#2b2530', 50));
+    group.add(birds(Array.from({ length: Math.round(50 * way.size) }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 5000, 700 + r() * 1500); return { p: s.p, r: 400 + r() * 900 }; }), '#2b2530', 50));
     return land;
   },
 };

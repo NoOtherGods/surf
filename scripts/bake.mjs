@@ -7,7 +7,7 @@ import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { baked } from '../src/baked.js';
-import { LEVELS, buildLevel } from '../src/levels.js';
+import { LEVELS, buildLevel, levelOf } from '../src/levels.js';
 import { STEADY, playHalls } from '../test/bot.js';
 
 const EVERY = 20; // ticks between points of the guide line
@@ -36,15 +36,22 @@ export function overlaps({ path, theme }) {
 }
 
 /** Rides a map and notes where the rider was and how fast each ramp was left. */
-function ride(map, rider) {
+export function ride(map, rider, limit = LIMIT) {
   const steps = [];
   const v = [];
+  let on = 0; // the move being ridden
+  const lost = []; // the moves that were being flown to at each fall
   const run = playHalls(map, {
+    log: (event, _, game) => {
+      if (event !== 'fall') return;
+      lost.push(on + 1);
+    },
     ...rider,
-    limit: LIMIT,
+    limit,
     enough: 8,
     watch: (game) => {
       steps.push(game.pos);
+      if (game.rampNormal || game.hopping) on = map.pieces[map.nearest(game.pos).piece]?.move ?? on;
       // The speed on reaching the gap before each move.
       const piece = map.pieces[map.nearest(game.pos).piece];
       const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
@@ -52,30 +59,30 @@ function ride(map, rider) {
       if (move != null && !v[move] && flowing) v[move] = Math.round(game.speed);
     },
   });
-  return { ...run, rider, clean: run.finished && !run.falls, steps, v };
+  return { ...run, rider, clean: run.finished && !run.falls, steps, v, lost };
 }
 
 /** The best tuning for a level, at its own difficulty or another. */
-export function tuneLevel(id, hard) {
-  const moves = LEVELS.find((l) => l.id === id).recipe.split(' ');
+export function tuneLevel(id, hard, { limit, flips = Infinity, drops = [0, -50, 50, -90, 100], shares = [0.87, 0.93, 0.8] } = {}) {
+  const moves = levelOf(id).recipe.split(' ');
   const curves = moves.filter((m) => /[<>()]\d/.test(m[0] + m[1])).length;
   const build = (tune) => Object.assign(buildLevel(id, tune, hard), { moves: moves.length });
   let best = null;
   let flip = 0;
-  for (const drop of [0, -50, 50, -90, 100]) {
+  for (const drop of drops) {
     if (best?.falls === 1) break; // good enough: the bake still asks for a clean line
-    for (const share of [0.87, 0.93, 0.8]) { // people are a little slower than the bot
+    for (const share of shares) { // people are a little slower than the bot
       let tune = { drop, v: [], flip };
       // Ride, measure, resize for the real speeds, and ride again.
       for (let round = 0; round < 6; round++) {
-        while (overlaps(build(tune)) && tune.flip < 1 << curves) tune = { ...tune, flip: tune.flip + 1 };
+        while (tune.flip < Math.min(flips, 2 ** curves) && overlaps(build(tune))) tune = { ...tune, flip: tune.flip + 1 };
         flip = tune.flip;
-        if (flip >= 1 << curves) throw new Error(`${id} runs into itself whichever way it turns`);
+        if (flip >= Math.min(flips, 2 ** curves)) throw new Error(`${id} runs into itself whichever way it turns`);
         const map = build(tune);
         const runs = [];
         let falls = 0;
         for (const rider of RIDERS) {
-          const run = ride(map, rider);
+          const run = ride(map, rider, limit);
           runs.push(run);
           falls += run.finished ? run.falls : 20;
           if (best && falls >= best.falls && runs.length > 1) break;

@@ -193,13 +193,13 @@ export class View {
     air.uTime.value = this.time;
     air.uBeat.value += (beat - air.uBeat.value) * ease(beat > air.uBeat.value ? 40 : 7);
     air.uRush.value += (Math.min(1, Math.max(0, (speed - 900) / 1600)) - air.uRush.value) * ease(2);
-    for (const f of this.ticks) f(this.time, dt);
 
     // The mist sinks along with the course.
     const [under, thick, amount = 1] = this.look.floor;
     const y = this.map.nearest(game.state === 'ready' && this.tour ? this.tour.p.toArray() : pos).p[1];
     this.floorAt = this.floorAt === null || Math.abs(y - this.floorAt) > 4000 ? y : this.floorAt + (y - this.floorAt) * ease(1.2);
-    air.uFloor.value.set(this.floorAt + under, this.way.low + under * 1.5, thick, amount);
+    air.uFloor.value.set(this.floorAt + under, Math.max(this.way.low, this.floorAt - 19000) + under * 1.5, thick, amount);
+    for (const f of this.ticks) f(this.time, dt, this.floorAt);
 
     const touring = game.state === 'ready';
     const pitch = touring ? -0.12 : this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying, hopping: game.hopping }, dt);

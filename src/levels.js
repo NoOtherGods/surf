@@ -121,15 +121,18 @@ function blocksFor(count, v, hard, i, sways) {
 }
 
 /** Turns a recipe into pieces. */
-function read({ recipe, hard }, tune) {
+function read({ recipe, hard: range }, tune) {
   const pieces = [];
-  const face = Math.round(mix(1040, 380, hard));
+  const moves = recipe.split(' ');
   // Gaps and ramps are sized for the speed a rider should have by then, so
   // that they land on the upper half of the next ramp instead of flying past.
   let v = 800;
   let curves = 0;
   const fall = (drop) => (v = Math.min(3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
-  recipe.split(' ').forEach((move, i) => {
+  moves.forEach((move, i) => {
+    // A marathon goes from one difficulty to another on the way.
+    const hard = Array.isArray(range) ? mix(range[0], range[1], i / moves.length) : range;
+    const face = Math.round(mix(1040, 380, hard));
     v = tune.v[i] || v;
     const [, before, kind, degrees, bend, by] = move.match(MOVE);
     const spiral = '()'.includes(kind);
@@ -196,7 +199,7 @@ function read({ recipe, hard }, tune) {
       v = Math.max(v, boost);
     }
   });
-  v = tune.v[recipe.split(' ').length] || v;
+  v = tune.v[moves.length] || v;
   // The way out: a long leap through the gate, from however slow a finish.
   const leap = Math.round(v * 1.2);
   pieces.push({ type: 'gap', len: leap, drop: Math.round(leap * 0.07 + 400 * (leap / v / 0.8) ** 2) }, { type: 'end', len: 1600 });
@@ -210,10 +213,29 @@ export const LEVELS = WORLDS.flatMap((w, world) =>
   }),
 );
 
+const known = new Map(LEVELS.map((l) => [l.id, l]));
+export const levelOf = (id) => known.get(id);
+/** Makes levels from outside the campaign ready to build. They bring their own tuning. */
+export const addLevels = (list) => list.forEach((l) => known.set(l.id, l));
+
+/** How low the course gets near a spot. Where it comes by again further down, that stretch counts. */
+function lowNear(map, pos) {
+  map.squares ??= map.path.reduce((all, { p }) => {
+    const id = `${Math.floor(p[0] / 3500)} ${Math.floor(p[2] / 3500)}`;
+    return all.set(id, Math.min(all.get(id) ?? Infinity, p[1]));
+  }, new Map());
+  const [i, j] = [Math.floor(pos[0] / 3500), Math.floor(pos[2] / 3500)];
+  let low = Infinity;
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) low = Math.min(low, map.squares.get(`${i + a} ${j + b}`) ?? Infinity);
+  return low < Infinity ? low : map.nearest(pos).p[1];
+}
+
 /** hard: try the level at another difficulty than its own. */
-export function buildLevel(id, tune = baked[id]?.tune, hard) {
-  const found = LEVELS.find((l) => l.id === id);
+export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard) {
+  const found = levelOf(id);
   if (!found) return undefined;
   const level = { ...found, hard: hard ?? found.hard };
-  return buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
+  const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
+  if (level.place) map.underground = (pos) => pos[1] < lowNear(map, pos) - 3400;
+  return map;
 }

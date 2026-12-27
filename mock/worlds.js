@@ -108,7 +108,7 @@ export function specks({ count, size, colour, wind, long = 1, glow = 0, reach = 
 }
 
 /** A sheet of falling water. */
-function fall(w, h, colour, glow = 1) {
+export function fall(w, h, colour, glow = 1) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { ...air, c: { value: rgb(colour) } },
@@ -144,7 +144,7 @@ function clouds(way, colour, r, { count = 90, near = 2600, far = 15000, up = -15
 }
 
 /** Marches along the course on one side, calling put(spot, i) every step while it stays clear. */
-function parade(way, { from, to, side, off, step, radius, up = 0, high = 2500 }, put) {
+export function parade(way, { from, to, side, off, step, radius, up = 0, high = 2500 }, put) {
   let i = 0;
   for (let d = from; d < to; d += step, i++) {
     const s = way.beside(d, side * off, up);
@@ -220,9 +220,9 @@ const arcadia = {
     }
     // Floating gardens.
     const falls = [];
-    for (let i = 0, n = 0; i < 400 && n < 34; i++) {
+    for (let i = 0, n = 0; i < 400 * way.size && n < 34 * way.size; i++) {
       const size = mix(900, 2600, r() ** 1.6);
-      const s = way.beside((i / 400) * way.length, (r() < 0.5 ? -1 : 1) * mix(3400, 13000, r()), mix(-1300, 1300, r()));
+      const s = way.beside(i * 112, (r() < 0.5 ? -1 : 1) * mix(3400, 13000, r()), mix(-1300, 1300, r()));
       if (!way.clear(s.p, size * 1.15, s.p.y - size, s.p.y + size * 2.4)) continue;
       if (falls.concat(group.userData.isles ?? []).some((q) => q.p.distanceTo(s.p) < size + q.size + 800)) continue;
       n++;
@@ -236,7 +236,7 @@ const arcadia = {
         tree(s.p.clone().add(v(Math.cos(a) * size * 0.82, 0, Math.sin(a) * size * 0.82)), mix(70, 130, r()));
       }
       if (n % 2) {
-        const a = Math.atan2(way.at(clamp((i / 400) * way.length, 0, way.length)).p.x - s.p.x, way.at((i / 400) * way.length).p.z - s.p.z);
+        const a = Math.atan2(way.at(i * 112).p.x - s.p.x, way.at(i * 112).p.z - s.p.z);
         const w = fall(size * 0.34, size * 2.6, '#ffffff');
         w.position.copy(s.p).add(v(Math.sin(a) * size * 1.002, -4, Math.cos(a) * size * 1.002));
         w.rotation.y = a;
@@ -258,15 +258,15 @@ const arcadia = {
       }
     };
     const first = way.at(0);
-    ring(first.p.clone().addScaledVector(first.ahead, 47000).add(v(6500, -6500, 0)), 0, 11000);
+    ring(way.landmark(first, 47000, 6500, -6500, 12500, -10000, 12500), 0, 11000);
     const end = way.at(way.length);
     const goal = end.p.clone().addScaledVector(end.ahead, 9000).add(v(0, 300, 0));
     ring(goal, end.yaw, 6500);
     soup.add(plinth(1, 1.9), goal.clone().add(v(0, -3200, 0)), { scale: 4200, colour: PALE });
     temple(goal.clone().add(v(0, -3200, 0)), 110, end.yaw);
     soup.build(stone, group);
-    group.add(clouds(way, '#ffffff', r));
-    group.add(birds(Array.from({ length: 60 }, (_, i) => { const s = way.beside(((i / 60) | 0) + r() * way.length, (r() - 0.5) * 5000, 500 + r() * 1400); return { p: s.p, r: 300 + r() * 700 }; }), '#5b6f78'));
+    group.add(clouds(way, '#ffffff', r, { count: Math.round(90 * way.size) }));
+    group.add(birds(Array.from({ length: Math.round(60 * way.size) }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 5000, 500 + r() * 1400); return { p: s.p, r: 300 + r() * 700 }; }), '#5b6f78'));
   },
 };
 
@@ -313,7 +313,7 @@ const nightline = {
       }
     };
     const taken = [];
-    for (let i = 0; i < 2600 && taken.length < 520; i++) {
+    for (let i = 0; i < 2600 * way.size && taken.length < 520 * way.size; i++) {
       const off = mix(1900, 17000, r() ** 1.7);
       const s = way.beside(r() * way.length, (r() < 0.5 ? -1 : 1) * off);
       const w = mix(620, 1500, r());
@@ -323,7 +323,7 @@ const nightline = {
       const h = near ? mix(-900, 1900, r() ** 1.4) : mix(-600, 4600, r() ** 2) + off * 0.06;
       if (taken.some((t) => Math.hypot(t.p.x - s.p.x, t.p.z - s.p.z) < t.reach + reach + 90)) continue;
       // Where the course comes by again lower down, it needs room there as well.
-      if (!way.path.every(({ p }) => Math.hypot(p[0] - s.p.x, p[2] - s.p.z) > reach + 1150 || p[1] - 1300 > s.p.y + h + 700)) continue;
+      if (!way.around(s.p.x, s.p.z, reach + 1150).every(({ p }) => Math.hypot(p[0] - s.p.x, p[2] - s.p.z) > reach + 1150 || p[1] - 1300 > s.p.y + h + 700)) continue;
       taken.push({ p: s.p, reach });
       tower(s.p, s.yaw + (r() < 0.2 ? 0.6 : 0), w, d, h);
     }
@@ -342,14 +342,14 @@ const nightline = {
         soup.add(G.cap, p.clone().add(v(0, y * k, 0)), { scale: [R * 0.6 * k, 4000 * k, R * 0.6 * k], colour: '#6a58c0' });
       });
     };
-    spire(first.p.clone().addScaledVector(first.ahead, 40000).add(v(-9000, -9000, 0)), 1.25);
+    spire(way.landmark(first, 40000, -9000, -9000, 4700, -20000, 22000), 1.25);
     const end = way.at(way.length);
     spire(end.p.clone().addScaledVector(end.ahead, 9500).add(v(0, -2500, 0)), 0.7);
     soup.build(wall, group);
     // Traffic: lanes of lights beside the course.
-    const cars = new THREE.InstancedMesh(box(46, 26, 150).translate(0, -13, 0), new THREE.MeshBasicMaterial(), 150);
+    const cars = new THREE.InstancedMesh(box(46, 26, 150).translate(0, -13, 0), new THREE.MeshBasicMaterial(), Math.round(150 * way.size));
     const lamps = ['#ffe6b0', '#ff5f7a', '#8fe6ff'].map((c) => new THREE.Color(c));
-    const list = Array.from({ length: 150 }, (_, i) => {
+    const list = Array.from({ length: cars.count }, (_, i) => {
       const lane = i % 4;
       cars.setColorAt(i, lamps[lane === 3 ? 2 : lane % 2]);
       return { at: r() * way.length, off: [-1500, 1500, -2150, 2300][lane], up: [420, 620, -260, 1000][lane] + r() * 60, v: lane % 2 ? 900 + r() * 300 : -700 - r() * 300 };
@@ -383,7 +383,7 @@ const ember = {
   ramp: { face: '#3b1c46', face2: '#5a2b58', edge: '#ffc46a', keel: '#2a1236', seam: '#ff8a5a', boost: '#ffc46a', hop: '#3b1c46', hop2: '#6a3260', glow: 0.75, seamAmount: 0.4 },
   specks: { count: 260, size: 5, colour: '#ffb24a', wind: [120, 170, 60], glow: 1 },
   gate: '#ffc46a', theme: 'ember',
-  build({ way, group, ticks }) {
+  build({ way, group, ticks, map }) {
     const r = dice(23);
     const land = terrain(way, {
       seed: 5, low: -1750, wide: 1500, steep: 1.5, crest: 3300, rough: 1300, step: 620,
@@ -413,13 +413,17 @@ const ember = {
     };
     const bands = ['#e2674a', '#c94a42', '#f2935a', '#a63a48'];
     for (let d = 9000; d < way.length - 7000; d += 15500) {
+      // Where the course flies high or passes twice, an arch would be in the way.
       const s = way.at(d);
-      const g = span(2750, 4300);
-      soup.add(g, s.p.clone().add(v(0, -2300, 0)), { turn: s.yaw, colour: bands[((d / 15500) | 0) % 2 ? 1 : 0] });
+      const over = way.around(s.p.x, s.p.z, 5200).some(({ p, at }) => (Math.abs(at - d) > 4200 && Math.hypot(p[0] - s.p.x, p[2] - s.p.z) < 4600) || (Math.abs(at - d) < 900 && Math.abs(p[1] - s.p.y) > 700));
+      const flies = map.pieces[map.nearest(s.p.toArray()).piece]?.type === 'gap';
+      if (over || flies) continue;
+      const g = span(3100, 5000);
+      soup.add(g, s.p.clone().add(v(0, -2500, 0)), { turn: s.yaw, colour: bands[((d / 15500) | 0) % 2 ? 1 : 0] });
     }
     // Needles of dark glass standing in the canyon.
     const needle = turned([[0.5, 0], [0.42, 0.55], [0.16, 0.86], [0, 1]].map((p) => p), 6);
-    for (let i = 0, n = 0; i < 900 && n < 90; i++) {
+    for (let i = 0, n = 0; i < 900 * way.size && n < 90 * way.size; i++) {
       const s = way.beside(r() * way.length, (r() < 0.5 ? -1 : 1) * mix(1700, 5200, r()));
       const h = mix(700, 2600, r() ** 2);
       const y = land.height(s.p.x, s.p.z);
@@ -457,7 +461,7 @@ const ember = {
     moon(first.p.clone().addScaledVector(first.ahead, 46000).add(v(-9500, 9500, 0)), 9500);
     const end = way.at(way.length);
     moon(end.p.clone().addScaledVector(end.ahead, 15000).add(v(0, 3600, 0)), 3600);
-    group.add(birds(Array.from({ length: 36 }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 4000, 900 + r() * 1500); return { p: s.p, r: 400 + r() * 700 }; }), '#4a1a3a', 80));
+    group.add(birds(Array.from({ length: Math.round(36 * way.size) }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 4000, 900 + r() * 1500); return { p: s.p, r: 400 + r() * 700 }; }), '#4a1a3a', 80));
     return land;
   },
 };

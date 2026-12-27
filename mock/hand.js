@@ -76,8 +76,8 @@ export function gloveMaterial(inverses, c, uniforms) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vR=rest*100.;vRN=normal;vF=face;float back=smoothstep(.15,.6,face);float lift=.12;
         for(int i=0;i<4;i++)lift+=.3*back*bump(vR,J[i*3]+vec3(.8,.35,0.),1.2);
-        for(int i=0;i<12;i++){vec3 q=vR-J[i];if(i-(i/3)*3<2)lift+=.12*back*smoothstep(-2.4,-2.1,q.y)*smoothstep(-.75,-1.,q.y)*smoothstep(.95,.75,abs(q.z));}
-        lift+=.24*back*smoothstep(-1.5,-1.2,vR.y)*smoothstep(3.1,2.8,vR.y)*smoothstep(2.6,2.3,abs(vR.z-1.6)+.18*max(0.,vR.y));
+        for(int i=0;i<12;i++){vec3 q=vR-J[i];if(i-(i/3)*3<2)lift+=.10*back*smoothstep(-2.4,-2.1,q.y)*smoothstep(-.75,-1.,q.y)*smoothstep(.95,.75,abs(q.z));}
+        lift+=.10*back*smoothstep(-1.5,-1.2,vR.y)*smoothstep(3.1,2.8,vR.y)*smoothstep(2.6,2.3,abs(vR.z-1.6)+.18*max(0.,vR.y));
         lift+=.2*smoothstep(3.85,4.05,vR.y);
         `)
       // Outward after the bones have placed it, where a unit is a centimetre.
@@ -106,10 +106,18 @@ export function gloveMaterial(inverses, c, uniforms) {
         // the shell on the back of the hand, narrower towards the wrist
         float wide=2.45-.18*max(0.,vR.y)-abs(vR.z-1.6);
         float plate=smoothstep(-1.42,-1.38,vR.y)*smoothstep(3.,2.96,vR.y)*smoothstep(0.,.04,wide);
-        sh=max(sh,plate)*back;vec3 shell=g3*(.86+.16*fb(vR*2.));
-        shell*=1.-.55*plate*line(wide-.42,.03);shell=mix(shell,g1*.35,plate*smoothstep(.02,-.02,abs(vR.y-1.9)-.34)*step(.6,wide));
-        col=mix(col,shell,sh);RO=mix(RO,.34,sh);
-        float led=back*plate*line(vR.y-1.9,.07)*step(.85,wide);GL+=g5*led*(1.2+1.2*uBeat);
+        sh*=back;plate*=back;
+        // fingers: ribbed leather with a stripe of colour across
+        float gx=0.;for(int i=0;i<12;i++){if(i-(i/3)*3>1)continue;vec3 q=vR-J[i];if(q.y>-2.3&&q.y<-.86&&abs(q.z)<.84)gx=q.y;}
+        float rib=.5+.5*sin(gx*15.7);vec3 lea=vec3(.030,.029,.033)*(.7+.6*rib)*(.8+.4*fb(vR*4.));
+        lea=mix(lea,g2*(.75+.35*fb(vR*4.)),step(-1.28,gx)*step(gx,-1.02));
+        col=mix(col,lea,sh);RO=mix(RO,.5,sh);
+        // the back of the hand: a leather panel cut in two on the slant, piped and stitched all round
+        float cutAt=vR.y-.75-(vR.z-1.6)*.62;vec3 pan=mix(vec3(.040,.039,.044),g2*.92,smoothstep(-.02,.02,cutAt))*(.78+.42*fb(vR*3.));
+        pan=mix(pan,g3*.9,line(cutAt,.075));pan=mix(pan,g3*.9,line(cutAt+.34,.03));
+        float rim=min(min(wide,vR.y+1.4),2.98-vR.y);pan*=1.-.6*(1.-smoothstep(.0,.07,rim));
+        pan=mix(pan,g4,.9*line(rim-.17,.02)*step(.4,fract((vR.y+vR.z*.7)*2.7)));
+        col=mix(col,pan,plate);RO=mix(RO,.48,plate);sh=max(sh,plate)*.6;
         // stitched knuckle pads
         float pd=9.;for(int i=0;i<4;i++)pd=min(pd,pad(vR,i));
         float on=smoothstep(1.02,.98,pd)*back;col=mix(col,g2*(.82+.3*fb(vR*3.)),on);RO=mix(RO,.46,on);col*=1.-.55*line(pd-1.03,.04)*back;

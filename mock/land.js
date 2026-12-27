@@ -11,7 +11,19 @@ import { fbm, mix, smooth, clamp } from './kit.js';
 export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 0, shape, material, tile = 7200, fine = 24, reach = 26000, close = 8500, uv = false }) {
   const xs = way.path.map((s) => s.p[0]);
   const zs = way.path.map((s) => s.p[2]);
-  const pts = way.path.map((s) => s.p);
+  // Points far away never matter here, and a point every few steps is plenty.
+  const pts = way.path.filter((s, i) => i % Math.max(1, Math.round(420 / (way.length / way.path.length))) === 0).map((s) => s.p);
+  const near = new Map();
+  const around = (x, z) => {
+    const [i, j] = [Math.round(x / 7200), Math.round(z / 7200)];
+    const id = `${i} ${j}`;
+    if (!near.has(id)) {
+      const list = pts.map((p) => [p, Math.hypot(p[0] - i * 7200, p[2] - j * 7200)]);
+      const best = Math.min(...list.map((q) => q[1]));
+      near.set(id, list.filter((q) => q[1] < Math.max(24000, best + 15000)).map((q) => q[0]));
+    }
+    return near.get(id);
+  };
   const cache = new Map();
   const height = (x, z) => {
     const id = Math.round(x) * 1e6 + Math.round(z);
@@ -24,7 +36,7 @@ export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 
     let side = [0, 0];
     const turn = fbm(x / 2400 + seed, z / 2400, 3);
     const lean = steep * mix(0.55, 1.6, turn);
-    for (const p of pts) {
+    for (const p of around(x, z)) {
       const d = Math.hypot(p[0] - x, p[2] - z);
       cap = Math.min(cap, p[1] + low + Math.max(0, d - wide) * lean);
       if (d < best) {
