@@ -20,7 +20,6 @@
 import { HOP_SPEED } from './game.js';
 import { buildHalls } from './halls.js';
 import { baked } from './baked.js';
-import { OLDER, readOlder } from './older.js';
 
 // key: names the levels in saved times, so it stays when worlds move.
 export const WORLDS = [
@@ -45,7 +44,7 @@ export const WORLDS = [
       ['Colonnade', 0.8, 'P lN rN <60 lN rN H3 lN V >60 rN lW rN <90 lN rN N'],
       ['Side door', 0.76, 'P N N<20 N>20 >70 V N>25 [ <110 N<25 N>25 ] >60 V N<25 N', 'The hall bends between ramps. Turn as you fly.'],
       ['Two minds', 0.62, 'P T lF rN <60 T [ ] F >90 lT rF H4 lN T<20 N N'],
-      ['Long gallery', 0.58, 'P [ ] [ ] <90 V ] H4<40 [ ] >90 [ ] [ N <90 ] [ N N'],
+      ['Long gallery', 0.5, 'P [ ] [ ] <90 V ] H4<40 [ ] >90 [ ] [ N <90 ] [ N N'],
       ['The steps', 0.88, 'P N S hS S <80 S hS lS rS >80 S hS W lS hS rS N N', 'Some steps are higher up. Climb before you leave.'],
       ['Rotunda', 0.74, 'P [ ] (360 lN rT H4>45 ] [ )360 V rS lS N N'],
       ['Crosswind hall', 0.88, 'P <70 >70 L<25 M <70 >70 [ M lN <70 >70 N>25 M<20 [ ] N N'],
@@ -69,15 +68,15 @@ export const WORLDS = [
   {
     name: 'Ember', key: 'w4', theme: 'ember', about: 'Red canyons. Big drops, long flights and no mercy.',
     levels: [
-      ['Kindling', 0.95, 'P D lN <80 rN D V [ >80 D ] H4 lN D rN D N N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
+      ['Kindling', 1.05, 'P D lN <80 rN D V [ >80 D ] H4 lN D rN D N N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
       ['Chute', 1, 'P D V ] >70 D [ H5 ] V <90 fD V mH4 [ D rN V N N'],
       ['Slag run', 0.92, 'P L lS rS D <120 lW hS D>20 H5<70 M >60 fN lS hS D ] fN N'],
       ['Crucible', 0.95, 'P D (360 D [ mH5 ] fT lN >90 F D rW H4 lW N N'],
-      ['Backdraft', 0.95, 'P B D <90 >90 D V ] B fD lN rW <90 F fN [ N N'],
-      ['Cinder steps', 1, 'P S hS lS rS D H6 hS >100 lS rS lW D S M<20 H5<60 hS <60 S fS N N'],
+      ['Backdraft', 1, 'P B D <90 >90 D V ] B fD lN rW <90 F fN [ N N'],
+      ['Cinder steps', 1.03, 'P S hS lS rS D H6 hS >100 lS rS lW D S M<20 H5<60 hS <60 S fS N N'],
       ['Flashover', 1.05, 'P B fD T ] <150 B D rF H6 [ >90 B lW rW D mH5>50 M fN [ ] N'],
-      ['Meltwater', 0.95, 'P D <90 V ] >160 D H6<90 N rW hS <90 T<20 fD )360 mH5 M ] [ S N'],
-      ['The long burn', 0.97, 'P D lN rN H5 <120 B fD T >180 ] [ V D mH6<60 <90 >90 B M<25 D (360 rF lW D H7 hS <60 B T fD [ ] V D lS rS mH6>70 hS M fN N'],
+      ['Meltwater', 1, 'P D <90 V ] >160 D H6<90 N rW lN <90 T<20 fD )360 mH5 M ] N [ N'],
+      ['The long burn', 0.965, 'P D N rN H5 <120 B fD T >180 N ] [ V D mH6<60 <90 >90 B M<25 D (360 rF lW D H7 N <60 B T D [ N ] V lN rN mH6>70 N M fN N'],
     ],
   },
 ];
@@ -215,7 +214,6 @@ export const LEVELS = WORLDS.flatMap((w, world) =>
 export function buildLevel(id, tune = baked[id]?.tune, hard) {
   const found = LEVELS.find((l) => l.id === id);
   if (!found) return undefined;
-  if (OLDER[id]) return buildHalls({ id, theme: found.theme, pieces: readOlder(OLDER[id], tune) });
   const level = { ...found, hard: hard ?? found.hard };
   return buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
 }

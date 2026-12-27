@@ -13,13 +13,15 @@ import { STEADY, playHalls } from '../test/bot.js';
 const EVERY = 20; // ticks between points of the guide line
 const LIMIT = 200; // seconds
 // Riders with other habits: which side they lean to, and how high they leave.
-export const RIDERS = [
+const RIDERS = [
   { picky: 0, hand: STEADY },
   { picky: 200, hand: STEADY },
   { picky: -200, hand: { ...STEADY, climb: 0.15 } },
 ];
 // The best line of a few more sets the time to beat.
 const FASTER = [0, 200, -200].flatMap((picky) => [0.05, 0.1, 0.18].flatMap((climb) => [0.3, 0.42].map((look) => ({ picky, look, hand: { ...STEADY, climb } }))));
+
+export const LINES = [...RIDERS, ...FASTER];
 
 /** Does the course run into itself anywhere? */
 export function overlaps({ path, theme }) {
@@ -50,7 +52,7 @@ function ride(map, rider) {
       if (move != null && !v[move] && flowing) v[move] = Math.round(game.speed);
     },
   });
-  return { ...run, clean: run.finished && !run.falls, steps, v };
+  return { ...run, rider, clean: run.finished && !run.falls, steps, v };
 }
 
 /** The best tuning for a level, at its own difficulty or another. */
@@ -100,9 +102,9 @@ export function bake(id, hard) {
   const map = buildLevel(id, tune, hard);
   const clean = [...runs, ...FASTER.map((rider) => ride(map, rider))].filter((r) => r.clean).sort((a, b) => a.time - b.time);
   const [quick] = clean;
-  if (!quick) return { id, falls, tune, par: null, top: 0, line: [] };
+  if (!quick) return { id, falls, tune, by: null, par: null, top: 0, line: [] };
   return {
-    id, falls, clean: clean.length, tune, par: Math.round(quick.time * 100) / 100, top: Math.round(quick.game.top),
+    id, falls, clean: clean.length, tune, by: LINES.indexOf(quick.rider), par: Math.round(quick.time * 100) / 100, top: Math.round(quick.game.top),
     line: quick.steps.filter((_, i) => i % EVERY === 0).flatMap((s) => s.map(Math.round)),
   };
 }

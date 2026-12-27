@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { Recorder } from './record.js';
 import { Uploader } from './upload.js';
 import { View } from './scene.js';
-import { LAYOUT, boardOf, layoutOf } from './boards.js';
+import { NEWEST, boardOf, layoutOf } from './boards.js';
 import { pictures } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,7 +58,7 @@ const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : bu
 const levelOf = (id) => LEVELS.find((l) => l.id === id);
 let map = course(prefs.course) ?? course('sunset');
 // Times are kept per course and per control mode.
-// The campaign's levels have been rebuilt, so their older ghosts no longer fit.
+// Some levels have been rebuilt, so their older ghosts no longer fit.
 const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? `.${layoutOf(map.id)}.` : '.')) + prefs.mode;
 const bests = {};
 const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
@@ -67,14 +67,15 @@ let results = load('results', null) ?? Object.fromEntries(Object.keys(load('time
 if (load('best3.arcadia.one', null) || load('best3.arcadia.pro', null)) results.arcadia ??= { done: true };
 // The most stars there have ever been. Streaks go by this, so what is open stays open.
 let most = load('stars', 0);
-if (load('layout', 2) < LAYOUT) {
-  // The levels were rebuilt: what is finished stays finished, but old times and medals go.
-  most = Math.max(most, starsBefore(results));
+const layout = load('layout', 2);
+if (layout < NEWEST) {
+  // Levels were rebuilt: what is finished stays finished, but their old times and medals go.
+  most = Math.max(most, starsBefore(results, layout));
   save('stars', most);
-  results = rebuilt(results);
+  results = rebuilt(results, layout);
   save('results', results);
-  for (const { id } of LEVELS) for (const mode of ['one', 'pro']) forget(`best3.${id}.2.${mode}`);
-  save('layout', LAYOUT);
+  for (const { id } of LEVELS) for (let n = 2; n < layoutOf(id); n++) for (const mode of ['one', 'pro']) forget(`best3.${id}.${n}.${mode}`);
+  save('layout', NEWEST);
 }
 most = Math.max(most, starsOf(results));
 

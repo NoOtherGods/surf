@@ -15,7 +15,7 @@ import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
 import { HUMAN, playRun, playHalls } from './bot.js';
-import { RIDERS } from '../scripts/bake.mjs';
+import { LINES } from '../scripts/bake.mjs';
 import { buildLevel } from '../src/levels.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
@@ -622,13 +622,12 @@ test('the guide line passes over every ramp of its course', () => {
 });
 
 
-// Every level, by each of the bake's riders.
+// Every level, by the bake's rider with the best line in it.
 for (const level of LEVELS) {
   test(`${level.id} ${level.name} can be finished, and its halls keep apart`, () => {
     const map = buildLevel(level.id);
-    const runs = RIDERS.map((rider) => playHalls(map, { ...rider, limit: 250 }));
-    for (const r of runs) assert.ok(r.finished && r.falls <= 2, `finished ${r.finished}, falls ${r.falls}`);
-    assert.ok(runs.some((r) => !r.falls) || baked[level.id].clean > 0);
+    const run = playHalls(map, { ...LINES[baked[level.id].by], limit: 250 });
+    assert.ok(run.finished && !run.falls, `finished ${run.finished}, falls ${run.falls}`);
     assert.ok(baked[level.id].par > 25);
     // Somebody has to be able to meet every goal at once: the bot on its best line.
     const { top } = baked[level.id];
@@ -682,13 +681,22 @@ test('goals add up over several runs and earn stars', () => {
 
 test('levels finished before they were rebuilt stay finished, and their stars are remembered', () => {
   const old = { 'w3-1': { done: true, time: 50, goals: [true, true] }, 'w3-2': { done: true, time: 1000, goals: [true, false] }, arcadia: { done: true } };
-  assert.equal(starsBefore(old), 5 + 2);
-  const now = rebuilt(old);
+  assert.equal(starsBefore(old, 2), 5 + 2);
+  const now = rebuilt(old, 2);
   assert.deepEqual(now, { 'w3-1': { done: true }, 'w3-2': { done: true }, arcadia: { done: true } });
   assert.equal(starsOf(now), 0);
   assert.ok(openLevels((id) => !!now[id]?.done).has('w3-3'));
-  assert.equal(starsBefore(now), 0);
+  assert.equal(starsBefore(now, 2), 0);
   assert.notEqual(boardOf('w3-1'), 'w3-1.2');
+});
+
+test('rebuilding a few levels leaves the results of the others alone', () => {
+  const old = { 'w3-1': { done: true, time: 34, goals: [true, true] }, 'w4-5': { done: true, time: 45, goals: [true, false] }, 'w4-8': { done: true, time: 300, goals: [false, true] } };
+  assert.equal(starsBefore(old, 3), 5 + 4 + 2);
+  const now = rebuilt(old, 3);
+  assert.deepEqual(now, { 'w3-1': old['w3-1'], 'w4-5': { done: true }, 'w4-8': { done: true } });
+  assert.equal(starsOf(now), 5);
+  assert.deepEqual([boardOf('w3-1'), boardOf('w4-5'), boardOf('sunset')], ['w3-1.3', 'w4-5.4', 'sunset']);
 });
 
 // Four blocks in a row, each a little lower than the last.

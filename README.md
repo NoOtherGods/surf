@@ -67,7 +67,7 @@ The top of that file explains the letters. After changing one:
 a little off, misjudges landings and lets go of the screen now and then. It was
 matched to real recorded runs. The steady bot in `scripts/bake.mjs` proves that a
 level can be finished without a fall, and its best line sets the medals. When levels
-change shape, raise `LAYOUT` in `src/boards.js`, so that old times are not compared
+change shape, raise their numbers in `src/boards.js`, so that old times are not compared
 with new ones: finished levels stay finished and open, and the stars ever reached
 still count for speed streaks.
 
