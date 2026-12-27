@@ -169,7 +169,7 @@ const MAKE = {
     safe.position.x = 0.62;
     bite.position.x = -0.62;
     g.add(flips, safe, bite);
-    return { edges: [edge], flips, bite, trick: 'flip' };
+    return { edges: [edge], flips, bite, trick: 'flip', sized: true };
   },
 
   karambit(g, p) {
@@ -349,12 +349,9 @@ function enlarge(knife, group) {
     const at = o.geometry.attributes.position;
     for (let i = 0; i < at.count; i++) {
       const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-      if (knife.trick === 'flip') at.setXYZ(i, x * (y > 0.6 ? 1.12 : 1), y * 1.26, z);
-      else {
-        const k = ease01((y + 0.9) / 1.3);
-        const butt = ease01((-7.2 - y) / 0.9);
-        at.setXYZ(i, x * (1 + 0.36 * k + 0.2 * butt), y > 0 ? y * 1.3 : y - 0.9 * butt, z * (1 + 0.3 * k + 0.15 * butt));
-      }
+      const k = ease01((y + 0.9) / 1.3);
+      const butt = ease01((-7.2 - y) / 0.9);
+      at.setXYZ(i, x * (1 + 0.36 * k + 0.2 * butt), y > 0 ? y * 1.3 : y - 0.9 * butt, z * (1 + 0.3 * k + 0.15 * butt));
     }
     o.geometry.computeVertexNormals();
   });

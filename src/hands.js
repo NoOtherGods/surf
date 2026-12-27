@@ -4,116 +4,14 @@ import * as THREE from 'three';
 import { glove as GLOVE_MESH, sleeve as SLEEVE_MESH } from './handmesh.js';
 import { DIGITS, WRIST } from './skeleton.js';
 import { buildKnife, finish, paints } from './knives.js';
+import { MOVES } from './moves/index.js';
+import { ANGLES, REST, sample } from './moves/rig.js';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const GLOVE = '#33203f';
 const TRIM = '#e8354a';
 const SLEEVE = '#0c8c94';
 
-// Animations are keyframes: seconds, then only what differs from the resting
-// pose. hold is 1 with the back of the hand to the eye and the blade across the
-// view, and 0 with the knife upright and the palm open to the left, for tricks.
-// blade and bite are the angles of a butterfly knife's moving parts, in half
-// turns: blade 1 is folded into the handles. spin turns a knife about its ring,
-// hook moves that ring onto the index finger and point holds the finger out.
-//// flip turns it over in mid-air, in half turns too. rise lifts it out of the
-// hand and twist turns a floating blade. open loosens the fingers and wave
-// ripples them. x, y and z move the arm, in centimetres, and lift raises it even on
-// a tall screen, where y counts for little. tip, turn and roll
-// bend the wrist, in radians.
-const REST = { hold: 1, blade: 0, bite: 0, spin: 0, hook: 0, point: 0, flip: 0, rise: 0, twist: 0, open: 0, wave: 0, lift: 0, x: 0, y: 0, z: 0, tip: 0, turn: 0, roll: 0 };
-const ANGLES = ['blade', 'bite', 'spin', 'flip', 'twist'];
-const PARTS = [...ANGLES, 'rise', 'hook'];
-const clip = (keys) => ({ keys: keys.map(([t, pose]) => [t, { ...REST, ...pose }]) });
-
-// Everything that swings keeps to the left, where the open fingers are behind
-// it, and never goes through the palm.
-const DRAWS = {
-  flip: clip([
-    [0, { hold: 0, blade: 1, open: 1, x: 4, y: -16, tip: 0.5, turn: -0.5, roll: -0.7 }],
-    [0.3, { hold: 0, blade: 1, open: 1, x: -1, y: 0, z: 1, tip: 0.05, turn: -0.1, roll: -0.15 }],
-    [0.58, { hold: 0, blade: 0, bite: -1, open: 1, x: -1.5, y: 1.6, z: 1.5, tip: -0.12, turn: 0.05, roll: 0.12 }],
-    [0.84, { hold: 0, open: 1, x: -0.6, y: 1, z: 1, tip: 0.02, turn: 0, roll: -0.08 }],
-    [1.0, { hold: 0.35, open: 0.1 }],
-    [1.3, {}],
-  ]),
-  swing: clip([
-    [0, { hook: 1, point: 1, x: 3, y: -18, roll: -0.4 }],
-    [0.3, { hook: 1, point: 1, spin: 1, x: -0.5, y: 1 }],
-    [0.8, { hook: 1, point: 1, spin: 4, y: 1 }],
-    [0.95, { hook: 1, point: 1, open: 1, spin: 4 }],
-    [1.25, { open: 1, spin: 4 }],
-    [1.45, { spin: 4 }],
-  ]),
-  plain: clip([
-    [0, { x: 5, y: -17, tip: 0.6, roll: -0.8 }],
-    [0.4, { x: -0.8, y: 1.6, tip: -0.12, roll: 0.16 }],
-    [0.7, {}],
-  ]),
-};
-
-// Now and then in the air: turn the hand over, do the knife's trick, then show
-// one side and the other. Every move eases to a stop before the next begins, so
-// the eye can follow it, and nothing cuts it short.
-const UP = { hold: 0, x: -4, y: 6, z: 3 };
-const LOW = { ...UP, y: -1 };
-const show = (t) => [
-  [t, { ...UP, tip: -0.1, turn: 0.4, roll: 0.35 }],
-  [t + 0.35, { ...UP, tip: -0.1, turn: 0.4, roll: 0.35 }],
-  [t + 0.9, { ...UP, tip: -0.05, turn: -0.6, roll: 0.2 }],
-  [t + 1.25, { ...UP, tip: -0.05, turn: -0.6, roll: 0.2 }],
-  [t + 1.8, {}],
-];
-const flourish = (keys) => ({ steady: true, ...clip(keys) });
-const FLOURISHES = {
-  flip: flourish([
-    [0, {}],
-    [0.5, { ...UP, open: 0 }],
-    [0.7, { ...UP, open: 1, roll: -0.1 }],
-    [1.2, { ...UP, open: 1, bite: -1, roll: -0.18 }],
-    [1.7, { ...UP, open: 1, blade: 1, roll: 0.05 }],
-    [2.0, { ...UP, open: 1, blade: 1, y: 5, roll: 0.1 }],
-    [2.45, { ...UP, open: 1, bite: -1, roll: -0.18 }],
-    [2.9, { ...UP, open: 1, roll: 0 }],
-    [3.15, { ...UP, roll: 0 }],
-    ...show(3.55),
-  ]),
-  // Slips its ring over the index finger, spins three times round it, and back.
-  swing: flourish([
-    [0, {}],
-    [0.25, { open: 1, lift: 2 }],
-    [0.65, { open: 1, point: 1, hook: 1, lift: 4 }],
-    [0.85, { point: 1, hook: 1, lift: 4, spin: 0.35 }],
-    [1.35, { point: 1, hook: 1, lift: 4, spin: 2 }],
-    [1.85, { point: 1, hook: 1, lift: 4, spin: 4 }],
-    [2.5, { point: 1, hook: 1, lift: 4, spin: 6 }],
-    [2.7, { open: 1, point: 1, hook: 1, lift: 4, spin: 6 }],
-    [3.1, { open: 1, lift: 2, spin: 6 }],
-    [3.3, { spin: 6 }],
-    ...show(3.8).map(([t, pose]) => [t, { ...pose, spin: 6 }]),
-  ]),
-  // Thrown up out of the hand, over once, and caught.
-  toss: flourish([
-    [0, {}],
-    [0.5, { ...LOW }],
-    [0.75, { ...LOW, y: -3, open: 0.8 }],
-    [1.1, { ...LOW, open: 1, rise: 14.5 }],
-    [1.5, { ...LOW, open: 1, rise: 17, flip: 1 }],
-    [1.9, { ...LOW, open: 1, rise: 14.5, flip: 2 }],
-    [2.25, { ...LOW, y: -3, open: 0.8, flip: 2 }],
-    [2.45, { ...LOW, flip: 2 }],
-    ...show(3).map(([t, pose], i, all) => [t, { ...pose, flip: i === all.length - 1 ? 2 : 2 }]),
-  ]),
-  // The shards lift away, spin and settle.
-  float: flourish([
-    [0, {}],
-    [0.6, { ...UP }],
-    [1.2, { ...UP, rise: 2.4, twist: 1 }],
-    [2.4, { ...UP, rise: 2.4, twist: 5 }],
-    [3, { ...UP, twist: 6 }],
-    ...show(3.4).map(([t, pose]) => [t, { ...pose, twist: 6 }]),
-  ]),
-};
 // How the hands are held. Bends are in radians: three joints from the knuckle
 // to the tip, then a lean sideways, gripping the knife and letting it swing.
 const SLANT = 0.42;
@@ -163,27 +61,6 @@ const EULER = new THREE.Euler();
 const CHANCE = 0.12; // of a flourish at each take-off, which fills about a fifth of a run
 const TAKEOFF = 0.12; // seconds off the ramp before it counts as flying
 const SETTLE = 0.16; // seconds to blend from one animation into another
-
-function sample({ keys, steady }, t) {
-  let i = 0;
-  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
-  const [t0, a] = keys[i];
-  const [t1, b] = keys[i + 1];
-  const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  // Curves through the keys, so the arm keeps its speed across them.
-  const before = keys[Math.max(0, i - 1)][1];
-  const after = keys[Math.min(keys.length - 1, i + 2)][1];
-  const out = {};
-  for (const k in REST) {
-    const still = steady || PARTS.includes(k); // an overshoot would swing a handle into the palm
-    const m0 = still || i === 0 ? 0 : (b[k] - before[k]) / 2;
-    const m1 = still || i === keys.length - 2 ? 0 : (after[k] - a[k]) / 2;
-    const u2 = u * u;
-    const u3 = u2 * u;
-    out[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * m1;
-  }
-  return out;
-}
 
 /** Unpacks what scripts/sculpt.mjs wrote. */
 function unpack(mesh) {
@@ -413,12 +290,15 @@ export class Hands {
   moveKnife(p) {
     const { group, pivot, flips, bite, floats } = this.knife;
     // Turned about its ring, which is in the hand or slides over the fingertip.
-    group.rotation.set(SLANT * p.hook, 0, (p.spin + p.flip) * Math.PI);
+    group.rotation.set(SLANT * p.hook + p.kp, p.kw, (p.spin + p.flip) * Math.PI);
     const centre = p.flip ? [0, 0] : pivot;
     const u = p.hook;
     const [a, b, c] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
     RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0).multiplyScalar(a).addScaledVector(OFF_TIP, b).addScaledVector(ON_INDEX, c);
     group.position.copy(RING).sub(v(...centre, 0).applyEuler(group.rotation));
+    group.position.x += p.kx;
+    group.position.y += p.ky;
+    group.position.z += p.kz;
     if (flips) flips.rotation.z = p.blade * Math.PI;
     if (bite) bite.rotation.z = p.bite * Math.PI;
     if (floats) {
@@ -450,8 +330,16 @@ export class Hands {
   /** Bring the knife out and flick it open. */
   draw() {
     if (this.calm) return;
-    this.play(DRAWS[this.knife.trick] ?? DRAWS.plain);
+    this.play(MOVES[this.knife.id].draw);
     this.blend = 1; // it comes from off screen
+  }
+
+  /** Show the knife off: any of its inspects, but not the same one twice running. */
+  inspect(n) {
+    const all = MOVES[this.knife.id].inspects;
+    const fresh = all.filter((c) => c !== this.last || all.length === 1);
+    this.last = all[n] ?? fresh[Math.floor(this.random() * fresh.length)] ?? fresh[0];
+    this.play(this.last);
   }
 
   /** Some take-offs start a flourish, which then plays to its end, landing or not. */
@@ -459,14 +347,14 @@ export class Hands {
     const before = this.air;
     this.air = flying ? this.air + dt : 0;
     this.t += dt;
-    if (this.clip && this.t > this.clip.keys.at(-1)[0]) {
+    if (this.clip && this.t > this.clip.length) {
       this.clip = null;
       // Whole turns look the same as none.
       for (const k of ANGLES) this.pose[k] -= Math.round(this.pose[k] / 2) * 2;
       this.from = { ...this.pose };
     }
     const tookOff = before < TAKEOFF && this.air >= TAKEOFF;
-    if (tookOff && !this.clip && this.random() < CHANCE) this.play(FLOURISHES[this.knife.trick]);
+    if (tookOff && !this.clip && this.random() < CHANCE) this.inspect();
     const goal = this.clip ? sample(this.clip, this.t) : REST;
     this.blend = Math.min(1, this.blend + dt / SETTLE);
     const u = this.blend * this.blend * (3 - 2 * this.blend);
@@ -515,6 +403,10 @@ export class Hands {
     this.left.position.y -= p.y * 0.3;
     this.left.rotation.z -= p.roll * 0.18;
     this.left.rotation.x += p.tip * 0.3;
+    this.left.position.x += p.lx;
+    this.left.position.y += p.ly;
+    this.left.position.z += p.lz;
+    this.left.rotation.z += p.lr;
     // Smaller hands shrink towards their own corner of the screen.
     const s = this.size;
     for (const [arm, side] of [[this.right, 1], [this.left, -1]]) {
@@ -524,7 +416,7 @@ export class Hands {
     }
     this.moveKnife(p);
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
-    this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + ripple(i)))));
+    this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i)))));
     // The index finger alone can point.
     if (p.point > 0) this.fingers[0].forEach((bone, k) => bone.quaternion.slerp(k ? STRAIGHT : BEND.copy(bone.userData.rest), p.point));
     // The free hand is never quite still, and spreads as the player falls.

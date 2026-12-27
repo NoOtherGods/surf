@@ -70,7 +70,7 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/sound.js`: wind, ramps, landings and chimes
 - `src/synth.js`: composes and renders the music, in `src/musicworker.js`; `src/music.js` plays it
 - `scripts/bake.mjs`: tunes each level until a bot rides it cleanly and writes `src/baked.js` (run it after changing a recipe)
-- `src/hands.js`: the hands and how they move; `src/knives.js`: the nine knives
+- `src/hands.js`: the hands; `src/moves/`: how each knife is handled (check with `scripts/moves.mjs` and `scripts/filmstrip.cjs`); `src/knives.js`: the nine knives
 - `src/skeleton.js`, `scripts/sculpt.mjs`, `src/handmesh.js`: the hand's bones, the script that sculpts the glove round them, and what it wrote
 - `src/camera.js`: automatic up and down look
 - `src/record.js`, `src/upload.js`: recording and sending runs
