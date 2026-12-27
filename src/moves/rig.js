@@ -20,21 +20,31 @@
 //   kp kw   lean it about x and y, in radians
 //   flip    turns it over about where blade and handle meet, in half turns
 //   spin    turns it about its ring, in half turns
+//   at      which point along the knife stays put when flip, kp and kw turn it:
+//           centimetres up from where blade and handle meet, so -4 is mid grip
+//   by      the same, but how far that point is to the right of the knife
+//   whirl   rolls it about its own length, in half turns
 //   hook    slides the ring from the grip (0) onto the index finger (1)
 //   blade bite   the butterfly's blade and loose handle, in half turns: blade 1
 //           is folded into the handles, bite 1 or -1 has the handle up
 //   twist   turns floating shards, in half turns
-// The left hand: lx ly lz move it, lr rolls it.
+//   orbit   turns them round the long middle one, in half turns
+//   free    1 leaves the shards standing in the air while the handle moves
+//   s0 to s3   each shard's own way: 0 in place, 1 thrown wide, -1 gone into
+//           the light at the end of the handle. s0 is the long middle one
+// The left hand: lx ly lz move it, lr rolls it, lp and lw lean it about x and y,
+// lf closes its fingers.
 export const REST = {
   hold: 1, x: 0, y: 0, z: 0, lift: 0, tip: 0, turn: 0, roll: 0,
   open: 0, f0: 0, f1: 0, f2: 0, f3: 0, f4: 0, point: 0, wave: 0,
   kx: 0, ky: 0, kz: 0, kp: 0, kw: 0, rise: 0, flip: 0, spin: 0, hook: 0, blade: 0, bite: 0, twist: 0,
-  lx: 0, ly: 0, lz: 0, lr: 0,
+  at: 0, by: 0, whirl: 0, orbit: 0, free: 0, s0: 0, s1: 0, s2: 0, s3: 0,
+  lx: 0, ly: 0, lz: 0, lr: 0, lp: 0, lw: 0, lf: 0,
 };
 const KEYS = Object.keys(REST);
 
 /** Counted in half turns, so a whole turn more looks the same. */
-export const ANGLES = ['blade', 'bite', 'spin', 'flip', 'twist'];
+export const ANGLES = ['blade', 'bite', 'spin', 'flip', 'twist', 'whirl', 'orbit'];
 
 /**
  * Makes an animation. A key is [seconds, pose], or [seconds, pose, 'hit'] to
