@@ -132,7 +132,7 @@ export class View {
     this.effects = new Effects(this.calm);
     this.scene.add(this.effects.lines);
     this.renderer.autoClear = false;
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    new ResizeObserver(() => (this.stale = true)).observe(canvas);
     this.resize();
     this.warmUp();
   }
@@ -350,6 +350,7 @@ export class View {
   }
 
   resize() {
+    this.stale = false;
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
     this.renderer.setPixelRatio(this.ratio);
@@ -359,6 +360,9 @@ export class View {
   }
 
   render(game, pos, yaw, ghostPos, dt) {
+    // A new size wipes the canvas, so it may only change right before drawing.
+    this.adapt(dt);
+    if (this.stale) this.resize();
     const speed = game.speed;
     const flying = game.state === 'running' && !game.rampNormal;
     const ticks = game.state === 'ready' ? 0 : game.ticks;
@@ -403,8 +407,6 @@ export class View {
       this.renderer.clearDepth(); // hands never poke into the world
       this.renderer.render(this.hands.scene, this.hands.camera);
     }
-
-    this.adapt(dt);
   }
 
   /** Where a flight ends, counting a moving ramp as staying where it is now. */
