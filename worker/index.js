@@ -46,6 +46,7 @@ async function open(body) {
 export function judge(run) {
   const floor = boards[run.info?.board];
   const [tick, name, data] = run.events?.at(-1) ?? [];
+  if (run.info?.begin) return null; // practice, or a run in two halves
   if (floor === undefined || run.outcome !== 'finished' || name !== 'finish') return null;
   const time = Number(data?.time);
   if (!(time >= floor) || Math.abs(time - run.ticks / 100) > 0.05 || Math.abs(tick - run.ticks) > 2) return null;

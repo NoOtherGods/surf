@@ -30,25 +30,32 @@ export class Game {
     this.onEvent = onEvent;
   }
 
-  setMap(map) {
+  setMap(map, begin = null) {
     this.map = map;
-    this.restart();
+    this.restart(begin);
   }
 
-  restart() {
+  /**
+   * begin: on a map with checkpoints, { mark } to start at one, with ticks,
+   * falls and top to go on with a run from before.
+   */
+  restart(begin = null) {
+    const from = begin && this.map.marks?.[begin.mark];
+    this.begin = from ? begin : null;
     this.state = 'ready'; // ready | running | finished
-    this.pos = [...this.map.start.pos];
+    this.pos = [...(from?.pos ?? this.map.start.pos)];
     this.vel = [0, 0, 0];
-    this.yaw = this.map.start.yaw;
-    this.ticks = 0;
-    this.falls = 0;
-    this.stage = -1; // last ramp reached
+    this.yaw = from?.yaw ?? this.map.start.yaw;
+    this.ticks = (from && begin.ticks) || 0;
+    this.falls = (from && begin.falls) || 0;
+    this.mark = from ? begin.mark : 0; // last checkpoint reached
+    this.stage = from ? from.stage - 1 : -1; // last ramp reached
     this.entrySpeed = 0;
     this.rampNormal = null;
     this.key = 0;
     this.gain = 0;
     this.track = [];
-    this.top = 0; // best speed so far
+    this.top = (from && begin.top) || 0; // best speed so far
     this.flight = 0; // ticks since touching anything
     this.moving = false;
     this.hopping = false; // bouncing over blocks, until the next ramp
@@ -80,6 +87,7 @@ export class Game {
     const f = forwardOf(this.yaw);
     this.vel = f.map((c) => c * (this.map.run ?? RUN_SPEED));
     this.vel[1] = JUMP_SPEED;
+    if (this.begin) this.vel = [...this.map.marks[this.mark].vel];
     this.state = 'running';
     this.rescue = this.wantRescue; // fixed for the run, so recordings replay
     this.onEvent('launch');
@@ -110,6 +118,14 @@ export class Game {
    * by more and more.
    */
   loadSave() {
+    const part = this.map.marks?.[this.mark];
+    if (part) {
+      // Where there are checkpoints, a fall costs the whole part.
+      const { pos, vel, yaw, stage } = part;
+      Object.assign(this, { pos: [...pos], vel: [...vel], yaw, stage: stage - 1, respawnedAt: this.ticks, riding: 0, hopping: false });
+      this.respawned();
+      return;
+    }
     const since = (this.lost ? this.lostAt : this.ticks) - this.respawnedAt;
     this.retries = since < 1200 ? this.retries + 1 : 0;
     if (this.retries % 2 === 1) for (let n = 1 + (this.retries >> 2); n > 0 && this.saves.length > 1; n--) this.saves.pop();
@@ -271,7 +287,7 @@ export class Game {
 
   /** Has the player crashed or run out of speed, with a ramp to go back to? */
   isStuck(before) {
-    if (this.map.ramps ? this.stage < 0 : !this.saves.length) return false;
+    if (this.map.ramps ? this.stage < 0 : !this.saves.length && !this.map.marks) return false;
     const now = Math.hypot(...this.vel);
     this.slow = now < STALL_SPEED ? this.slow + 1 : 0;
     if (this.slow >= STALL_WAIT) return true;
@@ -319,6 +335,12 @@ export class Game {
     if (section > this.stage) {
       this.stage = section;
       this.onEvent('stage', { stage: section, time: this.time });
+    }
+    // A part counts as reached once its first ramp has been touched.
+    const next = map.marks?.[this.mark + 1];
+    if (next && this.stage >= next.stage && (this.rampNormal || hopped)) {
+      this.mark++;
+      this.onEvent('mark', this.mark);
     }
     this.riding = this.rampNormal ? this.riding + 1 : 0;
     const since = this.ticks - (this.saves.at(-1)?.ticks ?? -Infinity);

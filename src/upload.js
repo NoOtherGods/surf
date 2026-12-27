@@ -3,7 +3,9 @@
 const KEY = 'thumbsurf.v1.queue';
 const MOST = 15;
 
+let spare = []; // runs too long for the browser to keep, until they are sent
 const read = () => {
+  if (spare.length) return spare;
   try {
     return JSON.parse(localStorage.getItem(KEY)) ?? [];
   } catch {
@@ -11,12 +13,15 @@ const read = () => {
   }
 };
 const write = (queue) => {
+  spare = [];
+  const all = [...queue];
   while (queue.length) {
     try {
       localStorage.setItem(KEY, JSON.stringify(queue));
       return;
     } catch {
       queue.shift(); // full: drop the oldest
+      spare = all;
     }
   }
   try {

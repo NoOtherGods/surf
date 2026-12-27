@@ -64,7 +64,13 @@ After changing one:
 
     node scripts/maps.mjs sky     # sizes it, proves it can be ridden cleanly, counts a person's falls
 
-The maps of tiers 1 and 2 are built. The worlds of tiers 3 to 5 still have the 14 levels
+From tier 3 on every act is a part with a checkpoint: a fall goes back to the start of the
+part, the part reached is kept when the game is closed, and any part reached can be
+practiced. Practice, and runs that were closed on the way, are not ranked. For these maps
+the script works part by part: `tries` in `src/maps.js` says how many a person should need
+for the first part and the last, and it makes each harder or easier until they do.
+
+The maps of tiers 1 to 3 are built. The worlds of tiers 4 and 5 still have the 14 levels
 and two marathons they began with: the first level is open, finishing one opens the next
 two, and the marathons open after levels 7 and 14. When a world gets its map, its levels
 go, but for the best, which move to Practice (`SKILLS` in `src/suits.js`). Moonwood keeps

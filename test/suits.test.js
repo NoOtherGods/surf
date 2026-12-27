@@ -8,7 +8,10 @@ import { boardOf, boards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
 import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
-import { LINES, ride } from '../src/bot.js';
+import { LINES, playHalls, ride } from '../src/bot.js';
+import { Game } from '../src/game.js';
+import { Recorder, replay } from '../src/record.js';
+import { judge } from '../worker/index.js';
 import { CARRIED, packProgress, unpackProgress } from '../src/carry.js';
 
 
@@ -30,11 +33,13 @@ test('every world has a map, or short levels and marathons', () => {
 });
 
 test('maps are as long and as hard as their tier says', () => {
-  const [one, two] = [1, 2].map((n) => BIG.filter((l) => l.tier === n));
+  const [one, two, three] = [1, 2, 3].map((n) => BIG.filter((l) => l.tier === n));
   assert.equal(one.length, 2);
   assert.equal(two.length, 3);
   for (const l of one) assert.ok(l.par > 85 && l.par < 120 && l.ease < 0.9, l.id);
   for (const l of two) assert.ok(l.par > 120 && l.par < 190 && l.ease > 1.1 && l.ease < 2, l.id);
+  assert.equal(three.length, 2);
+  for (const l of three) assert.ok(l.par > 240 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
   for (const l of BIG) {
     const map = buildLevel(l.id);
     assert.equal(l.hards.length, l.recipe.split(' ').length);
@@ -124,7 +129,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 5 + 16 + 6 * 16 + 20 + 36);
+  assert.equal(ALL.length, 7 + 16 + 4 * 16 + 20 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');
@@ -145,11 +150,68 @@ test('every world has a look', () => {
   }
 });
 
+test('on maps with checkpoints a fall costs the part, and runs go on from where they were', () => {
+  const map = buildLevel('roc-map');
+  const seen = [];
+  const game = new Game(map, (e, d) => seen.push([e, d]));
+  assert.equal(game.mark, 0);
+  game.restart({ mark: 2 });
+  assert.deepEqual([game.state, game.mark, game.ticks, game.falls], ['ready', 2, 0, 0]);
+  game.launch();
+  assert.deepEqual(game.vel, map.marks[2].vel);
+  // Touching the first ramp of the next part reaches it.
+  Object.assign(game, { pos: [...map.marks[3].pos], vel: [...map.marks[3].vel], yaw: map.marks[3].yaw });
+  for (let i = 0; i < 40 && game.mark < 3; i++) game.tick({ touching: true });
+  assert.equal(game.mark, 3);
+  assert.ok(seen.some(([e, d]) => e === 'mark' && d === 3));
+  for (let i = 0; i < 50; i++) game.tick();
+  const { ticks } = game;
+  game.fall();
+  assert.deepEqual([game.pos, game.mark, game.falls, game.ticks], [map.marks[3].pos, 3, 1, ticks]);
+  // Going on after the game was closed.
+  game.restart({ mark: 3, ticks, falls: 1, top: 3000 });
+  assert.deepEqual([game.mark, game.ticks, game.falls, game.top], [3, ticks, 1, 3000]);
+  game.restart();
+  assert.deepEqual([game.mark, game.ticks, game.pos], [0, 0, map.start.pos]);
+  // Other maps know nothing of this.
+  const easy = new Game(buildLevel('sky-map'));
+  easy.restart({ mark: 2 });
+  assert.equal(easy.begin, null);
+});
+
+test('practice runs replay the same, and are never ranked', () => {
+  const map = buildLevel('kin-map');
+  const begin = { mark: 4 };
+  const game = new Game(map);
+  game.restart(begin);
+  const recorder = new Recorder();
+  recorder.start(game, { map: 'kin-map', board: boardOf('kin-map'), mode: 'one', begin });
+  game.launch();
+  for (let i = 0; i < 1500; i++) {
+    const move = { dyaw: Math.fround(Math.sin(i / 40) * 0.01), touching: true, keys: null };
+    recorder.tick(move);
+    game.tick(move);
+    recorder.after(game);
+  }
+  const run = JSON.parse(JSON.stringify(recorder.pack('left')));
+  const again = replay(map, run);
+  assert.deepEqual([again.pos, again.falls, again.mark], [game.pos, game.falls, game.mark]);
+  assert.equal(judge({ ...run, outcome: 'finished', events: [[run.ticks, 'finish', { time: 400, top: 3000 }]] }), null);
+});
+
 // All of them, in parts so that they can run side by side.
 for (let part = 0; part < 4; part++) {
   test(`somebody rides every suit level without a fall (${part + 1} of 4)`, () => {
     for (const { id } of SUIT_LEVELS.filter((_, i) => i % 4 === part)) {
       const map = buildLevel(id);
+      if (map.marks) {
+        // Falls cost a part there, so every part has to be possible from its checkpoint.
+        map.marks.forEach((_, mark) => assert.ok(LINES.some((line) => {
+          const run = playHalls(map, { ...line, limit: 120, begin: mark ? { mark } : null, enough: 1, until: (game) => game.mark > mark });
+          return !run.game.falls && (run.finished || run.game.mark > mark);
+        }), `${id} part ${mark + 1}`));
+        continue;
+      }
       assert.ok(LINES.some((line) => ride(map, line, 450).clean), id);
     }
   });

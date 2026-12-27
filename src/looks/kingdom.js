@@ -206,7 +206,15 @@ export const kingdom = {
       const R = mix(350, 900, r());
       if (way.clear(s.p, R * 1.3, s.p.y - R * 0.6, s.p.y + R * 0.6, 420)) homes.push({ p: s.p, r: R, dye: DYE[i % 6] });
     }
-    group.add(schools(homes, { each: 64, size: 62 }));
+    const fish = schools(homes, { each: 64, size: 62 });
+    group.add(fish);
+    // Further off than this a fish is smaller than a dot.
+    ticks.push((t, dt, y, pos) => {
+      for (const m of fish.children) {
+        const { center, radius } = m.geometry.boundingSphere;
+        m.visible = Math.hypot(center.x - pos[0], center.y - pos[1], center.z - pos[2]) - radius < 30000;
+      }
+    });
     group.add(jellies({ count: 80, colours: ['#ff9ad0', '#8ff4e4'] }));
     group.add(shafts(16));
     // Rays glide along with the rider, turtles paddle beside the way.
@@ -240,6 +248,9 @@ export const kingdom = {
     }
     // Whales cross high over the city.
     const big = whale(new Soup(1e9), { skin: '#3f6f98', belly: '#b9d8d4', eye: '#0c1c30' });
+    // Room for the tail and the fins to swing, so that only whales in view are drawn.
+    big.computeBoundingSphere();
+    big.boundingSphere.radius *= 1.25;
     const hide = whaleSkin();
     const open = (a, b, size) => Array.from({ length: 17 }, (_, k) => a.clone().lerp(b, k / 16)).every((p) => way.clear(p, size * 0.5, p.y - size * 0.27, p.y + size * 0.22, 500));
     for (let d = 5000, i = 0; d < way.length - 3000; d += 15500, i++) {
@@ -252,16 +263,15 @@ export const kingdom = {
         if (!open(a, b, size)) continue;
         const m = new THREE.Mesh(big, hide);
         m.scale.setScalar(size);
-        m.frustumCulled = false;
         m.castShadow = true;
         group.add(m);
         const calf = new THREE.Mesh(big, hide);
         calf.scale.setScalar(size * 0.38);
-        calf.frustumCulled = false;
         group.add(calf);
         const dir = b.clone().sub(a).normalize();
-        journey(ticks, { at: d + 3500, lead: 9000, seconds: 22, wait: 0.12 }, (u, dt, t) => {
-          m.visible = calf.visible = u < 1;
+        journey(ticks, { at: d + 3500, lead: 9000, seconds: 22, wait: 0.12 }, (u, dt, t, away) => {
+          m.visible = calf.visible = u < 1 && Math.abs(away) < 60000;
+          if (!m.visible) return;
           m.position.copy(a).lerp(b, u).add(v(0, Math.sin(t * 0.3) * 150, 0));
           m.rotation.set(0.05 * Math.sin(t * 0.3), Math.atan2(-dir.x, -dir.z), 0.08 * Math.sin(t * 0.23), 'YXZ');
           calf.position.copy(m.position).addScaledVector(dir, -size * 0.25).add(v(-dir.z * size * 0.32, size * 0.1, dir.x * size * 0.32));

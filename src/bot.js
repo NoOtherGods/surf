@@ -74,10 +74,11 @@ function linesOf(piece) {
  * climbs before the end, works out where its flight comes down and steers there.
  * enough: gives up after this many falls. picky: prefers one side when both are about as good, so that seeds differ.
  */
-export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = false, watch, enough = Infinity } = {}) {
+export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = false, watch, enough = Infinity, begin = null, until = null } = {}) {
   const { path, pieces } = map;
   const game = new Game(map, (e, d) => log?.(e, d, game));
   game.wantRescue = rescue;
+  if (begin) game.restart(begin);
   let s = seed * 7919 + 13;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 2 - 1;
   for (let i = 0; i < 5; i++) rnd();
@@ -151,7 +152,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
   let falls = 0;
   game.launch();
   let restarts = 0; // falls before the first ramp, which start the run afresh
-  for (let n = 0; n < limit / TICK && game.state !== 'finished' && game.falls < enough; n++) {
+  for (let n = 0; n < limit / TICK && game.state !== 'finished' && game.falls < enough && !until?.(game); n++) {
     if (game.state === 'ready') {
       restarts++;
       falls = -1;

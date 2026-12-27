@@ -53,14 +53,16 @@ export class Recorder {
   pack(outcome) {
     const r = this.run;
     if (!r) return null;
+    const long = r.turns.length > 60000;
     const frames = [...r.frames].sort((a, b) => a - b);
     const at = (q) => Math.round((frames[Math.floor((frames.length - 1) * q)] ?? 0) * 10) / 10;
     return {
       v: 1, id: r.id, outcome, ticks: r.turns.length, info: r.info, yaw: r.yaw,
       turns: toBase64(new Float32Array(r.turns)),
       flags: toBase64(new Uint8Array(r.flags)),
-      states: toBase64(new Float32Array(r.states)),
-      thumb: r.thumb, events: r.events,
+      // Of a long run, whole units do: it has to fit in one row of the database.
+      states: toBase64(new Float32Array(long ? r.states.map((x, i) => (i % 7 === 6 ? Math.round(x * 64) / 64 : Math.round(x / 4) * 4)) : r.states)),
+      thumb: long ? [] : r.thumb, events: r.events,
       frames: { count: frames.length, median: at(0.5), p95: at(0.95), worst: at(1) },
     };
   }
@@ -85,6 +87,7 @@ export function unpack(run) {
 export function replay(map, packed, onTick = () => {}) {
   const run = unpack(packed);
   const game = new Game(map);
+  if (run.info?.begin) game.restart(run.info.begin);
   game.yaw = run.yaw;
   game.wantRescue = !!run.info?.rescue;
   game.launch();

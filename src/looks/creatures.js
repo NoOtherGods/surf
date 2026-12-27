@@ -138,7 +138,7 @@ export const flapping = ({ rate = 2, far = 0.32, from = 0.12, tex = null, head =
   glow: 'float e=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);outgoingLight+=pow(uNear,vec3(2.2))*e*.3;',
 });
 
-/** Schools of fish, each going round its own place. places: { p, r, dye } */
+/** Schools of fish, each going round its own place. places: { p, r, dye }, neighbours next to each other. */
 export function schools(places, { each = 70, size = 60 } = {}) {
   const s = new THREE.BufferGeometry();
   // A body of eight sides that thins out, and a tail.
@@ -151,20 +151,7 @@ export function schools(places, { each = 70, size = 60 } = {}) {
   for (const q of [[0, 0, 0.68], [0, 0.42, 1.2], [0, 0, 1], [0, 0, 0.68], [0, 0, 1], [0, -0.42, 1.2]]) { p.push(...q); k.push(0); }
   s.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   s.setAttribute('high', new THREE.Float32BufferAttribute(k, 1));
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', s.attributes.position);
-  g.setAttribute('high', s.attributes.high);
-  const n = places.length * each;
-  seeds(g, n, 4, 37);
-  const [home, dye] = [new Float32Array(n * 4), new Float32Array(n * 3)];
-  for (let i = 0; i < n; i++) {
-    const q = places[Math.floor(i / each)];
-    home.set([q.p.x, q.p.y, q.p.z, q.r], i * 4);
-    dye.set(rgb(q.dye).toArray(), i * 3);
-  }
-  g.setAttribute('home', new THREE.InstancedBufferAttribute(home, 4));
-  g.setAttribute('dye', new THREE.InstancedBufferAttribute(dye, 3));
-  return drawn(g, new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...air },
     vertexShader: `attribute vec4 seed,home;attribute vec3 dye;attribute float high;uniform float uTime;varying vec3 w,c;void main(){
       float d=distance(home.xyz,cameraPosition);float k=home.x*.0013+home.z*.0007;float a=k+uTime*(.42+.05*sin(k*3.))+(seed.x-.5)*1.9;
@@ -173,7 +160,31 @@ export function schools(places, { each = 70, size = 60 } = {}) {
       vec3 f=vec3(sin(a),0.,-cos(a)),r=vec3(-f.z,0.,f.x);vec3 z=o+(r*q.x+vec3(0.,q.y,0.)+f*q.z)*s*step(d,46000.);w=home.xyz+z;
       c=dye*(.72+.34*high)+vec3(.22)*pow(max(0.,sin(a*7.+seed.y*20.+uTime*2.)),8.);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `${AIR}varying vec3 w,c;void main(){gl_FragColor=vec4(inAir(c,w),1.);}`,
-  }), 0);
+  });
+  // A few schools at a time, so that those out of sight cost nothing.
+  const out = new THREE.Group();
+  for (let from = 0; from < places.length; from += 4) {
+    const some = places.slice(from, from + 4);
+    const n = some.length * each;
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', s.attributes.position);
+    g.setAttribute('high', s.attributes.high);
+    seeds(g, n, 4, 37 + from);
+    const [home, dye] = [new Float32Array(n * 4), new Float32Array(n * 3)];
+    for (let i = 0; i < n; i++) {
+      const q = some[Math.floor(i / each)];
+      home.set([q.p.x, q.p.y, q.p.z, q.r], i * 4);
+      dye.set(rgb(q.dye).toArray(), i * 3);
+    }
+    g.setAttribute('home', new THREE.InstancedBufferAttribute(home, 4));
+    g.setAttribute('dye', new THREE.InstancedBufferAttribute(dye, 3));
+    g.boundingSphere = new THREE.Box3().setFromPoints(some.map((q) => q.p)).getBoundingSphere(new THREE.Sphere());
+    g.boundingSphere.radius += Math.max(...some.map((q) => q.r)) * 1.5 + size * 3;
+    const mesh = drawn(g, m, 0);
+    mesh.frustumCulled = true;
+    out.add(mesh);
+  }
+  return out;
 }
 
 /** Jellyfish that pulse and drift up all round the rider, glowing by themselves. */

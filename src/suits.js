@@ -19,16 +19,14 @@ export const SUITS = [
     { key: 'neo', tier: 2, name: 'Nightline', look: 'nightline', css: ['#2a1f63', '#ff6fc4'] },
     { key: 'emb', tier: 4, name: 'Ember', look: 'ember', css: ['#c2453a', '#ffb45a'], hard: [0.15, 0.95],
       words: ['Tinder', 'Red dust', 'Switchback', 'Mesa', 'Rim road', 'Rattler', 'Coal seam', 'Blister', 'Firebreak', 'Dust devil', 'Scorch', 'Kiln', 'Split moon', 'Burn out'], long: ['Badlands', 'Hundred degrees'] },
-    { key: 'roc', tier: 3, name: 'Rocket Coast', look: 'rockets', css: ['#46a7ad', '#ffb21f'], hard: [0.05, 0.9],
-      words: ['Fuel up', 'Gantry', 'Two towers', 'Tank farm', 'Orbit', 'Stage one', 'Umbilical', 'Main engine', 'Downrange', 'Re-entry', 'Splashdown', 'Max Q', 'Go for launch', 'Liftoff'], long: ['Countdown', 'Moonshot'] },
+    { key: 'roc', tier: 3, name: 'Rocket Coast', look: 'rockets', css: ['#46a7ad', '#ffb21f'] },
   ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [
     { key: 'sky', tier: 1, name: 'Golden Isles', look: 'isles', css: ['#5b86c9', '#ffb765'] },
     { key: 'moon', campaign: true, name: 'Moonwood', look: 'moonwood', css: ['#1e3a63', '#ffc46b'], hard: [0.1, 0.9],
       words: ['Lantern', 'Blue moss', 'Firefly', 'Owl post', 'Glow worm', 'Mill pond', 'Foxglove', 'Will-o-wisp', 'Moth', 'Nightjar', 'Old growth', 'Black water', 'Wild hunt', 'Witching hour'], long: ['Midsummer night', 'Under the leaves'] },
     { key: 'fes', tier: 2, name: 'Lantern Festival', look: 'festival', css: ['#2a2560', '#ff9a45'] },
-    { key: 'kin', tier: 3, name: 'Sunken Kingdom', look: 'kingdom', css: ['#0f5f86', '#ff9a86'], hard: [0.08, 0.9],
-      words: ['Shallows', 'Pearl diver', 'Coral gate', 'Bubbles', 'Turtle road', 'Drowned stairs', 'Current', 'Nautilus', 'Sea glass', 'Mermaid lane', 'Angler', 'The trench', 'Pressure', 'Throne of tides'], long: ['Down to the palace', 'The long dive'] },
+    { key: 'kin', tier: 3, name: 'Sunken Kingdom', look: 'kingdom', css: ['#0f5f86', '#ff9a86'] },
   ] },
   { key: 'realistic', name: 'Realistic', about: 'Real rock, real sea, real sky', places: [
     { key: 'sal', tier: 2, name: 'Saltwind', look: 'saltwind', css: ['#3f83b5', '#e9e2d0'] },

@@ -235,12 +235,16 @@ function lowNear(map, pos) {
   return low < Infinity ? low : map.nearest(pos).p[1];
 }
 
+const markAt = ([x, y, z, a, b, c, yaw], stage) => ({ pos: [x, y, z], vel: [a, b, c], yaw, stage });
+
 /** hard: try the level at another difficulty than its own. */
 export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard) {
   const found = levelOf(id);
   if (!found) return undefined;
   const level = { ...found, hard: hard ?? found.hard, hards: hard == null ? found.hards : undefined };
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
+  // Checkpoints: where each part starts, and the ramp it starts with.
+  if (level.marks) map.marks = level.marks.map((at, i) => at && markAt(at, map.steps.indexOf(level.acts[i].from)));
   if (level.place) map.underground = (pos) => pos[1] < lowNear(map, pos) - 3400;
   return map;
 }

@@ -90,17 +90,59 @@ export const MAPS = {
       ['Home', [0.45, 0.54], 'D*2.5 >120 <80 fN lN rN T N*1.3 N'],
     ],
   },
+  // From tier 3 on a fall goes back to the start of the part, so a part has to be
+  // ridden clean. Every part starts on a ramp that stands still. tries: how many a
+  // person should need for the first part and for the last.
+  // A rocket programme: tanks, gantries, stages that drop away, and then the moon.
+  roc: {
+    tier: 3, tries: [2.5, 10], about: 'Gantries, orbits and stages that drop away, all the way to the moon',
+    acts: [
+      ['Fuel up', [0.3, 0.38], 'P B N <70 lN V rN N'],
+      ['Tank farm', [0.42, 0.5], 'N H4 lN V H5 rN N'],
+      ['The gantry', [0.45, 0.54], 'N M lN V rM hS N'],
+      ['Two towers', [0.48, 0.58], 'T N lF N T <90 rF N'],
+      ['Orbit', [0.5, 0.58], 'B (360 N )360 V'],
+      ['Umbilical', [0.52, 0.62], 'N lW N rW fN >60 W N'],
+      ['Stage separation', [0.56, 0.66], 'D N S hS N D lS rS N'],
+      ['Max Q', [0.58, 0.68], 'B <110 >110 B fN N>25 N<25 N'],
+      ['Downrange', [0.6, 0.7], 'N mH5 fN V H6>50 lN N'],
+      ['Re-entry', [0.62, 0.72], 'D*2.5 >120 <120 M lW N rN'],
+      ['Splashdown', [0.65, 0.75], 'B N<20 T hS N lW mH5 rN <150 N'],
+      ['Moonshot', [0.68, 0.78], 'B N D*3 V fN lM N rW H6 N*1.3 N'],
+    ],
+  },
+  // Down through a drowned city: gates, stairs and currents, then the throne.
+  kin: {
+    tier: 3, tries: [2.5, 10], about: 'Gates, drowned stairs and currents, down to the throne of tides',
+    acts: [
+      ['The shallows', [0.3, 0.38], 'P N V <80 rN V N'],
+      ['Coral gate', [0.42, 0.5], '[ ] N [ V ] N'],
+      ['Drowned stairs', [0.44, 0.54], 'N S hS N <70 lS rS N hS N'],
+      ['The current', [0.48, 0.58], '<120 >120 <70 >70 V N'],
+      ['Turtle road', [0.5, 0.58], 'V H5 lN M rN V N'],
+      ['Nautilus', [0.52, 0.6], 'N (360 lW rN W V N'],
+      ['Mermaid lane', [0.55, 0.65], 'lW N rW [ N>25 ] N<25 N'],
+      ['The angler', [0.58, 0.68], 'V mH4 [ ] N mH5 lN N'],
+      ['The trench', [0.6, 0.7], 'D*2.5 N V [ ] N D N'],
+      ['Pressure', [0.62, 0.72], 'W N T lF N rW <150 T N'],
+      ['The throne stairs', [0.65, 0.75], 'S hS lS N hS rS H5>60 hS N'],
+      ['Throne of tides', [0.68, 0.78], 'D*2 )360 ] [ M lW N rW H6 >110 N*1.3 N'],
+    ],
+  },
 };
 
-/** A world's map as a level, or nothing while it is not built yet. */
-export function mapOf(place) {
+/**
+ * A world's map as a level, or nothing while it is not built yet. Where falls go
+ * back to the start of a part, scripts/maps.mjs has settled how hard each ramp is.
+ */
+export function mapOf(place, asPlanned = false) {
   const map = MAPS[place.key];
   if (!map) return null;
   const moves = map.acts.map(([, , ramps]) => ramps.split(' '));
   return {
     ...mapsMade[place.key], id: `${place.key}-map`, place: place.key, theme: 'saltwind', name: place.name, about: map.about, tier: map.tier, big: true,
     recipe: moves.flat().join(' '),
-    hards: moves.flatMap((list, a) => list.map((_, i) => map.acts[a][1][0] + ((map.acts[a][1][1] - map.acts[a][1][0]) * i) / Math.max(1, list.length - 1))),
+    hards: (!asPlanned && mapsMade[place.key]?.hards) || moves.flatMap((list, a) => list.map((_, i) => map.acts[a][1][0] + ((map.acts[a][1][1] - map.acts[a][1][0]) * i) / Math.max(1, list.length - 1))),
     acts: map.acts.map(([name], a) => ({ name, from: moves.slice(0, a).flat().length })),
   };
 }

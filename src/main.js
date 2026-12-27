@@ -165,7 +165,11 @@ const game = new Game(map, (event, data) => {
   } else if (event === 'launch') {
     showState();
     view.hands.draw();
-    if (map.id === 'tutorial') lesson(0);
+    if (game.begin) hint(partText(game.mark), map.acts[game.mark].name);
+    else if (map.marks) {
+      forget(runKey());
+      hint('A fall takes you back to the start of the part. Each part you reach is saved.');
+    } else if (map.id === 'tutorial') lesson(0);
     else if (levelOf(map.id)) hint(results[map.id]?.time ? '' : levelOf(map.id).tip ?? levelOf(map.id).about ?? '');
     else teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
@@ -178,6 +182,10 @@ const game = new Game(map, (event, data) => {
     sound.hop();
   } else if (event === 'stage') {
     stage(data);
+  } else if (event === 'mark') {
+    markReached(data);
+  } else if (event === 'checkpoint') {
+    keepRun();
   } else if (event === 'fall') {
     buzz(40);
     sound.fall();
@@ -195,7 +203,7 @@ const game = new Game(map, (event, data) => {
 function record(event, data) {
   if (event === 'launch' && canRecord && (prefs.share || prefs.code)) {
     recorder.start(game, {
-      map: map.id, board: boardOf(map.id), mode: prefs.mode, sens: prefs.sens, flick: prefs.flick, rescue: game.rescue, guide: view.showGuide,
+      map: map.id, board: boardOf(map.id), mode: prefs.mode, sens: prefs.sens, flick: prefs.flick, rescue: game.rescue, guide: view.showGuide, begin: game.begin ?? undefined,
       touch: matchMedia('(pointer: coarse)').matches,
       graphics: view === classic ? 'classic' : `${prefs.quality} ${Math.round(view.ratio * 100) / 100}`,
       screen: [innerWidth, innerHeight, devicePixelRatio],
@@ -217,10 +225,52 @@ function record(event, data) {
 const input = new Input($('view'), {
   ready: () => game.state === 'ready',
   press: () => 'loading' in document.body.dataset || game.launch(),
-  second: () => game.checkpoint(),
+  second: goBack,
   release: () => sound.unlock(),
   thumb: (kind, e) => recorder.thumb(kind, e.timeStamp, e.clientX),
 });
+
+// --- Maps with checkpoints ----------------------------------------------------
+
+const partText = (n) => `Part ${n + 1} of ${map.marks.length}`;
+/** Where a run that is not finished waits. */
+const runKey = (id = map.id) => `run.${boardOf(id)}.${prefs.mode}`;
+const keptRun = (id) => (levelOf(id)?.marks ? load(runKey(id), null) : null);
+/** The furthest part ever reached: all up to it are open for practice. */
+const reached = (id) => (results[id]?.done ? levelOf(id).marks.length - 1 : load('reached', {})[id] ?? 0);
+const isPractice = () => !!game.begin && !game.begin.ticks;
+
+/** Saves how far this run is, so that closing the game loses only the part. */
+function keepRun() {
+  if (!map.marks || game.state !== 'running' || isPractice() || !game.mark) return;
+  save(runKey(), { mark: game.mark, ticks: game.ticks, falls: game.falls, top: Math.round(game.top), splits });
+}
+
+function markReached(n) {
+  if (n > reached(map.id)) save('reached', { ...load('reached', {}), [map.id]: n });
+  keepRun();
+  sound.hop();
+  hint(isPractice() ? partText(n) : `${partText(n)}, saved`, map.acts[n].name);
+}
+
+/** A second finger: back to the last ramp, or the start of the part. A part is too much to lose to a stray touch. */
+function goBack() {
+  if (map.marks && !game.lost && game.speed > 500) return;
+  game.checkpoint();
+}
+
+let sure = 0; // until when another press starts a long run over
+/** The restart button. A run with parts behind it needs two presses. */
+function startOver() {
+  if (map.marks && !isPractice() && game.mark && game.state !== 'finished' && performance.now() > sure) {
+    sure = performance.now() + 3000;
+    hint('Press again to start over from part 1.');
+    return;
+  }
+  sure = 0;
+  if (map.marks && !isPractice()) forget(runKey());
+  restart(isPractice() ? game.begin : null);
+}
 
 function showState() {
   document.body.dataset.state = game.state;
@@ -234,7 +284,10 @@ function showState() {
   const level = levelOf(map.id);
   $('level-name').textContent = level ? titleOf(level) : '';
   $('prompt').textContent = 'loading' in document.body.dataset ? (document.body.dataset.loading ? 'Building the world…' : 'Loading…') : matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
-  $('best').textContent = [best && `Best ${clock(best.time)}`, prefs.code && canRecord && 'private code on'].filter(Boolean).join(', ');
+  if (game.begin) {
+    $('level-name').textContent = `${map.acts[game.mark].name}, ${partText(game.mark).toLowerCase()}`;
+    $('best').textContent = isPractice() ? 'Practice. It does not count as a run.' : `Your run so far: ${clock(game.time)}, ${fallsText(game.falls)}`;
+  } else $('best').textContent = [best && `Best ${clock(best.time)}`, prefs.code && canRecord && 'private code on'].filter(Boolean).join(', ');
 }
 
 /** A level's place and name. */
@@ -245,14 +298,15 @@ function titleOf(level) {
   if (level.practice) return `Practice: ${level.name}`;
   return `${place.name}, ${numberOf(level)}: ${level.name}`;
 }
+const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 2; // raised when there is something new to say to everyone
+const NEWS = 3; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = `New: ${BIG.length} long maps, in tiers from easy to hard. They are under Levels.`;
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: two tier 3 maps, much harder, with checkpoints. They are under Levels.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -294,6 +348,7 @@ function stage({ stage: n, time }) {
     splitTimer = 2;
   }
   if (map.id === 'tutorial') lesson(n);
+  else if (map.marks) return; // markReached says it
   else if (levelOf(map.id)?.big) {
     const act = actAt(n);
     if (act !== actAt(n - 1)) hint(`Part ${act + 1} of ${levelOf(map.id).acts.length}`, levelOf(map.id).acts[act].name);
@@ -318,11 +373,32 @@ function lesson(n, fell = false) {
   hint(prefs.mode === 'pro' ? `${words} Hold ${keyFor(Math.max(0, n))}.` : words, `${Math.max(0, n) + 1}. ${title}`);
 }
 
+/** The end of a practice run: no medals, no cases, nothing saved. */
+function finishPractice({ time, falls, top }) {
+  for (const id of ['won', 'goals']) $(id).replaceChildren();
+  $('earned').textContent = $('rank').textContent = '';
+  $('see-board').hidden = true;
+  $('verdict').textContent = `Practice from part ${game.begin.mark + 1}`;
+  $('final').textContent = clock(time);
+  $('detail').textContent = `Top speed ${Math.round(top)} u/s, ${fallsText(falls)}`;
+  $('next').hidden = false;
+  $('next').textContent = keptRun(map.id) ? 'Continue your run' : 'Play the whole map';
+  hint('');
+  document.exitPointerLock?.();
+  sound.finish(false);
+  showState();
+  $('result').scrollTop = 0;
+}
+
 function finish({ time, falls, top }) {
+  if (map.marks) {
+    if (isPractice()) return finishPractice({ time, falls, top });
+    forget(runKey());
+  }
   const old = getBest();
   const record = !old || time < old.time;
   if (record) {
-    bests[bestKey()] = { time, splits, track: packTrack(game.track) };
+    bests[bestKey()] = { time, splits, track: game.begin ? '' : packTrack(game.track) };
     ghost = null;
     keep('best3.' + bestKey(), bests[bestKey()]);
   }
@@ -331,6 +407,7 @@ function finish({ time, falls, top }) {
   $('goals').replaceChildren();
   $('earned').textContent = $('rank').textContent = '';
   $('see-board').hidden = !canRecord || map.id === 'utopia';
+  if (game.begin && canRecord) $('rank').textContent = 'Only runs played in one go are ranked on the leaderboard.';
   prefs.told = true;
   showNotice();
   if (level) {
@@ -369,7 +446,7 @@ function finish({ time, falls, top }) {
       ? `New best, by ${(old.time - time).toFixed(2)} s`
       : `${(time - old.time).toFixed(2)} s off your best`;
   $('final').textContent = clock(time);
-  $('detail').textContent = `Top speed ${Math.round(top)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
+  $('detail').textContent = `Top speed ${Math.round(top)} u/s, ${fallsText(falls)}`;
   const next = following();
   $('next').hidden = !next;
   if (next) $('next').textContent = next.practice ? `Practice: ${next.name}` : next.place === level?.place && !level?.practice ? 'Next level' : `On to ${placeOf(next.id)?.name ?? WORLDS[next.world].name}`;
@@ -456,7 +533,7 @@ function showLevels(open) {
   // Opens where the player is.
   const level = levelOf(map.id);
   const kind = !level ? 'maps' : level.practice ? 'practice' : !level.place ? (prefs.last === 'classics' ? 'classics' : 'maps') : level.place === CAMPAIGN.key ? 'campaign' : 'maps';
-  tab = { suit: kind, place: kind === 'maps' && level?.place && !level.big ? level.place : null };
+  tab = { suit: kind, place: kind === 'maps' && level?.place && (!level.big || level.marks) ? level.place : null };
   fillLevels();
   $('levels').querySelector('.here')?.scrollIntoView({ block: 'center' });
 }
@@ -526,14 +603,17 @@ function mapShelf() {
       const [level] = all;
       if (level.big) {
         const { time } = results[level.id] ?? {};
-        const score = make('span', '', time != null ? `Best ${clock(time)}` : `${styleOf(p)}, ${minutes(level)}`);
+        const score = make('span', '', time != null ? `Best ${clock(time)}` : level.marks ? `${styleOf(p)}, ${level.acts.length} parts` : `${styleOf(p)}, ${minutes(level)}`);
         if (time != null) score.append(badge(medal(level.id, time)));
         const card = worldCard(p, [make('span', 'about', level.about), score]);
         card.id = 'map-' + level.id;
         card.className = 'big';
+        if (level.marks) card.setAttribute('aria-expanded', p.key === tab.place);
         card.addEventListener('click', () => {
           prefs.last = 'maps';
-          pick(level.id);
+          if (!level.marks) return pick(level.id);
+          tab.place = tab.place === p.key ? null : p.key;
+          fillLevels();
         });
         cards.append(card);
       } else {
@@ -548,8 +628,33 @@ function mapShelf() {
       }
     }
     const open = here.find((p) => p.key === tab.place);
-    return [make('h3', '', `Tier ${n}`), make('p', '', about), cards, ...(open ? [levelList(open.key)] : [])];
+    return [make('h3', '', `Tier ${n}`), make('p', '', about), cards, ...(open ? [levelsIn(open.key)[0].marks ? partList(levelsIn(open.key)[0]) : levelList(open.key)] : [])];
   });
+}
+
+/** What there is to do on a map with checkpoints: go on, start, or practice a part. */
+function partList(level) {
+  const list = make('div', 'list');
+  const row = (id, n, title, about, begin, open = true) => {
+    const button = make('button', 'level');
+    button.id = id;
+    button.disabled = !open;
+    const text = make('span', 'what');
+    text.append(make('b', '', title), make('small', '', about));
+    button.append(make('i', 'n', n), text);
+    button.addEventListener('click', () => {
+      prefs.last = 'maps';
+      pick(level.id, begin);
+    });
+    list.append(button);
+  };
+  const kept = keptRun(level.id);
+  if (kept) row('go-on', '▸', 'Continue your run', `Part ${kept.mark + 1} of ${level.acts.length}, ${clock(kept.ticks * TICK)}, ${fallsText(kept.falls)}`, kept);
+  row('go-start', '1', kept ? 'Start over' : 'Play from the start', kept ? 'Your saved run goes when you jump in' : `${level.acts.length} parts. A fall takes you back to the start of the part`, null);
+  list.append(make('h3', '', 'Practice a part'));
+  const far = reached(level.id);
+  level.acts.forEach(({ name }, i) => i && row(`part-${i + 1}`, i + 1, name, i <= far ? 'Open' : 'Opens when you reach it', { mark: i }, i <= far));
+  return list;
 }
 
 /** The short levels and marathons of a world. */
@@ -750,14 +855,14 @@ async function showBoard(open, level, kind) {
       : data.me ? '' : 'Finish a level to get on the board.';
 }
 
-function pick(id) {
+function pick(id, begin) {
   if (id !== 'utopia' || loaded) showLevels(false);
-  chooseCourse(id);
+  chooseCourse(id, begin);
 }
 
-function restart() {
+function restart(begin = null) {
   input.clear();
-  game.restart();
+  game.restart(begin);
 }
 
 function applyPrefs() {
@@ -836,7 +941,9 @@ function showCourse() {
 let loaded = null; // the converted utopia, once fetched
 let wanted = 'sunset';
 
-async function chooseCourse(id) {
+/** begin: which part of a map with checkpoints to start at. Left out, a run that waits there goes on. */
+async function chooseCourse(id, begin = keptRun(id)) {
+  keepRun();
   wanted = id;
   if (id === 'utopia' && !loaded) {
     $('map-status').textContent = 'Loading surf_utopia…';
@@ -857,7 +964,12 @@ async function chooseCourse(id) {
     if (wanted !== id) return; // changed their mind while it loaded
   }
   if (id === 'utopia' && !$('levels').hidden) showLevels(false);
-  if (id === map.id && view === worlds && !hold) return restart(); // it is still standing
+  if (id === map.id && view === worlds && !hold) {
+    // It is still standing.
+    restart(begin);
+    splits = begin?.splits ?? [];
+    return;
+  }
   const place = placeOf(id);
   if (levelOf(id)) {
     // A big level takes a moment to build on a phone, so say so first.
@@ -870,7 +982,7 @@ async function chooseCourse(id) {
     await new Promise((r) => setTimeout(r, 50));
   }
   // One at a time: whoever picks another level meanwhile gets that one next.
-  const mine = building.then(() => wanted === id && open(id, place));
+  const mine = building.then(() => wanted === id && open(id, place, begin));
   building = mine.catch(() => {});
   try {
     await mine;
@@ -885,8 +997,9 @@ async function chooseCourse(id) {
 let building = Promise.resolve();
 
 /** Puts up a course and hands it to the player. */
-async function open(id, place) {
+async function open(id, place, begin = null) {
   input.clear();
+  keepRun();
   game.restart(); // ends a recording under the old course
   const next = course(id) ?? loaded;
   if (place) {
@@ -917,7 +1030,9 @@ async function open(id, place) {
   save('prefs', prefs);
   wear();
   map = next;
-  game.setMap(map);
+  map.acts = levelOf(id)?.acts;
+  game.setMap(map, begin);
+  splits = begin?.splits ?? [];
   window.surf.map = map;
   $('map-status').textContent = '';
   delete document.body.dataset.loading;
@@ -1100,6 +1215,7 @@ $('install-now').addEventListener('click', async () => {
 // If the page goes away mid-run, keep what there is. A longer copy replaces it.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
+  keepRun();
   const partial = recorder.pack('left');
   if (partial?.ticks >= 50) uploader.add(partial);
 });
@@ -1112,9 +1228,9 @@ function openPanel(open) {
   input.clear();
 }
 
-$('restart').addEventListener('click', restart);
-$('again').addEventListener('click', restart);
-$('next').addEventListener('click', () => chooseCourse(following().id));
+$('restart').addEventListener('click', startOver);
+$('again').addEventListener('click', startOver);
+$('next').addEventListener('click', () => (isPractice() ? chooseCourse(map.id) : chooseCourse(following().id)));
 $('open-levels').addEventListener('click', () => showLevels(true));
 $('all-levels').addEventListener('click', () => showLevels(true));
 $('open-locker').addEventListener('click', () => showLocker(true));
@@ -1124,9 +1240,12 @@ $('settings').addEventListener('click', () => openPanel($('panel').hidden));
 $('close').addEventListener('click', () => openPanel(false));
 for (const mode of ['one', 'pro']) {
   $('mode-' + mode).addEventListener('change', () => {
+    keepRun();
     prefs.mode = mode;
     applyPrefs();
-    restart(); // a run belongs to one mode only
+    const begin = isPractice() ? game.begin : keptRun(map.id); // a run belongs to one mode only
+    restart(begin);
+    splits = begin?.splits ?? [];
   });
 }
 for (const id of ['tutorial', 'sunset', 'utopia']) $('map-' + id).addEventListener('click', () => pick(id));
@@ -1175,7 +1294,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Escape' && paused && $('naming').hidden) !$('levels').hidden ? showLevels(false) : !$('locker').hidden ? showLocker(false) : !$('board').hidden ? showBoard(false) : !$('install').hidden ? showInstall(false) : openPanel(false);
   if (paused || e.target.closest?.('button,input,select')) return;
-  if (e.code === 'KeyR') restart();
+  if (e.code === 'KeyR') startOver();
   if (e.code === 'KeyE') game.checkpoint();
   if (e.code === 'Space' && !('loading' in document.body.dataset)) game.launch();
 });
@@ -1250,7 +1369,7 @@ function frame(now) {
   put('time', clock(game.time));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);
-  const act = levelOf(map.id)?.big ? (game.state === 'finished' ? dots.length : game.stage < 0 ? 0 : actAt(game.stage) + 1) : null;
+  const act = levelOf(map.id)?.big ? (game.state === 'finished' ? dots.length : game.stage < 0 ? 0 : (map.marks ? game.mark : actAt(game.stage)) + 1) : null;
   dots.forEach((d, i) => d.classList.toggle('on', act == null ? (i + 1) / dots.length <= (game.stage + 1) / map.sections : i < act));
   if (prefs.fps) put('meter', `${view.fps} fps, ${view.canvas.width} × ${view.canvas.height}`);
 }

@@ -201,7 +201,7 @@ export function journey(ticks, { at, lead, seconds, wait = 0, again = true }, go
     if (!on && ahead < lead && ahead > -lead * 0.3) on = true;
     if (again && Math.abs(ahead) > lead * 1.8) [on, u] = [false, 0];
     u = Math.min(1, u + (dt / seconds) * (on ? 1 : wait * (u < 0.12)));
-    go(u, dt, t);
+    go(u, dt, t, ahead);
   });
 }
 
