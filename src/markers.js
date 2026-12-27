@@ -5,6 +5,12 @@ import { add, HULL_HALF, HULL_HEIGHT } from './physics.js';
 import { predictLanding } from './camera.js';
 
 const GUIDE = '#12e6d2';
+/** The nearest slice of the depth buffer, where the hands are drawn. */
+export const HANDS = 0.1;
+// Marks show through the world but not through the hands: they lie just past that slice.
+const over = (material) => Object.assign(material, {
+  onBeforeCompile: (s) => (s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position.z=${(2 * HANDS - 0.998).toFixed(4)}*gl_Position.w;`)),
+});
 const FACE = new THREE.Vector3(0, 0, 1);
 const apart = (a, b) => Math.hypot(...add(a, b, -1));
 
@@ -32,14 +38,14 @@ export class Markers {
     );
     this.landing = new THREE.Mesh(
       new THREE.RingGeometry(26, 36, 32),
-      new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }),
+      over(new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })),
     );
     const dart = new THREE.ConeGeometry(30, 110, 4).rotateY(Math.PI / 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2);
     this.darts = new THREE.InstancedMesh(dart, new THREE.MeshBasicMaterial({ color: GUIDE }), 14);
     this.darts.frustumCulled = false;
     const cross = new THREE.Shape();
     [[1, 0], [6, 5], [5, 6], [0, 1], [-5, 6], [-6, 5], [-1, 0], [-6, -5], [-5, -6], [0, -1], [5, -6], [6, -5]].forEach(([x, y], i) => cross[i ? 'lineTo' : 'moveTo'](x * 9, y * 9));
-    this.danger = new THREE.Mesh(new THREE.ShapeGeometry(cross), new THREE.MeshBasicMaterial({ color: '#ff2036', side: THREE.DoubleSide, depthTest: false, transparent: true }));
+    this.danger = new THREE.Mesh(new THREE.ShapeGeometry(cross), over(new THREE.MeshBasicMaterial({ color: '#ff2036', side: THREE.DoubleSide, transparent: true, depthWrite: false })));
     // Over everything, or the course covers them.
     this.landing.renderOrder = this.danger.renderOrder = 7;
     this.all = [this.ghost, this.landing, this.darts, this.danger];

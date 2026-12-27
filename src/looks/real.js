@@ -44,8 +44,10 @@ const skyMaterial = (w, linear) => (kit) => new THREE.ShaderMaterial({
 export const TRI = `
 void side(sampler2D t,sampler2D b,vec3 w,vec3 n,float s,out vec3 c,out vec3 k){
   vec2 m=pow(abs(n.zx),vec2(4.));m/=m.x+m.y+1e-4; // x: seen along z, y: seen along x
-  vec2 u=w.xy/s,q=w.zy/s;c=texture2D(t,u).rgb*m.x+texture2D(t,q).rgb*m.y;
-  vec2 a=texture2D(b,u).xy*2.-1.,e=texture2D(b,q).xy*2.-1.;k=vec3(a.x,a.y,0.)*m.x+vec3(0.,e.y,e.x)*m.y;}
+  // What weighs too little to change a pixel is not looked up.
+  vec2 u=w.xy/s,q=w.zy/s;c=k=vec3(0.);
+  if(m.x>.003){c=texture2D(t,u).rgb*m.x;vec2 a=texture2D(b,u).xy*2.-1.;k=vec3(a.x,a.y,0.)*m.x;}
+  if(m.y>.003){c+=texture2D(t,q).rgb*m.y;vec2 e=texture2D(b,q).xy*2.-1.;k+=vec3(0.,e.y,e.x)*m.y;}}
 void top(sampler2D t,sampler2D b,vec3 w,float s,out vec3 c,out vec3 k){vec2 u=vec2(w.x,-w.z)/s;c=texture2D(t,u).rgb;vec2 a=texture2D(b,u).xy*2.-1.;k=vec3(a.x,0.,-a.y);}
 `;
 export const BEND = 'normal=normalize((viewMatrix*vec4(normalize(normalize(vWN)*faceDirection+bend),0.)).xyz);';
@@ -58,11 +60,13 @@ const groundMaterial = ({ assets: a }, { rock, grass, tint, green, sea = { value
   body: `vec3 n=normalize(vWN);vec3 c1,k1,c2,k2,c3,k3;float big=vnoise(vW.xz/2100.),mid=vnoise(vW.xz/520.+vW.y/700.);
     side(tR,nR,vW,n,${scale.toFixed(1)},c1,k1);vec3 far=texture2D(tR,(abs(n.x)>abs(n.z)?vW.zy:vW.xy)/${(scale * 5.3).toFixed(1)}).rgb;
     float l=dot(far,vec3(.33));c1=mix(vec3(dot(c1,vec3(.33))),c1,.55)*kR*(.55+l*1.7);
-    top(tC,nC,vW,1150.,c3,k3);top(tG,nG,vW,560.,c2,k2);vec3 g2=texture2D(tG,vec2(vW.x,-vW.z)/3900.).rgb;c2=c2*(.35+2.6*dot(g2,vec3(.33)))*mix(1.,.55,smoothstep(.45,.75,mid));
-    c2*=kG*(.75+.55*big);c3=mix(vec3(dot(c3,vec3(.33))),c3,.7)*mix(kR,kG,.45)*1.15;
     float up=n.y+(mid-.5)*.22+(dot(c1,vec3(.33))-.25)*.25;
     float g=smoothstep(${line.toFixed(2)},${(line + 0.07).toFixed(2)},up);float s=smoothstep(${(line - 0.2).toFixed(2)},${(line - 0.08).toFixed(2)},up)*(1.-g);
     float wet=smoothstep(uSea+520.+300.*mid,uSea+120.,vW.y);g*=1.-wet;s*=1.-wet;
+    // Gravel and grass only where they show: this ground fills half the screen.
+    c2=k2=c3=k3=vec3(0.);
+    if(s>0.&&g<1.){top(tC,nC,vW,1150.,c3,k3);c3=mix(vec3(dot(c3,vec3(.33))),c3,.7)*mix(kR,kG,.45)*1.15;}
+    if(g>0.){top(tG,nG,vW,560.,c2,k2);vec3 g2=texture2D(tG,vec2(vW.x,-vW.z)/3900.).rgb;c2=c2*(.35+2.6*dot(g2,vec3(.33)))*mix(1.,.55,smoothstep(.45,.75,mid))*kG*(.75+.55*big);}
     vec3 c=mix(mix(c1,c3,s),c2,g);c*=1.-.55*wet;bend=mix(mix(k1,k3,s),k2*.7,g)*.9;
     diffuseColor.rgb=c;`,
   rough: 'roughnessFactor=mix(roughnessFactor,.45,wet);',
@@ -76,8 +80,9 @@ export const stoneMaterial = ({ assets: a }, name, { scale = 620, moss = 0, gain
   move: 'vT=tint;',
   head: `${TRI}varying vec4 vT;uniform sampler2D tR,nR;vec3 bend;`,
   uniforms: { tR: { value: a[name][0] }, nR: { value: a[name][1] } },
-  body: `vec3 n=normalize(vWN);vec3 c1,k1,c2,k2;side(tR,nR,vW,n,${scale.toFixed(1)},c1,k1);top(tR,nR,vW,${scale.toFixed(1)},c2,k2);
-    float t=smoothstep(.55,.8,abs(n.y));vec3 c=mix(c1,c2,t);bend=mix(k1,k2,t)*.9;
+  body: `vec3 n=normalize(vWN);vec3 c1=vec3(0.),k1=c1,c2=c1,k2=c1;float t=smoothstep(.55,.8,abs(n.y));
+    if(t<1.)side(tR,nR,vW,n,${scale.toFixed(1)},c1,k1);if(t>0.)top(tR,nR,vW,${scale.toFixed(1)},c2,k2);
+    vec3 c=mix(c1,c2,t);bend=mix(k1,k2,t)*.9;
     // The same stone once more, far larger, so that big walls never look tiled.
     vec3 g=texture2D(tR,(abs(n.x)>abs(n.z)?vW.zy:vW.xy)/${(scale * 6.7).toFixed(1)}+.37).rgb;float near=smoothstep(26000.,7000.,length(vW-cameraPosition));c=mix(g*1.05,c*(.5+1.35*dot(g,vec3(.33))),.35+.65*near);float m=vnoise(vW.xz/300.+vW.y/420.);
     c=mix(vec3(dot(c,vec3(.33))),c,${colour.toFixed(2)})*${gain.toFixed(2)};c*=pow(vT.rgb,vec3(2.2))*(.78+.45*m);
@@ -100,7 +105,7 @@ export const rampMaterial = ({ assets: a }, name, look) => {
       vec3 c,k;vec3 t2,b2;
       if(q<.5&&hop<.5){vec2 u=vec2(vR.x,vR.y*1050.)/${look.scale.toFixed(1)};c=texture2D(tR,u).rgb;vec2 b=texture2D(nR,u).xy*2.-1.;
         vec3 along=normalize(vec3(-n.z,0.,n.x)+1e-5),up=cross(along,n);up*=sign(up.y+1e-5);bend=(along*b.x+up*b.y)*.8;}
-      else{side(tR,nR,vW,n,${look.scale.toFixed(1)},c,k);top(tR,nR,vW,${look.scale.toFixed(1)},t2,b2);float t=smoothstep(.5,.8,abs(n.y));c=mix(c,t2,t);bend=mix(k,b2,t)*.8;}
+      else{c=k=t2=b2=vec3(0.);float t=smoothstep(.5,.8,abs(n.y));if(t<1.)side(tR,nR,vW,n,${look.scale.toFixed(1)},c,k);if(t>0.)top(tR,nR,vW,${look.scale.toFixed(1)},t2,b2);c=mix(c,t2,t);bend=mix(k,b2,t)*.8;}
       float big=vnoise(vec2(vR.x/900.,vR.y*3.)+7.),fine=dot(c,vec3(.33));
       c=mix(vec3(fine),c,${(look.colour ?? 0.8).toFixed(2)})*kF*(.8+.4*big)*${(look.gain ?? 1).toFixed(2)};paint=0.;
       if(q>1.5)c*=.62;
@@ -267,13 +272,13 @@ export const saltwind = {
   photo: { u: 0.5918 }, sunAt: elevated(26, 38), sunColour: '#fff1da', sunLight: 3.9, hemi: ['#bcd8ff', '#8a7d62', 0.35], environment: 0.75,
   near: '#dfe6ea', far: '#a9bccf', mist: '#8fa6b8', dens: 0.0000125, floor: [-6000, 100, 0],
   tone: THREE.ACESFilmicToneMapping, exposure: 0.92,
-  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ff6a3c', theme: 'saltwind', heavy: true,
+  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ff6a3c', theme: 'saltwind',
   streaks: ['#ffffff'], handEnv: 0.9, handLight: 1.1,
   load: ({ renderer }) => load(['cliff', 'crag', 'grass', 'concrete'], 'day', renderer),
   skyMaterial(kit) { return skyMaterial(this)(kit); },
   envMaterial(kit) { return skyMaterial(this, 0.8)(kit); },
   rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#ffffff', gain: 1.7, edge: '#e4562e', stripe: '#1f6f96', scale: 900, slab: 640, colour: 0.25, rough: 0.7 }),
-  stoneMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#d8d4ca', edge: '#d8d4ca', stripe: '#1f6f96', scale: 900, slab: 640, colour: 0.25 }),
+  stoneMaterial: (kit) => stoneMaterial(kit, 'concrete', { scale: 900, gain: 2.6, colour: 0.2 }),
   build(kit) {
     const { way, group, map } = kit;
     const sea = way.low - 2100;
@@ -341,7 +346,7 @@ export const ruins = {
   photo: { u: 0.6426 }, sunAt: elevated(-14, 9.5), sunColour: '#ffb067', sunLight: 5.2, hemi: ['#8f97c8', '#7a5a48', 0.75], environment: 0.95,
   near: '#ffd9a0', far: '#7f7a92', mist: '#a58f94', dens: 0.0000215, floor: [-2050, 1000, 0.85],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.18,
-  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ffcf80', theme: 'arcadia', heavy: true,
+  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ffcf80', theme: 'arcadia',
   horizon: [
     { far: 60000, high: 22000, up: -5000, kind: 'peaks', size: 0.95, colour: '#6e6478', haze: 0.42 },
     { far: 170000, high: 82000, up: -13000, kind: 'peaks', size: 0.65, colour: '#80788f', haze: 0.66 },
@@ -352,7 +357,7 @@ export const ruins = {
   skyMaterial(kit) { return skyMaterial(this)(kit); },
   envMaterial(kit) { return skyMaterial(this, 0.7)(kit); },
   rampMaterial: (kit) => rampMaterial(kit, 'blocks', { face: '#f6ead2', edge: '#d9a24a', stripe: '#8a3b2a', scale: 760, slab: 760, colour: 0.75, rough: 0.8 }),
-  stoneMaterial: (kit) => rampMaterial(kit, 'blocks', { face: '#e8dcc4', edge: '#e8dcc4', stripe: '#8a3b2a', scale: 760, slab: 760 }),
+  stoneMaterial: (kit) => stoneMaterial(kit, 'blocks', { scale: 760, moss: 0.75 }),
   build(kit) {
     const { way, group } = kit;
     const land = terrain(way, {

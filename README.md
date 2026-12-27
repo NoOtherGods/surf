@@ -68,8 +68,12 @@ goes there. `src/looks/index.js` names them all. In some worlds a fall ends on t
 only the browser knows, so replays of runs with falls there can drift from what the player saw.
 
 Graphics start on Balanced. If a phone stays below 50 frames a second, the next run starts on
-Smooth, unless the player picked a setting. A world that takes the page down with it
+Smooth, unless the player picked a setting. Max always stays at full sharpness. A world that takes the page down with it
 does so once: the next visit starts on Sunset, on Smooth.
+
+After picking a name, phones are shown how to put the game on the home screen. An iPhone's home
+screen app does not share Safari's memory, so while those steps are up the address holds the
+player's progress after its `#` (`src/carry.js`), and the app reads it the first time it opens.
 
 The gloves and pictures (`.bin` and `.webp` in `src/looks/`) are too big to travel inside the
 worker, so `scripts/deploy.mjs` puts them in the database and the worker serves them from there.

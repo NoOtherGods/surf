@@ -5,7 +5,7 @@ import { dot, rightOf, EYE } from '../physics.js';
 import { Hands } from '../hands.js';
 import { Effects } from '../effects.js';
 import { AutoPitch } from '../camera.js';
-import { Markers, landingFor } from '../markers.js';
+import { HANDS, Markers, landingFor } from '../markers.js';
 import { AIR, Way, air, layRamps, paintedRamps, rgb, v } from './kit.js';
 import { specks } from './worlds.js';
 import { horizon } from './depth.js';
@@ -63,12 +63,10 @@ export class View {
   setQuality(name) {
     const q = QUALITY[name];
     this.quality = name;
-    // Photo surfaces cost far more per pixel, and past this nobody sees the difference.
-    this.ratio = Math.min(devicePixelRatio || 1, this.look?.heavy ? Math.min(q.ratio, 2.1) : q.ratio);
+    this.ratio = Math.min(devicePixelRatio || 1, q.ratio);
     this.fresh();
     this.sun.castShadow = !!q.shadow;
-    const shadow = this.look?.heavy ? Math.min(q.shadow, 2048) : q.shadow;
-    if (shadow) this.sun.shadow.mapSize.set(shadow, shadow);
+    if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
     this.stale = true;
@@ -104,10 +102,8 @@ export class View {
     this.leave();
     this.map = map;
     this.marks.route = null;
-    const heavy = !!this.look?.heavy !== !!world.heavy;
     this.look = world;
-    if (heavy) this.setQuality(this.quality);
-    else this.fresh();
+    this.fresh();
     this.way = new Way(map);
     this.floorAt = null;
     this.tour = null;
@@ -168,6 +164,8 @@ export class View {
     const stone = world.stoneMaterial?.(kit) ?? new THREE.MeshLambertMaterial({ color: world.ramp.keel });
     const top = world.stoneMaterial?.(kit) ?? new THREE.MeshLambertMaterial({ color: world.ramp.face2 });
     const put = (geo, material, p, turn = 0) => {
+      // The colour that stone takes, see stoneMaterial.
+      geo.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: geo.attributes.position.count }, () => [0.92, 0.89, 0.84, 0]).flat(), 4));
       const mesh = new THREE.Mesh(geo, material);
       mesh.position.copy(p);
       mesh.rotation.y = turn;
@@ -257,16 +255,21 @@ export class View {
     } else this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunAt, 1000);
 
     this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
-    this.renderer.clear();
-    this.renderer.render(this.scene, camera);
+    // The hands go first, into the nearest slice of the depth buffer, so that
+    // no work goes into the scenery behind them.
+    const { renderer: r } = this;
+    r.clear();
     if (this.showHands && game.state === 'running') {
       this.hands.update(game, yaw, dt);
-      this.renderer.clearDepth();
-      this.renderer.render(this.hands.scene, this.hands.camera);
+      const gl = r.getContext();
+      gl.depthRange(0, HANDS);
+      r.render(this.hands.scene, this.hands.camera);
+      gl.depthRange(0, 1);
     }
+    r.render(this.scene, camera);
   }
 
-  /** Trade sharpness for frame rate, but only while that actually helps. */
+  /** Trade sharpness for frame rate, but only while that actually helps, and never on Max. */
   adapt(dt, riding) {
     this.window.push(dt);
     if (this.window.length < 30) return;
@@ -280,7 +283,7 @@ export class View {
         this.stale = true;
       }
       this.before = null;
-    } else if (typical > 0.0195 && this.ratio > 1 && !this.capped) {
+    } else if (typical > 0.0195 && this.ratio > 1 && !this.capped && this.quality !== 'max') {
       this.before = { typical, ratio: this.ratio };
       this.ratio = Math.max(1, this.ratio * 0.8);
       this.stale = true;

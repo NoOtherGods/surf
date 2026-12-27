@@ -87,6 +87,25 @@
   <button id="board-close" class="main">Close</button>
 </section>
 
+<section id="install" role="dialog" aria-label="Add to Home Screen" hidden>
+  <h2>Get the full experience</h2>
+  <p><b>We highly recommend playing from your Home Screen.</b> You get the whole screen with no browser bars, and it opens like any other app.</p>
+  <ol class="steps for-iphone">
+    <li><span>In Safari, tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3"/></svg></span><small>Not there? Tap <b>•••</b> first.</small></li>
+    <li><span>Scroll down and tap <b>Add to Home Screen</b> <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span><small>Not in the list? Tap <b>View More</b>.</small></li>
+    <li><span>Tap <b>Add</b></span><small>If you see <b>Open as Web App</b>, leave it on.</small></li>
+    <li><span>Open <b>Thumb surf</b> from your Home Screen</span></li>
+  </ol>
+  <p class="for-iphone">Keep this page open while you add it. Your name, unlocks and times come along.</p>
+  <ol class="steps for-android">
+    <li><span>Open your browser's <b>menu</b></span></li>
+    <li><span>Tap <b>Install app</b> or <b>Add to Home screen</b></span></li>
+    <li><span>Open <b>Thumb surf</b> from your Home Screen</span></li>
+  </ol>
+  <button id="install-now" class="main" hidden>Install now</button>
+  <button id="install-close" class="plain">Not now</button>
+</section>
+
 <section id="panel" role="dialog" aria-label="Settings" hidden>
   <fieldset><legend>Controls</legend>
     <label><input type="radio" name="mode" id="mode-one" value="one"><span><b>One thumb</b>Drag to turn. The game presses A and D.</span></label>
@@ -119,6 +138,7 @@
   <label class="row" for="fps"><span>Show frame rate</span><input type="checkbox" id="fps"></label>
   <label class="row" for="share" id="share-row"><span>Share my runs for the leaderboard</span><input type="checkbox" id="share"></label>
   <p id="share-status" aria-live="polite"></p>
+  <button id="open-install" class="plain" hidden>Add to Home Screen</button>
   <details id="code-row"><summary>Private code</summary>
     <form id="code-form"><input type="text" id="code" class="field" aria-label="Private code" placeholder="Private code" autocomplete="off" autocapitalize="none" spellcheck="false"><button>Turn on</button></form>
     <button id="code-off" class="plain">Turn off on this device</button>

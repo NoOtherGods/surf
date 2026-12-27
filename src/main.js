@@ -15,6 +15,7 @@ import { Sound } from './sound.js';
 import { Recorder } from './record.js';
 import { Uploader } from './upload.js';
 import { View } from './scene.js';
+import { CARRIED, packProgress, unpackProgress } from './carry.js';
 import { NEWEST, boardOf, layoutOf } from './boards.js';
 import { pictures } from './gallery.js';
 
@@ -57,6 +58,16 @@ const buzz = (ms) => {
     navigator.vibrate?.(ms);
   } catch {}
 };
+
+// Opened from an iPhone's home screen for the first time: take along what was
+// played in Safari, which keeps its own memory.
+const carried = navigator.standalone && location.hash.match(CARRIED);
+if (carried && !load('prefs', null)) {
+  try {
+    for (const [k, v] of Object.entries(await unpackProgress(carried[1]))) save(k, v);
+  } catch {} // a damaged address only means a fresh start
+}
+if (CARRIED.test(location.hash)) history.replaceState(null, '', location.pathname);
 
 const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'synthwave', wear: {}, ghost: true, hands: true, size: 80, putBack: false, way: null, fps: false, quality: 'balanced', picked: false, seen: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
@@ -932,11 +943,58 @@ $('name-form').addEventListener('submit', async (e) => {
     if (!name) return;
     prefs.name = name;
     save('prefs', prefs);
-    showBoard(true);
+    if (installable()) showInstall(true);
+    else showBoard(true);
   } catch {
     $('name-status').textContent = 'Could not reach the site. Try again.';
   }
 });
+
+// --- The app on the home screen ---------------------------------------------
+
+const phone = navigator.standalone === false && navigator.maxTouchPoints > 1 ? 'iphone' : /Android/.test(navigator.userAgent) ? 'android' : null;
+const installable = () => !!phone && !matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+let offer = null; // Android's own question, when it lets a page ask it
+let address = null; // what the address was before it carried the progress
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  offer = e;
+  $('install-now').hidden = false;
+});
+
+async function showInstall(open) {
+  paused = open;
+  input.clear();
+  $('install').hidden = !open;
+  if (open) {
+    for (const id of ['board', 'panel']) $(id).hidden = true;
+    $('install').dataset.phone = phone;
+    $('install').scrollTop = 0;
+    if (phone !== 'iphone') return;
+    // The new app only gets the address it was added from, so for as long as
+    // these steps are up it holds the player's progress. The part after # is
+    // never sent to a server. A manifest would override the address.
+    const pack = await packProgress(localStorage, KEY);
+    if ($('install').hidden) return;
+    address ??= location.hash;
+    document.querySelector('link[rel=manifest]')?.remove();
+    history.replaceState(null, '', `${location.pathname}#me-${pack}`);
+  } else if (address !== null) {
+    history.replaceState(null, '', location.pathname + address);
+    address = null;
+  }
+}
+$('install-close').addEventListener('click', () => showInstall(false));
+$('open-install').addEventListener('click', () => showInstall(true));
+$('open-install').hidden = !installable();
+$('install-now').addEventListener('click', async () => {
+  const ask = offer;
+  offer = null;
+  $('install-now').hidden = true;
+  ask?.prompt();
+  if ((await ask?.userChoice)?.outcome === 'accepted') showInstall(false);
+});
+
 // If the page goes away mid-run, keep what there is. A longer copy replaces it.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
@@ -1013,7 +1071,7 @@ for (const k of ['ghost', 'hands', 'rescue', 'guide', 'fps']) {
 }
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'Escape' && paused) !$('levels').hidden ? showLevels(false) : !$('locker').hidden ? showLocker(false) : !$('board').hidden ? showBoard(false) : openPanel(false);
+  if (e.code === 'Escape' && paused) !$('levels').hidden ? showLevels(false) : !$('locker').hidden ? showLocker(false) : !$('board').hidden ? showBoard(false) : !$('install').hidden ? showInstall(false) : openPanel(false);
   if (paused || e.target.closest?.('button,input,select')) return;
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyE') game.checkpoint();

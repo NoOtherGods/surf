@@ -8,6 +8,7 @@ import { boardOf, boards } from '../src/boards.js';
 import { PLACES, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
 import { LINES, ride } from '../src/bot.js';
+import { CARRIED, packProgress, unpackProgress } from '../src/carry.js';
 
 
 test('every suit has worlds, and every world has short levels and marathons', () => {
@@ -103,3 +104,12 @@ for (let part = 0; part < 4; part++) {
     }
   });
 }
+
+test('progress travels to the home screen app, without the ghosts', async () => {
+  const saved = { 'x.prefs': { name: 'Zoë', player: 'a1' }, 'x.stars': 12, 'x.best3.sunset.one': { time: 30.5, track: 'long' }, 'x.queue': ['a run'], 'x.opening': 'sal-s1', other: 1 };
+  const store = Object.defineProperty(Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)])), 'getItem', { value(k) { return this[k]; } });
+  const text = await packProgress(store, 'x.');
+  const found = `#me-${text}`.match(CARRIED);
+  assert.deepEqual(await unpackProgress(found[1]), { prefs: { name: 'Zoë', player: 'a1' }, stars: 12, 'best3.sunset.one': { time: 30.5, track: '' } });
+  await assert.rejects(unpackProgress('nonsense'));
+});

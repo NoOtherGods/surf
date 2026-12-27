@@ -31,12 +31,12 @@ const lavaRock = ({ assets: a }) => dress(new THREE.MeshStandardMaterial({ rough
   key: 'lavarock',
   head: `${TRI}uniform sampler2D tR,nR,tC,nC;uniform float uHeat;vec3 bend;`,
   uniforms: { ...heat, tR: { value: a.cliff[0] }, nR: { value: a.cliff[1] }, tC: { value: a.crag[0] }, nC: { value: a.crag[1] } },
-  body: `vec3 n=normalize(vWN);vec3 c1,k1,c2,k2;side(tR,nR,vW,n,1500.,c1,k1);top(tC,nC,vW,1250.,c2,k2);
-    vec3 far=texture2D(tR,(abs(n.x)>abs(n.z)?vW.zy:vW.xy)/7900.).rgb;float big=vnoise(vW.xz/2300.);
+  body: `vec3 n=normalize(vWN);vec3 c1=vec3(0.),k1=c1,c2=c1,k2=c1;float big=vnoise(vW.xz/2300.),up=vW.y-(uFloor.x+200.),low=smoothstep(2600.,0.,up),t=smoothstep(.55,.8,n.y+(big-.5)*.3);
+    if(t<1.||low>0.)side(tR,nR,vW,n,1500.,c1,k1);if(t>0.)top(tC,nC,vW,1250.,c2,k2);
+    vec3 far=texture2D(tR,(abs(n.x)>abs(n.z)?vW.zy:vW.xy)/7900.).rgb;
     float g1=dot(c1,vec3(.33))*(.45+1.6*dot(far,vec3(.33))),g2=dot(c2,vec3(.33));
-    float t=smoothstep(.55,.8,n.y+(big-.5)*.3);bend=mix(k1,k2,t);
+    bend=mix(k1,k2,t);
     vec3 c=mix(vec3(.30,.26,.27)*g1*1.5,vec3(.34,.33,.36)*g2*1.35,t);c=mix(c,vec3(.17,.165,.18)*(.6+g2),smoothstep(.72,.95,n.y)*smoothstep(.35,.7,big)*.8);
-    float up=vW.y-(uFloor.x+200.);float low=smoothstep(2600.,0.,up);
     // Cracks: thin lines where two fields of noise meet.
     float w1=vnoise(vW.xz/900.+vW.y/1100.)+.35*vnoise(vW.xz/260.),line=abs(w1-.66)*(1.+3.*g1);
     float ember=smoothstep(.045,.0,line)*low*low;ember*=.6+.4*sin(uTime*1.3+big*20.);
@@ -235,7 +235,7 @@ export const volcano = {
   sunAt: [-0.5, 0.75, 0.45], sunColour: '#8fa4d8', sunLight: 1.5, hemi: ['#4a5478', '#c2481c', 0.95], environment: 0.8,
   near: '#a8462a', far: '#2c2832', mist: '#5c2418', dens: 0.0000145, floor: [-2450, 1400, 0.42],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.12,
-  ramp: { keel: '#555555', face2: '#999999' }, gate: '#ff8a3c', theme: 'ember', heavy: true,
+  ramp: { keel: '#555555', face2: '#999999' }, gate: '#ff8a3c', theme: 'ember',
   streaks: ['#ffb47a'], handEnv: 1.1, handLight: 0.8,
   specks: { count: 260, size: 5, colour: '#ff8a3a', wind: [90, 60, 140], glow: 1, alpha: 0.95 },
   horizon: [
@@ -246,7 +246,7 @@ export const volcano = {
   skyMaterial: () => ashSky(false),
   envMaterial: () => ashSky(true),
   rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#9a9ba4', gain: 2.3, edge: '#ff6a24', stripe: '#ff9a3c', scale: 900, slab: 640, colour: 0.15, rough: 0.6 }),
-  stoneMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#8a8a92', edge: '#8a8a92', stripe: '#ff9a3c', scale: 900, slab: 640, colour: 0.15 }),
+  stoneMaterial: (kit) => stoneMaterial(kit, 'concrete', { scale: 700, gain: 1.9, colour: 0.25 }),
   build(kit) {
     const { way, group, ticks, view } = kit;
     const r = dice(19);

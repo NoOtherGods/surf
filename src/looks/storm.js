@@ -42,13 +42,13 @@ const fields = ({ assets: a }) => dress(new THREE.MeshStandardMaterial({ roughne
   key: 'fields',
   head: `${TRI}${WIND}uniform sampler2D tR,nR,tG,nG;vec3 bend;`,
   uniforms: { tR: { value: a.cliff[0] }, nR: { value: a.cliff[1] }, tG: { value: a.grass[0] }, nG: { value: a.grass[1] } },
-  body: `vec3 n=normalize(vWN);vec3 c1,k1,c2,k2;side(tR,nR,vW,n,1700.,c1,k1);top(tG,nG,vW,620.,c2,k2);float far=dot(texture2D(tG,vW.xz/5200.).rgb,vec3(.33));
+  body: `vec3 n=normalize(vWN);vec3 c1=vec3(0.),k1=c1,c2,k2;float t=smoothstep(.62,.80,n.y);if(t<1.)side(tR,nR,vW,n,1700.,c1,k1);top(tG,nG,vW,620.,c2,k2);float far=dot(texture2D(tG,vW.xz/5200.).rgb,vec3(.33));
     float l=distance(vW,cameraPosition);vec2 p=mat2(.88,.47,-.47,.88)*vW.xz+260.*(vnoise(vW.xz/4200.)-.5);vec2 u=p/vec2(3400.,7800.);vec2 id=floor(u),f=fract(u);float kind=hash1(id+3.),g=dot(c2,vec3(.33));
     float w=gust(vW.xz);vec3 wheat=vec3(.56,.38,.115)*(.45+2.1*g)*(.72+.65*smoothstep(.35,.72,w));
     vec3 c=wheat;float row=.5+.5*sin(p.x/(kind<.72?26.:44.)*6.283);row=mix(row,.5,smoothstep(2500.,9000.,l));
     if(kind>.86)c=vec3(.21,.145,.085)*(.5+1.7*g)*(.65+.7*row);else if(kind>.72)c=vec3(.13,.20,.055)*(.5+2.2*g)*(.55+.9*row)*(.8+.4*w);else if(kind>.60)c=vec3(.50,.39,.20)*(.55+1.6*g)*(.8+.4*row);
     vec2 e=min(f,1.-f)*vec2(3400.,7800.);float edge=min(e.x,e.y);c=mix(vec3(.36,.29,.18)*(.6+1.5*g),c,smoothstep(50.,95.,edge));c=mix(vec3(.16,.19,.07)*(.6+1.8*g),c,smoothstep(110.,230.,edge+80.*vnoise(vW.xz/130.)));
-    c*=.65+1.2*far;float t=smoothstep(.62,.80,n.y);float d=dot(c1,vec3(.33));c=mix(mix(vec3(d),c1,.6)*vec3(1.25,.92,.68)*1.15,c,t);bend=mix(k1,k2*.8,t);diffuseColor.rgb=c;`,
+    c*=.65+1.2*far;float d=dot(c1,vec3(.33));c=mix(mix(vec3(d),c1,.6)*vec3(1.25,.92,.68)*1.15,c,t);bend=mix(k1,k2*.8,t);diffuseColor.rgb=c;`,
   normal: BEND,
 });
 
@@ -175,7 +175,7 @@ export const storm = {
   sunAt: elevated(-62, 17), sunColour: '#ffd08a', sunLight: 4.4, hemi: ['#8fa4b4', '#8a6a35', 0.75], environment: 0.65,
   near: '#e8b878', far: '#6f7d80', mist: '#8a8468', dens: 0.0000135, floor: [-9000, 100, 0],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.05,
-  ramp: { keel: '#777777', face2: '#cccccc' }, gate: '#ffd070', theme: 'saltwind', heavy: true,
+  ramp: { keel: '#777777', face2: '#cccccc' }, gate: '#ffd070', theme: 'saltwind',
   streaks: ['#e8f0f4'], handEnv: 1, handLight: 1,
   specks: { count: 330, size: 3.2, colour: '#d4e2ea', wind: [900, -2600, 620], long: 13, alpha: 0.5 },
   horizon: [
@@ -186,7 +186,7 @@ export const storm = {
   skyMaterial: () => stormSky(false),
   envMaterial: () => stormSky(true),
   rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#e6e2da', gain: 1.75, edge: '#d8402c', stripe: '#f2b233', scale: 900, slab: 640, colour: 0.25, rough: 0.42 }),
-  stoneMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#cfc9bd', edge: '#cfc9bd', stripe: '#f2b233', scale: 900, slab: 640, colour: 0.25 }),
+  stoneMaterial: (kit) => stoneMaterial(kit, 'concrete', { scale: 700, gain: 2.3, colour: 0.2 }),
   build(kit) {
     const { way, group, ticks, view } = kit;
     const r = dice(91);

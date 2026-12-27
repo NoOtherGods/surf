@@ -188,17 +188,18 @@ const MAKE = {
     };
     const back = along([[446, 14], [560, 26], [660, 68], [738, 142], [778, 208], [792, 256]]);
     const belly = along([[430, 162], [500, 140], [565, 130], [650, 146], [728, 192], [792, 256]]);
-    const edge = solid(blade((t) => {
-      const grow = mix(1.1, 1.65, t ** 0.7);
-      return { spine: back(t).map((c) => c * grow), edge: belly(t).map((c) => c * grow) };
-    }, { rows: 90, thick: 0.3, bevel: 0.62, swedge: 0.27, clip: 0.06, ground: 0.03, point: 0.4 }), p.steel);
-    const slim = (points, fat) => points.map((q) => at(q, fat));
-    // Three scoops for the fingers underneath, and a dip for the thumb on top.
-    const grip = [[466, 12], [428, 6], [396, 36], [345, 40], [300, 30], [215, 58], [130, 98], [92, 128], [80, 168], [120, 176], [156, 214], [168, 198], [196, 188], [230, 194], [240, 164], [272, 148], [312, 160], [324, 130], [360, 116], [398, 132], [418, 178], [446, 168]];
-    const body = outline(slim(grip, 0.86), 0.5);
-    g.add(edge, solid([slab(body, 0.62, 0, 0.17)], p.dark));
+    const edge = solid(blade((t) => ({ spine: back(t), edge: belly(t) }), { rows: 90, thick: 0.24, bevel: 0.62, swedge: 0.27, clip: 0.06, ground: 0.03, point: 0.4 }), p.steel);
+    // Slimmer where the fingers close round it, full size at the guard.
+    const slim = (points, fat) => points.map((q) => at(q, mix(fat, 1, ease01((q[0] - 370) / 50))));
+    // Two layers: the core, and scales over it that leave three scoops carved
+    // for the fingers.
+    const top = [[466, 4], [440, -4], [424, 4], [396, 32], [345, 38], [300, 30], [215, 58], [130, 98], [92, 128], [80, 168], [120, 176], [156, 214]];
+    const core = outline(slim([...top, [168, 198], [196, 188], [230, 194], [240, 164], [272, 148], [312, 160], [324, 130], [360, 116], [398, 132], [418, 178], [446, 168], [444, 90]], 0.86), 0.5);
+    const scales = outline(slim([...top, [170, 190], [186, 150], [216, 146], [236, 184], [246, 158], [262, 106], [298, 108], [316, 152], [328, 124], [342, 76], [380, 80], [404, 136], [420, 170], [440, 162], [438, 90]], 0.86), 0.45);
+    const panel = [1, -1].map((side) => slab(outline(slim([[428, 28], [426, 124], [386, 62]], 0.86), 0.2), 0.05, side * 0.32, 0.015));
+    g.add(edge, solid([slab(core, 0.4, 0, 0.12), ...panel], p.dark), solid([slab(scales, 0.62, 0, 0.1)], p.slate));
     // The steel runs through the handle and out into the ring and its spur.
-    const tang = outline(slim([[470, 6], [426, 0], [394, 30], [345, 33], [298, 23], [212, 51], [124, 91], [48, 150], [34, 186], [22, 226], [4, 270], [44, 284], [84, 304], [130, 294], [160, 258], [166, 214], [240, 150], [330, 110], [420, 150]], 0.86), 0.7);
+    const tang = outline(slim([[462, 8], [440, -8], [422, 0], [394, 27], [345, 33], [298, 23], [212, 51], [124, 91], [48, 150], [34, 186], [22, 226], [4, 270], [44, 284], [84, 304], [130, 294], [160, 258], [166, 214], [240, 150], [330, 110], [410, 140]], 0.86), 0.7);
     const middle = at([94, 234], 0.86);
     const hole = new THREE.Path();
     hole.absellipse(...middle, 1.34, 1.34, 0, Math.PI * 2);
@@ -207,12 +208,9 @@ const MAKE = {
       const [x, y] = at([118 - i * 15, 96 + i * 12], 0.86);
       return new THREE.CylinderGeometry(0.16, 0.16, 0.66, 10).rotateX(Math.PI / 2).translate(x, y, 0);
     });
-    const pads = [1, -1].flatMap((side) => [[352, 146, 30], [268, 172, 26], [200, 208, 22]].map(([x, y, w]) => {
-      const [a, b] = at([x, y - 22], 0.86);
-      return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
-    }));
-    g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
-    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
+    g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches], p.grip));
+    // The flat above the grind is darker, as on the real one.
+    return { edges: [edge], tone: (strip) => (strip === 2 || strip === 6 ? 0.42 : 1), pivot: middle, trick: 'swing', sized: true };
   },
 
   bayonet(g, p) {
@@ -318,6 +316,7 @@ export function paints() {
     steel: metal('#ffffff', { brush: 1, flat: true }),
     grip: metal('#8b93a3', { brush: 0.4 }),
     dark: lambert('#2b2233'),
+    slate: lambert('#565866'),
     cord: lambert('#6f7a4a'),
     cream: lambert('#f3e4c4'),
     glow: new THREE.MeshBasicMaterial({ color: '#35f2ff' }),
@@ -363,10 +362,12 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
     geometry.computeBoundingBox();
     const long = geometry.boundingBox.max.y;
     const out = [];
+    const strip = at.count / 8;
     for (let i = 0; i < at.count; i++) {
       const t = Math.max(0, Math.min(0.9999, at.getY(i) / long)) * (stops.length - 1);
       const k = Math.floor(t);
       c.copy(stops[k]).lerp(stops[Math.min(k + 1, stops.length - 1)], t - k);
+      if (knife.tone) c.multiplyScalar(knife.tone(Math.floor(i / strip)));
       out.push(c.r, c.g, c.b);
     }
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
