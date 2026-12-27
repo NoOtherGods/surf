@@ -9,6 +9,8 @@ const rad = (d) => (d * Math.PI) / 180;
 // ridge: a long roof shape, ridden on either side. lanes: ridges side by side.
 // curve: a banked wall on the outside of a turn, positive to the left.
 // gap: open air between them. tilt: downhill slope in degrees, start to end.
+// slab: one bank to ride, on the left (side -1) or the right (1). off: how far a
+// ramp is to the right of the path. A gap with a turn bends the way across it.
 // valley: two banks facing each other, under arches. taper: how much of a ridge
 // is left at its end. moves: a ridge that slides from side to side, how far and
 // how many seconds there and back. slim: the lane of a fork that is narrow but
@@ -18,7 +20,15 @@ const HALL = 1650; // half the width of a hall
 const FLOOR = 1250; // below the path
 const ROOF = 1500; // above it
 const NOSE = 1500; // how long a ridge takes to reach full size
-const DIP = 380; // how far the front of a curve dips
+const DIP = 380; // how far the front of a curve, a tunnel or a slab dips
+
+/** How far below the path a ramp hangs, a distance after its start. */
+export function dipOf({ type, len, turn, radius }, along) {
+  if (!['curve', 'valley', 'slab'].includes(type)) return 0;
+  const whole = type === 'curve' ? Math.abs(rad(turn)) * radius : len;
+  const reach = Math.min(2200, whole * 0.6);
+  return DIP * (reach / 2200) ** 2 * Math.max(0, 1 - along / reach) ** 2;
+}
 
 /**
  * Looks. walls: 'hall' has walls, floor and beams, 'canyon' low walls and a
@@ -227,8 +237,9 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     // The front of a ramp is small on a ridge and dips on a curve, so clipping
     // it is a bump and not a dead stop.
     const tip = (s, length) => (b.piece === 1 ? 0 : Math.max(0, 1 - (s.at - began[b.piece]) / length));
-    const size = (s) => 1 - 0.32 * tip(s, NOSE);
-    const low = (s) => ({ ...s, p: add(s.p, [0, -1, 0], DIP * tip(s, 2200) ** 2) });
+    const size = (s) => 1 - 0.32 * tip(s, Math.min(NOSE, piece.len / 2));
+    const off = piece.off ?? 0; // to the right of the path
+    const low = (s) => ({ ...s, p: add(s.p, [0, -1, 0], dipOf(piece, s.at - began[b.piece])) });
     // Ramps
     if (piece.type === 'ridge' || piece.type === 'lanes') {
       if (piece.moves && !mover) {
@@ -237,7 +248,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
       }
       if (mover) mover.to = b.at;
       const narrow = (s) => 1 - (1 - (piece.taper ?? 1)) * Math.min(1, Math.max(0, (s.at - began[b.piece]) / piece.len));
-      (piece.lanes ?? [0]).forEach((lane, k) => {
+      (piece.lanes ?? [0]).map((lane) => lane + off).forEach((lane, k) => {
         const slim = piece.slim === k;
         const face = (s) => piece.face * (slim ? 0.6 : 1) * narrow(s);
         const striped = (piece.boost && (piece.slim === undefined || slim)) || mover;
@@ -245,23 +256,25 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
       });
       if (piece.boost) {
         // Everything just above this stretch of the ridge pushes forward.
-        const [l, r] = piece.slim === undefined ? [-900, 900] : [piece.lanes[piece.slim] - 420, piece.lanes[piece.slim] + 420];
+        const [l, r] = (piece.slim === undefined ? [-900, 900] : [piece.lanes[piece.slim] - 420, piece.lanes[piece.slim] + 420]).map((x) => x + off);
         const box = (s) => [at(s, l, -700), at(s, r, -700), at(s, r, 700), at(s, l, 700)];
         const dir = normalize(add(b.p, a.p, -1));
         pushes.push({ planes: loft(box(a), box(b)).planes, dir, speed: piece.boost, rate: 14 });
       }
     } else if (piece.type === 'valley') {
       const half = piece.face / tan / 2;
-      for (const side of [-1, 1]) ramp(side, bank(low(a), piece.face, side, SLOPE, half * side), bank(low(b), piece.face, side, SLOPE, half * side), key);
+      for (const side of [-1, 1]) ramp(side, bank(low(a), piece.face, side, SLOPE, off + half * side), bank(low(b), piece.face, side, SLOPE, off + half * side), key);
       if (i % 2) {
         const f = forwardOf(b.yaw);
         const [x, y] = [half * 2 + 30, piece.face / 2];
         const arch = [[-x, y], [-x * 0.8, y + 420], [-x * 0.35, y + 620], [x * 0.35, y + 620], [x * 0.8, y + 420], [x, y]];
         for (let k = 1; k < arch.length; k++) {
-          const bar = (d) => [arch[k - 1], arch[k], [arch[k][0] * 1.08, arch[k][1] + 60], [arch[k - 1][0] * 1.08, arch[k - 1][1] + 60]].map(([r, u]) => add(at(b, r, u), f, d));
+          const bar = (d) => [arch[k - 1], arch[k], [arch[k][0] * 1.08, arch[k][1] + 60], [arch[k - 1][0] * 1.08, arch[k - 1][1] + 60]].map(([r, u]) => add(at(b, off + r, u), f, d));
           show(loft(bar(-30), bar(30)), key, look.glow);
         }
       }
+    } else if (piece.type === 'slab') {
+      ramp(0, bank(low(a), piece.face, piece.side, SLOPE, off), bank(low(b), piece.face, piece.side, SLOPE, off), key);
     } else if (piece.type === 'curve') {
       const side = Math.sign(piece.turn);
       ramp(0, bank(low(a), piece.face, side, piece.slope), bank(low(b), piece.face, side, piece.slope), key);
@@ -317,9 +330,9 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   const end = loft(sheet(path[gateAt], ROOF + 3000), sheet(path.at(-1), ROOF + 3000), { kind: 'end' });
   const gate = path[gateAt];
   out.add('gate', 1, sheet(gate), CORAL, forwardOf(gate.yaw).map((c) => -c));
-  const last = path.at(-1);
-  const f = forwardOf(last.yaw);
-  solid(sheet(last), sheet(last).map((v) => add(v, f, 60)), 'gate', TEAL);
+  const tail = path.at(-1);
+  const f = forwardOf(tail.yaw);
+  solid(sheet(tail), sheet(tail).map((v) => add(v, f, 60)), 'gate', TEAL);
 
   for (const m of movers) {
     m.brushes = new BrushTree(m.solids);
@@ -328,13 +341,37 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   }
 
   const ramps = pieces.map((p, i) => (p.name ? i : -1)).filter((i) => i >= 0);
+  // Asked several times every tick, so it looks around the last answer first and
+  // skips every stretch of the path that is further away than that.
+  const stretches = [];
+  for (let from = 0; from < path.length; from += 10) {
+    const part = path.slice(from, from + 10);
+    const mid = part[part.length >> 1].p;
+    stretches.push({ part, mid, reach: Math.max(...part.map((s) => Math.hypot(...add(s.p, mid, -1)))) });
+  }
+  let last = { pos: null, stretch: stretches[0], best: null };
   const nearest = (pos) => {
-    let best = path[0];
+    if (pos === last.pos) return last.best;
+    const [x, y, z] = pos;
+    let best = null;
     let gap = Infinity;
-    for (const s of path) {
-      const d = (s.p[0] - pos[0]) ** 2 + (s.p[1] - pos[1]) ** 2 + (s.p[2] - pos[2]) ** 2;
-      if (d < gap) [best, gap] = [s, d];
+    let stretch = null;
+    const look = (s) => {
+      for (const q of s.part) {
+        const d = (q.p[0] - x) ** 2 + (q.p[1] - y) ** 2 + (q.p[2] - z) ** 2;
+        if (d < gap || (d === gap && q.at < best.at)) [best, gap, stretch] = [q, d, s];
+      }
+    };
+    look(last.stretch);
+    let reach = Math.sqrt(gap);
+    for (const s of stretches) {
+      if (s === last.stretch) continue;
+      const d = (s.mid[0] - x) ** 2 + (s.mid[1] - y) ** 2 + (s.mid[2] - z) ** 2;
+      if (d > (reach + s.reach) ** 2) continue;
+      look(s);
+      reach = Math.sqrt(gap);
     }
+    last = { pos, stretch, best };
     return best;
   };
 

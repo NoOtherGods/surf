@@ -3,8 +3,9 @@ import { LEVELS } from './levels.js';
 import { baked } from './baked.js';
 
 // Raise this whenever the campaign's levels change shape, so that old times
-// are not ranked against new ones.
-const LAYOUT = 2;
+// are not ranked or raced against new ones. src/campaign.js then needs the pars
+// it had until now, to keep the stars they were worth.
+export const LAYOUT = 3;
 const isLevel = new Set(LEVELS.map((l) => l.id));
 
 export const boardOf = (id) => (isLevel.has(id) ? `${id}.${LAYOUT}` : id);

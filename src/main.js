@@ -1,6 +1,6 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel } from './levels.js';
-import { ALL_STARS, addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf, targetOf } from './campaign.js';
+import { ALL_STARS, addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, rebuilt, starsBefore, starsOf, targetOf } from './campaign.js';
 import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, trailOf, worn } from './unlocks.js';
 import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { Recorder } from './record.js';
 import { Uploader } from './upload.js';
 import { View } from './scene.js';
-import { boardOf } from './boards.js';
+import { LAYOUT, boardOf } from './boards.js';
 import { pictures } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +27,11 @@ const load = (k, fallback) => {
 const save = (k, v) => {
   try {
     localStorage.setItem(KEY + k, JSON.stringify(v));
+  } catch {}
+};
+const forget = (k) => {
+  try {
+    localStorage.removeItem(KEY + k);
   } catch {}
 };
 const buzz = (ms) => {
@@ -48,17 +53,29 @@ const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : bu
 const levelOf = (id) => LEVELS.find((l) => l.id === id);
 let map = course(prefs.course) ?? course('sunset');
 // Times are kept per course and per control mode.
-// The campaign's levels were rebuilt once, so their older ghosts no longer fit.
-const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? '.2.' : '.')) + prefs.mode;
+// The campaign's levels have been rebuilt, so their older ghosts no longer fit.
+const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? `.${LAYOUT}.` : '.')) + prefs.mode;
 const bests = {};
 const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
 // What has been achieved in every level, in either control mode.
-const results = load('results', null) ?? Object.fromEntries(Object.keys(load('times', {})).map((id) => [id, { done: true }]));
+let results = load('results', null) ?? Object.fromEntries(Object.keys(load('times', {})).map((id) => [id, { done: true }]));
 if (load('best3.arcadia.one', null) || load('best3.arcadia.pro', null)) results.arcadia ??= { done: true };
+// The most stars there have ever been. Streaks go by this, so what is open stays open.
+let most = load('stars', 0);
+if (load('layout', 2) < LAYOUT) {
+  // The levels were rebuilt: what is finished stays finished, but old times and medals go.
+  most = Math.max(most, starsBefore(results));
+  save('stars', most);
+  results = rebuilt(results);
+  save('results', results);
+  for (const { id } of LEVELS) for (const mode of ['one', 'pro']) forget(`best3.${id}.2.${mode}`);
+  save('layout', LAYOUT);
+}
+most = Math.max(most, starsOf(results));
 
 // What has come out of cases, and how many are still shut. Levels finished
 // before there were cases each count for one, and what stars had opened stays.
-const loot = load('loot', null) ?? { owned: earnedBefore(starsOf(results)), shut: Object.values(results).filter((r) => r.done).length };
+const loot = load('loot', null) ?? { owned: earnedBefore(most), shut: Object.values(results).filter((r) => r.done).length };
 // Something no longer made turns back into a case.
 const kept = loot.owned.filter(itemOf);
 loot.shut += loot.owned.length - kept.length;
@@ -240,8 +257,10 @@ function finish({ time, falls, top }) {
       li.textContent = g.text + (g.met({ time, falls, top }) && !had?.goals?.[i] ? ', done!' : '');
       return li;
     }));
-    const opened = newTrails(before, after);
-    const ahead = nextTrail(after);
+    const opened = newTrails(most, after);
+    most = Math.max(most, after);
+    save('stars', most);
+    const ahead = nextTrail(most);
     $('earned').textContent = opened.length
       ? `New speed streaks: ${opened.map((i) => i.name).join(', ')}. Find them in the locker.`
       : `${after > before ? `+${after - before} stars. ` : ''}${ahead ? `${ahead.stars - after} more for ${ahead.name} streaks.` : ''}`;
@@ -377,9 +396,8 @@ function showLevels(open) {
 
 /** Dresses the hands and the streaks in whatever is chosen. */
 function wear() {
-  const stars = starsOf(results);
   view.hands.wear({ ...worn('knife', prefs.wear.knife, loot.owned), ...worn('gloves', prefs.wear.gloves, loot.owned) });
-  view.effects.setColours(trailOf(prefs.wear.trail, stars).colours);
+  view.effects.setColours(trailOf(prefs.wear.trail, most).colours);
 }
 
 function showLocker(open) {
@@ -398,7 +416,7 @@ function fillLocker() {
   $('open-case').disabled = false;
   $('open-case').textContent = `Open a case (${loot.shut} left)`;
   const stars = starsOf(results);
-  const ahead = nextTrail(stars);
+  const ahead = nextTrail(most);
   const owned = ITEMS.filter((i) => loot.owned.includes(i.id)).sort((a, b) => b.tier - a.tier);
   const shots = pictures(owned);
   const at = $('locker').scrollTop;
@@ -411,7 +429,7 @@ function fillLocker() {
       const button = document.createElement('button');
       button.className = `item${item === wearing ? ' here' : ''}`;
       button.id = `wear-${item.id}`;
-      button.disabled = item.stars > stars;
+      button.disabled = item.stars > most;
       const picture = document.createElement(item.colours ? 'i' : 'img');
       const small = document.createElement('small');
       if (item.colours) {
@@ -442,7 +460,7 @@ function fillLocker() {
   $('slots').replaceChildren(
     shelf('Knives', ...kept('knife')),
     shelf('Gloves', ...kept('gloves')),
-    shelf('Speed streaks', `${stars} stars${ahead ? `, ${ahead.stars - stars} more for ${ahead.name}` : ''}`, 'trail', TRAILS, trailOf(prefs.wear.trail, stars)),
+    shelf('Speed streaks', `${stars} stars${ahead ? `, ${ahead.stars - stars} more for ${ahead.name}` : ''}`, 'trail', TRAILS, trailOf(prefs.wear.trail, most)),
   );
   $('locker').scrollTop = at;
 }

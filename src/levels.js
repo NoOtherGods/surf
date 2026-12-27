@@ -3,93 +3,77 @@
 //   T twin ridges                   B boost ridge  D big drop, then a ridge
 //   V tunnel, a valley of two banks W ridge that narrows
 //   M ridge that moves              F fork, wide and slow or slim and fast
+//   [ slab, one wall to ride on the left           ] on the right
 //   <90 curve to the left           >90 to the right, in degrees
 //   (360 spiral down to the left    )360 to the right
-// Every world has its own look and brings in something new, and levels get
-// longer, narrower and faster. scripts/bake.mjs tunes each one until a bot can
-// finish it cleanly, and writes src/baked.js with its guide line and par time.
+// Letters in front change where a ramp is, and numbers behind turn the flight to it:
+//   l set off to the left   r to the right   h higher up   f further away
+//   N>20 the flight before this ridge bends 20 degrees to the right
+// The number before each recipe is how hard it is, from 0 to 1. It sets how long
+// the flights are and how short, narrow and far to the side the ramps. It was
+// chosen by measuring: scripts/difficulty.mjs has a bot with a human's delays and
+// slips ride each level many times and counts its falls. scripts/bake.mjs then
+// sizes the ramps for the speed riders really have, checks that a steady bot can
+// finish cleanly, and writes src/baked.js with its guide line and par time.
 import { buildHalls } from './halls.js';
 import { baked } from './baked.js';
 
-// Arcadia came first. Its opening is written out by hand and its recipe follows on.
-const ARCADIA = [
-  { type: 'gap', len: 500, drop: 260 },
-  { type: 'ridge', name: 'The plunge', len: 5600, tilt: [25, 2], face: 1000 },
-  { type: 'gap', len: 700, drop: 230 },
-  { type: 'ridge', name: 'Long hall', len: 4200, tilt: [8, 5], face: 900 },
-  { type: 'gap', len: 650, drop: 430 },
-  { type: 'curve', name: 'West curve', turn: 90, radius: 4400, tilt: 6, face: 1200 },
-  { type: 'gap', len: 1000, drop: 320 },
-  { type: 'lanes', name: 'Twin ridges', len: 4400, tilt: [9, 5], face: 760, lanes: [-680, 680] },
-  { type: 'gap', len: 650, drop: 430 },
-  { type: 'curve', name: 'The horseshoe', turn: -150, radius: 4600, tilt: 5, face: 1250 },
-  { type: 'gap', len: 700, drop: 300 },
-  { type: 'ridge', name: 'First step', len: 1900, tilt: [9, 6], face: 820 },
-  { type: 'gap', len: 700, drop: 300 },
-  { type: 'ridge', name: 'Second step', len: 1900, tilt: [9, 6], face: 780 },
-  { type: 'gap', len: 650, drop: 430 },
-  { type: 'curve', name: 'Last curve', turn: 120, radius: 5200, tilt: 6, face: 1250 },
-  { type: 'gap', len: 800, drop: 300 },
-  { type: 'ridge', name: 'The way out', len: 5200, tilt: [16, 1], face: 900 },
-];
-
-// key: names the levels in saved times, so it stays when worlds move. from: how
-// hard the first level is, counted in levels.
+// key: names the levels in saved times, so it stays when worlds move.
 export const WORLDS = [
   {
-    name: 'Nightline', key: 'w3', from: 0, theme: 'nightline', about: 'Neon after dark. Striped ramps boost you.',
+    name: 'Nightline', key: 'w3', theme: 'nightline', about: 'Neon after dark. Striped ramps boost you.',
     levels: [
-      ['Switch on', 'P B N <70 N B V N >70 N B N V N N', 'Ride either side of a ridge. Striped ramps push you faster.'],
-      ['Express', 'P B N >90 B V N <90 B N V >60 B N N', 'Banked curves turn for you. Hold the middle of the bank.'],
-      ['Transfer', 'P T B N <90 T N F N >90 T B F N N', 'Forks ahead: the narrow side is riskier and faster.'],
-      ['Ring road', 'P B N <90 V B )360 N B >90 V N N', 'A spiral is coming. Let the bank carry you round.'],
-      ['Last train', 'P N B >60 <60 V B >60 <60 V B N >60 <60 B N N'],
-      ['Overpass', 'P B W N <120 B W V >120 F N B W N N', 'Some ridges get narrower. Stay near the top.'],
-      ['Signal loss', 'P B M N >150 B M N <150 F B M N N', 'The striped ramp moves. Aim for where it will be.'],
-      ['Interchange', 'P B F <90 T B >90 F V <90 M B (360 T N N'],
-      ['Nightline', 'P B N V <180 F B T M >120 B W N (360 B V F <90 T B M >90 B W N )360 V B N F B N N'],
+      ['Switch on', 0, 'P B N <70 N B V N >70 N B N V N N', 'Ride either side of a ridge. Striped ramps push you faster.'],
+      ['Express', 0.02, 'P B N >90 B V N <90 B N V >60 B N N', 'Banked curves turn for you. Hold the middle of the bank.'],
+      ['Transfer', 0.05, 'P T B N <90 T N F N >90 T B F N N', 'Forks ahead: the narrow side is riskier and faster.'],
+      ['Ring road', 0.1, 'P B N <90 V B )360 N B >90 V N N', 'A spiral is coming. Let the bank carry you round.'],
+      ['Last train', 0.15, 'P N lN rN B >60 <60 V lN rN B >60 <60 V N N', 'Some ramps sit off to one side. Turn in the air to reach them.'],
+      ['Overpass', 0.2, 'P B W rN <120 B lW V rN >120 F N B rW lN N', 'Some ridges get narrower. Stay near the top.'],
+      ['Signal loss', 0.25, 'P B M lN >150 B rN M lN <150 F B M rN N', 'The striped ramp moves. Aim for where it will be.'],
+      ['Interchange', 0.3, 'P B rF <90 lT B rN >90 F V lN <90 M B (360 T rN lN N'],
+      ['Nightline', 0.35, 'P B lN V rN <180 F B lT M >120 B rW lN (360 B V F <90 T B M >90 B rW lN )360 V B N N'],
     ],
   },
   {
-    name: 'Arcadia', key: 'w1', from: 6, theme: 'arcadia', about: 'Great halls at sunset. Ridges and curves.',
+    name: 'Arcadia', key: 'w1', theme: 'arcadia', about: 'Great halls at sunset. Walls to ride and bends in the air.',
     levels: [
-      ['First light', 'P N V N <60 L V N >60 N N'],
-      ['Colonnade', 'P N <60 L V N >60 L W N <90 N N'],
-      ['Side door', 'P N >70 N F N <110 N F N >60 V N N'],
-      ['Two minds', 'P N T N <60 N T F >90 N T N N'],
-      ['Long gallery', 'P N V <90 L N V >90 L V N <90 N N'],
-      ['The steps', 'P N L L <80 L N L >80 L L W L N N'],
-      ['Rotunda', 'P N (360 N T N )360 V N N'],
-      ['Crosswind hall', 'P <70 >70 L M <70 >70 L M N <70 >70 N N'],
-      ['Arcadia', 'V M <90 T W (360 F N V >90 N T N N'],
+      ['First light', 0.25, 'P N [ N ] V <60 N ] N [ >60 [ ] N N', 'These walls have one side only. Cross over in the air.'],
+      ['Colonnade', 0.3, 'P lN rN <60 lN rN lN V >60 rN lW rN <90 lN rN N'],
+      ['Side door', 0.35, 'P N N<20 N>20 >70 V N>25 [ <110 N<25 N>25 ] >60 V N<25 N', 'The hall bends between ramps. Turn as you fly.'],
+      ['Two minds', 0.4, 'P T lF rN <60 T [ ] F >90 lT rF lN T<20 N N'],
+      ['Long gallery', 0.42, 'P [ ] [ ] <90 V ] [ ] V >90 [ ] [ N <90 ] [ N N'],
+      ['The steps', 0.45, 'P N S hS S <80 S hS lS rS >80 S hS W lS hS rS N N', 'Some steps are higher up. Climb before you leave.'],
+      ['Rotunda', 0.48, 'P [ ] (360 lN rT ] [ )360 V rS lS N N'],
+      ['Crosswind hall', 0.5, 'P <70 >70 L<25 M <70 >70 [ rM lN <70 >70 N>25 M<20 N N'],
+      ['Arcadia', 0.55, 'P N V [ ] <90 lT rW hS (360 F M<20 lN V >90 ] [ hS lS rS N<25 T >120 V [ N N'],
     ],
   },
   {
-    name: 'Saltwind', key: 'w2', from: 9, theme: 'saltwind', about: 'No walls, only sea. Longer curves.',
+    name: 'Saltwind', key: 'w2', theme: 'saltwind', about: 'No walls, only sea. Narrow ridges and long flights.',
     levels: [
-      ['Open water', 'P N <90 N W N >90 N N W N N', 'No walls out here. Stay on the ramps.'],
-      ['Gull road', 'P >60 <60 N >60 <60 W N >60 <60 N N'],
-      ['Breakers', 'P L N L M N >90 L M L N T N N'],
-      ['The bay', 'P N <200 N V M >120 N W N N'],
-      ['Twin piers', 'P T N T >80 F N T <80 T F N N'],
-      ['Undertow', 'P >120 V N <120 M V N >60 V N'],
-      ['Lighthouse', 'P N (360 W N )360 M N N'],
-      ['Regatta', 'P <50 >90 <90 >90 <50 W M W N <60 >60 N T N'],
-      ['Horizon', 'P N T <120 L W N >150 M F N (360 V T <90 W M N >90 F N <180 N V N W N N N'],
+      ['Open water', 0.5, 'P N lW rN <90 lN rW N >90 lW rW lN N N', 'No walls out here. Stay on the ramps.'],
+      ['Gull road', 0.52, 'P >60 <60 N fN >60 <60 [ fN >60 <60 ] fW N N', 'Long flights now. Leave high and fast.'],
+      ['Breakers', 0.55, 'P L hS lS M >90 S hS rM lS hS fN T S M N N'],
+      ['The bay', 0.58, 'P lW <200 [ ] V rM fN >120 lW rW [ fN N'],
+      ['Twin piers', 0.6, 'P T fT lF >80 rF [ T<20 fT <80 lT rF ] N N'],
+      ['Undertow', 0.62, 'P >120 V [ <120 M>20 V ] fN >60 V lS rS hS V N N'],
+      ['Lighthouse', 0.65, 'P [ ] (360 lW fN rM )360 S hS lW rW N N'],
+      ['Regatta', 0.68, 'P <50 >90 [ <90 >90 ] <50 lW M<20 rW fN <60 >60 [ T ] N N'],
+      ['Horizon', 0.72, 'P lN rT <120 fN lW rN >150 M<20 F ] (360 V [ T <90 lW rM hS >90 F fN <180 ] V [ rW lN N'],
     ],
   },
   {
-    name: 'Ember', key: 'w4', from: 27, theme: 'ember', about: 'Red canyons. Big drops and long flights.',
+    name: 'Ember', key: 'w4', theme: 'ember', about: 'Red canyons. Big drops, long flights and no mercy.',
     levels: [
-      ['Kindling', 'P D N <80 N D V N >80 D N N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
-      ['Chute', 'P D V >70 D N V <90 D V N N'],
-      ['Slag run', 'P L L D <120 W L D M >60 L N N'],
-      ['Crucible', 'P D (360 D T N >90 F D N N'],
-      ['Backdraft', 'P B D <90 >90 D V B D N <90 F N N'],
-      ['Cinder steps', 'P L L D L L >100 L W D L M <60 L N N'],
-      ['Flashover', 'P B D T <150 B D F >90 B W D M N N'],
-      ['Meltwater', 'P D <90 V >160 D W <90 T D )360 M N N'],
-      ['The long burn', 'P D N <120 B D T >180 N V D <90 >90 B M D (360 F W D <60 B T D N V D N N N'],
+      ['Kindling', 0.68, 'P D lN <80 rN D V [ >80 D ] lN N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
+      ['Chute', 0.7, 'P D V ] >70 D [ ] V <90 fD V [ N N'],
+      ['Slag run', 0.73, 'P L lS rS D <120 lW hS D>20 M >60 fN lS hS N'],
+      ['Crucible', 0.76, 'P D (360 D [ ] fT lN >90 F D rW lW N N'],
+      ['Backdraft', 0.8, 'P B D <90 >90 D V ] B fD lN rW <90 F fN [ N N'],
+      ['Cinder steps', 0.84, 'P S hS lS rS D S hS >100 lS rS lW D S M<20 hS <60 S fS N N'],
+      ['Flashover', 0.88, 'P B fD T ] <150 B D rF [ >90 B lW rW D M fN [ ] N'],
+      ['Meltwater', 0.92, 'P D <90 V ] >160 D lW rW hS <90 T<20 fD )360 M ] [ S N'],
+      ['The long burn', 1, 'P D lN rN <120 B fD T >180 ] [ V D <90 >90 B M<25 D (360 rF lW D hS <60 B T fD [ ] V D lS rS hS M fN N'],
     ],
   },
 ];
@@ -97,63 +81,74 @@ export const WORLDS = [
 const mix = (a, b, t) => a + (b - a) * t;
 const rad = (d) => (d * Math.PI) / 180;
 
-// curve and step: extra drop before those ramps. keep: how much of each drop
-// riders turn into speed. v: the speed measured at the end of each move, used in
-// place of the guess. flip: curves that go the other way, so that the course does
-// not run into itself. The bake picks these for each level.
-const TUNE = { curve: 200, step: 220, keep: 0.35, v: [], flip: 0 };
+// drop: extra height lost before every ramp. v: the speed measured at the end of
+// each move, used in place of the guess. flip: curves that go the other way, so
+// that the course does not run into itself. The bake picks these for each level.
+const TUNE = { drop: 0, v: [], flip: 0 };
+const KEEP = 0.35; // share of each drop that riders turn into speed, for the guess
 
-/** Turns a recipe into pieces. hard runs from 0 to 1 across the campaign. */
-function read({ id, recipe, hard }, tune) {
-  const pieces = id === 'arcadia' ? [...ARCADIA] : [];
-  const opening = pieces.length;
-  const face = Math.round(mix(1000, 760, hard));
+const MOVE = /^([lrhf]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?$/;
+
+/** Turns a recipe into pieces. */
+function read({ recipe, hard }, tune) {
+  const pieces = [];
+  const face = Math.round(mix(1000, 380, hard));
   // Gaps and ramps are sized for the speed a rider should have by then, so
   // that they land on the upper half of the next ramp instead of flying past.
-  let v = opening ? 1850 : 800;
+  let v = 800;
   let curves = 0;
-  const fall = (drop) => (v = Math.min(3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * tune.keep)));
+  const fall = (drop) => (v = Math.min(3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
   recipe.split(' ').forEach((move, i) => {
     v = tune.v[i] || v;
-    const kind = move[0];
+    const [, before, kind, degrees, bend, by] = move.match(MOVE);
     const spiral = '()'.includes(kind);
     const curve = spiral || '<>'.includes(kind);
+    const slab = '[]'.includes(kind);
+    const aside = (before.includes('l') || kind === '[' ? -1 : before.includes('r') || kind === ']' ? 1 : 0);
+    const off = Math.round(aside * mix(slab ? 380 : 300, slab ? 780 : 700, hard));
     if (!pieces.length) pieces.push({ type: 'gap', len: 500, drop: 260 });
     else {
-      const len = Math.round(Math.max(520, v * (kind === 'D' ? 0.85 : mix(0.36, 0.44, hard))));
+      // Crossing from one side to the other takes a longer flight.
+      const cross = Math.sqrt(Math.abs(off - (pieces.at(-1).off ?? 0)) / (v * mix(0.55, 1, hard)));
+      const time = Math.max(mix(kind === 'D' ? 0.85 : 0.36, 0.95, hard) * (before.includes('f') ? 1.4 : 1), cross);
+      const len = Math.round(Math.max(520, v * time));
       const arc = len * Math.tan(rad(4)) + 400 * (len / v) ** 2;
-      const extra = kind === 'D' ? 260 : curve || kind === 'V' ? tune.curve : 'SL'.includes(kind) ? tune.step : 190;
-      pieces.push({ type: 'gap', len, drop: Math.round(arc + extra), move: i });
+      const spare = before.includes('h') ? mix(-40, -130, hard) : kind === 'D' ? 260 : mix(200, 90, hard);
+      const gap = { type: 'gap', len, drop: Math.round(Math.max(40, arc + spare + tune.drop)), move: i };
+      if (bend) gap.turn = Number(by) * (bend === '<' ? 1 : -1);
+      pieces.push(gap);
     }
     if (curve) {
       const left = '<('.includes(kind) !== !!((tune.flip >> curves++) & 1);
-      const turn = Number(move.slice(1)) * (left ? 1 : -1);
+      const turn = Number(degrees) * (left ? 1 : -1);
       // A spiral has to clear its own roof on every lap.
-      const radius = Math.round(spiral ? Math.max(3500, (v + 300) ** 2 / 1050) : mix(4600, 4200, hard) + Math.max(0, v - 1700) * 1.6);
+      const radius = Math.round(spiral ? Math.max(3500, (v + 300) ** 2 / 1050) : Math.max((v * v) / 1150, mix(4600, 3400, hard) + Math.max(0, v - 1700) * mix(1.6, 1.1, hard)));
       const tilt = spiral ? (Math.atan(3560 / (2 * Math.PI * radius)) * 180) / Math.PI : mix(5, 6, hard);
       const slope = Math.max(52, Math.min(60, (Math.atan((v * v) / radius / 800) * 180) / Math.PI));
-      pieces.push({ type: 'curve', name: spiral ? 'Spiral' : 'Curve', turn, radius, tilt, face: face + (pieces.at(-2)?.type === 'lanes' ? 560 : 320), slope });
+      pieces.push({ type: 'curve', name: spiral ? 'Spiral' : 'Curve', turn, radius, tilt, face: face + Math.round(mix(320, 200, hard)) + (pieces.at(-2)?.type === 'lanes' ? 240 : 0), slope });
       fall(Math.tan(rad(tilt)) * Math.abs(rad(turn)) * radius);
       return;
     }
     const ridge = (time, tilt, more) => {
-      const len = Math.round(Math.max(1700, v * time));
-      pieces.push({ type: 'ridge', len, tilt, face, ...more });
+      const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, 0.5, hard)));
+      pieces.push({ type: 'ridge', len, tilt, face, off, ...more });
       fall((Math.tan(rad(tilt[0])) + Math.tan(rad(tilt[1]))) * len * 0.5);
     };
-    const boost = Math.round(mix(2000, 2500, hard));
-    if (kind === 'P') ridge(6, [mix(20, 26, hard), 3], { name: 'Plunge', face: 1000 });
-    if (kind === 'N') ridge(2.2, [mix(8, 11, hard), 4], { name: 'Ridge' });
-    if (kind === 'S') ridge(1.6, [9, 4], { name: 'Step' });
+    const down = [mix(8, 11, hard), 4];
+    const boost = Math.round(mix(2000, 2400, hard));
+    if (kind === 'P') ridge(6, [mix(20, 26, hard), 3], { name: 'Plunge', face: 1000, len: 4800 });
+    if (kind === 'N') ridge(2.2, down, { name: 'Ridge' });
+    if (kind === 'S') ridge(1.3, [9, 4], { name: 'Step' });
     if (kind === 'L') ridge(2, [12, 5], { name: 'Step' });
-    if (kind === 'T') ridge(2.2, [9, 4], { name: 'Twin ridges', type: 'lanes', face: Math.min(800, face), lanes: [-680, 680] });
-    if (kind === 'F') ridge(2.4, [9, 4], { name: 'Fork', type: 'lanes', face: Math.min(860, face), lanes: [-680, 680], slim: i % 2, boost: boost + 300 });
-    if (kind === 'V') ridge(2.4, [mix(9, 11, hard), 4], { name: 'Tunnel', type: 'valley', face: 900 });
-    if (kind === 'W') ridge(2.4, [mix(9, 11, hard), 4], { name: 'Needle', face: face + 120, taper: mix(0.6, 0.42, hard) });
-    if (kind === 'M') ridge(2.4, [mix(9, 11, hard), 4], { name: 'Mover', face: face + 160, moves: { far: mix(170, 300, hard), period: mix(6, 4.5, hard) } });
-    if (kind === 'D') ridge(2, [13, 4], { name: 'Drop', face: face + 220 });
+    if (slab) ridge(2.2, down, { name: 'Wall', type: 'slab', side: aside, face: face + 80 });
+    if (kind === 'T') ridge(2.2, [9, 4], { name: 'Twin ridges', type: 'lanes', face: Math.min(800, face), lanes: [-1, 1].map((s) => s * Math.round(mix(680, 560, hard))) });
+    if (kind === 'F') ridge(2.4, [9, 4], { name: 'Fork', type: 'lanes', face: Math.min(860, face + 60), lanes: [-1, 1].map((s) => s * Math.round(mix(680, 580, hard))), slim: i % 2, boost: boost + 300 });
+    if (kind === 'V') ridge(2.4, down, { name: 'Tunnel', type: 'valley', face: Math.round(mix(900, 540, hard)) });
+    if (kind === 'W') ridge(2.4, down, { name: 'Needle', face: face + 100, taper: mix(0.6, 0.35, hard) });
+    if (kind === 'M') ridge(2.4, down, { name: 'Mover', face: face + 140, moves: { far: Math.round(mix(170, 380, hard)), period: mix(6, 3.8, hard) } });
+    if (kind === 'D') ridge(2, [13, 4], { name: 'Drop', face: face + 200 });
     if (kind === 'B') {
-      ridge(1.8, [6, 4], { name: 'Boost', boost });
+      ridge(1.8, [6, 4], { name: 'Boost', boost, face: face + 60 });
       v = Math.max(v, boost);
     }
   });
@@ -165,14 +160,16 @@ function read({ id, recipe, hard }, tune) {
 }
 
 export const LEVELS = WORLDS.flatMap((w, world) =>
-  w.levels.map(([name, recipe, tip], n) => {
+  w.levels.map(([name, hard, recipe, tip], n) => {
     const index = WORLDS.slice(0, world).reduce((s, x) => s + x.levels.length, 0) + n;
-    return { id: name === 'Arcadia' ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard: (w.from + n) / 35 };
+    return { id: name === 'Arcadia' ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard };
   }),
 );
 
-export function buildLevel(id, tune = baked[id]?.tune) {
-  const level = LEVELS.find((l) => l.id === id);
-  if (!level) return undefined;
+/** hard: try the level at another difficulty than its own. */
+export function buildLevel(id, tune = baked[id]?.tune, hard) {
+  const found = LEVELS.find((l) => l.id === id);
+  if (!found) return undefined;
+  const level = { ...found, hard: hard ?? found.hard };
   return buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
 }

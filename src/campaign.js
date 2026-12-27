@@ -13,9 +13,11 @@ export function openLevels(done) {
 
 const MEDALS = [['gold', 1.12, 3], ['silver', 1.35, 2], ['bronze', Infinity, 1]];
 
+const medalFor = (par, time) => MEDALS.find(([, limit]) => time <= par * limit)[0];
+
 export function medal(id, time) {
   if (time == null || !baked[id]) return null;
-  return MEDALS.find(([, limit]) => time <= baked[id].par * limit)[0];
+  return medalFor(baked[id].par, time);
 }
 
 /** The next medal up and the time it takes, or null at gold. */
@@ -51,6 +53,17 @@ export function addRun(id, old, run) {
   return { done: true, time: Math.min(old?.time ?? Infinity, run.time), goals };
 }
 
-const worth = (id, r) => (r?.time != null ? MEDALS.find(([name]) => name === medal(id, r.time))[2] : 0) + (r?.goals ?? []).slice(0, 2).filter(Boolean).length;
-export const starsOf = (results) => LEVELS.reduce((s, l) => s + worth(l.id, results[l.id]), 0);
+const worth = (r, won) => (won ? MEDALS.find(([name]) => name === won)[2] : 0) + (r?.goals ?? []).slice(0, 2).filter(Boolean).length;
+export const starsOf = (results) => LEVELS.reduce((s, l) => s + worth(results[l.id], medal(l.id, results[l.id]?.time)), 0);
 export const ALL_STARS = LEVELS.length * 5;
+
+// The par times before the levels were last rebuilt, in order.
+const PARS_BEFORE = [
+  48.31, 43.63, 43.82, 54.47, 54.28, 53.06, 50.74, 71.88, 134.52, 38.02, 51.35, 41.36, 41.83, 60.72, 56.77, 50.16, 63.76, 95.24,
+  47.53, 52.32, 52.77, 48.22, 36.53, 40.86, 46.7, 57.83, 114.98, 42.62, 40.55, 47.93, 44.01, 42.68, 54.14, 48.2, 60.81, 87.16,
+];
+/** What results from before that were worth. */
+export const starsBefore = (results) =>
+  LEVELS.reduce((s, { id }, i) => s + worth(results[id], results[id]?.time != null ? medalFor(PARS_BEFORE[i], results[id].time) : null), 0);
+/** Results from before that: still finished, but on courses that are gone. */
+export const rebuilt = (results) => Object.fromEntries(Object.entries(results).filter(([, r]) => r?.done).map(([id]) => [id, { done: true }]));

@@ -2,6 +2,7 @@
 // optional reaction delay and wobble. It never sees A or D.
 import { TICK, yawOf, wrap, add } from '../src/physics.js';
 import { Game } from '../src/game.js';
+import { dipOf } from '../src/halls.js';
 
 export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90, manual = false, seed = 1, log } = {}) {
   let done = null;
@@ -42,85 +43,211 @@ export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90,
   return { finished: !!done, time: game.time, falls: game.falls, top, stage: game.stage, game };
 }
 
-/** The same kind of player on Arcadia, following its path. sides: -1 or 1 for each ridge ridden, in order. */
-const RIDES = ['ridge', 'lanes', 'valley'];
+// How a hand misses. delay: seconds from seeing to steering. aim: how far off it
+// points, in radians, drifting. height: how far from the wanted height it rides,
+// as a share of the ramp's face. timing: how early or late it leaves a ramp, in
+// seconds. slip: how often the thumb runs out of glass and has to be put back,
+// times a minute. misread: how wrong it judges where to come down, in units.
+export const STEADY = { delay: 0, aim: 0, height: 0, timing: 0, slip: 0, misread: 0, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
+export const HUMAN = { delay: 0.2, aim: 0.02, height: 0.12, timing: 0.07, slip: 3, misread: 40, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
 
-/** Sides a rider would pick: a ridge is left on the side it was joined, and curves allow a change. */
-export function naturalSides(pieces, choice) {
-  let side = -1;
-  let after = false;
-  let n = 0;
-  const sides = [];
-  for (const p of pieces) {
-    if (p.type === 'curve') after = true;
-    if (!RIDES.includes(p.type)) continue;
-    if (after) side = (choice >> n++ % 5) & 1 ? 1 : -1;
-    after = false;
-    sides.push(side);
-  }
-  return sides;
+const RIDES = ['ridge', 'lanes', 'valley', 'slab', 'curve'];
+const SLOPE = Math.tan((52 * Math.PI) / 180);
+
+/** The lines there are along a ramp: how far to the right of the path, and which way its face rises. */
+function linesOf(piece) {
+  const off = piece.off ?? 0;
+  const half = (t, k) => ((piece.face ?? 0) * (piece.slim === k ? 0.6 : 1) * (1 - (1 - (piece.taper ?? 1)) * t)) / SLOPE;
+  if (piece.type === 'curve') return [{ x: () => 0, rises: Math.sign(piece.turn) }];
+  if (piece.type === 'slab') return [{ x: () => off, rises: piece.side }];
+  if (piece.type === 'valley') return [-1, 1].map((side) => ({ x: () => off + (side * half(0)) / 2, rises: side }));
+  return (piece.lanes ?? [0]).flatMap((lane, k) => [-1, 1].map((side) => ({ x: (t) => off + lane + (side * half(t, k)) / 2, rises: -side })));
 }
 
-export function playHalls(map, { sides = [], limit = 90, delay = 0, wobble = 0, seed = 1, look = 0.42, log, rescue = true } = {}) {
+/**
+ * The same kind of player on the campaign. It rides the middle of each ramp,
+ * climbs before the end, works out where its flight comes down and steers there.
+ * picky: prefers one side when both are about as good, so that seeds differ.
+ */
+export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = true, watch } = {}) {
   const { path, pieces } = map;
   const game = new Game(map, (e, d) => log?.(e, d, game));
   game.wantRescue = rescue;
-  let s = seed;
+  let s = seed * 7919 + 13;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 2 - 1;
-  const phase = rnd() * 3;
-  const slope = Math.tan((52 * Math.PI) / 180);
-  let ridges = 0;
-  const lane = pieces.map((p) => {
-    if (!RIDES.includes(p.type)) return 0;
-    const side = sides[ridges++] ?? -1;
-    if (p.type === 'lanes') {
-      const k = side > 0 ? 1 : 0;
-      return p.lanes[k] - (side * p.face * (p.slim === k ? 0.6 : 1)) / slope / 2;
-    }
-    return (side * p.face * (1 + (p.taper ?? 1)) * 0.5) / slope / 2;
+  for (let i = 0; i < 5; i++) rnd();
+  const bell = () => (rnd() + rnd() + rnd()) * 1.0; // about 1 wide
+  const index = new Map(path.map((q, i) => [q, i]));
+  const spans = pieces.map((_, k) => {
+    const first = path.findIndex((q) => q.piece === k);
+    let last = first;
+    while (path[last + 1]?.piece === k) last++;
+    return { first, last, from: path[first - 1].at, to: path[last].at };
   });
-  const queue = [];
-  let rate = 0;
-  let top = 0;
-  const spot = (i) => {
-    const q = path[Math.max(0, Math.min(path.length - 1, i))];
-    let k = Math.max(0, q.piece);
-    const gap = pieces[k].type === 'gap';
-    if (gap) k = Math.min(k + 1, pieces.length - 1);
-    // Stay a little wide of a ridge's tip while flying to it.
-    return add(q.p, [Math.cos(q.yaw), 0, -Math.sin(q.yaw)], lane[k] + (gap ? Math.sign(lane[k]) * 60 : 0));
+  const lines = pieces.map((p) => (RIDES.includes(p.type) ? linesOf(p) : null));
+  const chosen = [];
+  const right = (yaw) => [Math.cos(yaw), 0, -Math.sin(yaw)];
+  /** A point of the course by distance, with the height of the middle of the face. */
+  const along = (at, from = 0) => {
+    let i = Math.max(1, from);
+    while (i < path.length - 1 && path[i].at < at) i++;
+    while (i > 1 && path[i - 1].at > at) i--;
+    const [a, b] = [path[i - 1], path[i]];
+    const t = Math.min(1.5, Math.max(0, (at - a.at) / (b.at - a.at)));
+    return { p: add(a.p, add(b.p, a.p, -1), t), yaw: b.yaw, i };
   };
+  const spot = (k, line, at, from) => {
+    const q = along(at, from);
+    if (!line) return { ...q, p: q.p };
+    const t = Math.min(1, Math.max(0, (at - spans[k].from) / (spans[k].to - spans[k].from)));
+    return { ...q, p: add(q.p, right(q.yaw), line.x(t)) };
+  };
+  const nextRide = (k) => {
+    for (k++; k < pieces.length; k++) if (lines[k]) return k;
+    return pieces.length - 1;
+  };
+  const inPiece = (k, at) => at < spans[k].to;
+
+  /** Where a flight from here meets a ramp, trying the next one if it clears this one. */
+  const landing = (k, at, i, pos, vel) => {
+    const speed = Math.max(250, me.speed);
+    for (; k < pieces.length; k = nextRide(k)) {
+      const last = k === pieces.length - 1;
+      const start = spans[k].from + (last ? 300 : Math.min(260, speed * 0.12));
+      for (let d = Math.max(start, at + 60); d < spans[k].to - (last ? 0 : speed * 0.1); d += 120) {
+        const t = (d - at) / speed;
+        const y = pos[1] + vel[1] * t - 400 * t * t;
+        const q = along(d, i);
+        if (last || y <= q.p[1] - 20 - dipOf(pieces[k], d - spans[k].from)) return { k, at: d, t, i: q.i };
+      }
+      if (last) return { k, at: spans[k].to - 200, t: 1, i };
+    }
+  };
+
+  const seen = []; // what the eyes have taken in, newest last
+  let me = null; // where the player thinks they are
+  let rate = 0;
+  let drift = 0; // of the aim
+  let ride = 0; // height this ramp is ridden at
+  let early = 0; // seconds before the end of this ramp to look on
+  let miss = 0; // sideways misjudgement of this landing
+  let slipping = 0;
+  let current = -1;
+  let falls = 0;
   game.launch();
-  for (let i = 0; i < limit / TICK && game.state === 'running'; i++) {
-    const near = map.nearest(game.pos);
-    const at = path.indexOf(near);
-    const ahead = Math.max(420, game.speed * look);
-    let j = at;
-    while (j < path.length - 1 && path[j].at < near.at + ahead) j++;
-    const back = path[Math.max(0, j - 1)];
-    const t = Math.min(1, Math.max(0, (near.at + ahead - back.at) / Math.max(1, path[j].at - back.at)));
-    const a = spot(j - 1);
-    let target = add(a, add(spot(j), a, -1), t);
-    // Aim for where a moving ramp will be.
-    const mover = map.moverAt?.(target, 500);
-    if (mover) target = add(target, mover.shift(game.ticks + ahead / Math.max(300, game.speed) / TICK));
-    let want = yawOf(add(target, game.pos, -1));
-    if (game.rampNormal) {
-      // Too low: turn into the ramp to climb.
-      const right = [Math.cos(game.yaw), 0, -Math.sin(game.yaw)];
-      const into = right[0] * game.rampNormal[0] + right[2] * game.rampNormal[2] < 0 ? 1 : -1;
-      want -= into * Math.max(-0.3, Math.min(0.3, (near.p[1] - game.pos[1]) * 0.0009));
+  let restarts = 0; // falls before the first ramp, which start the run afresh
+  for (let n = 0; n < limit / TICK && game.state !== 'finished'; n++) {
+    if (game.state === 'ready') {
+      restarts++;
+      falls = -1;
+      game.launch();
+    }
+    // The eyes are late, but the hand knows how it has steered since.
+    seen.push({ pos: game.pos, vel: game.vel, yaw: game.yaw, ramp: game.rampNormal });
+    if (seen.length > 1 + Math.round(hand.delay / TICK)) seen.shift();
+    {
+      const { pos, vel, yaw, ramp } = seen[0];
+      const late = (seen.length - 1) * TICK;
+      const turn = game.yaw - yaw;
+      const [c, si] = [Math.cos(turn), Math.sin(turn)];
+      const half = [Math.cos(turn / 2), Math.sin(turn / 2)];
+      const g = ramp ? 0 : 800;
+      me = {
+        ramp,
+        vel: [vel[0] * c + vel[2] * si, vel[1] - g * late, vel[2] * c - vel[0] * si],
+        pos: [pos[0] + (vel[0] * half[0] + vel[2] * half[1]) * late, pos[1] + vel[1] * late - (g * late * late) / 2, pos[2] + (vel[2] * half[0] - vel[0] * half[1]) * late],
+      };
+      me.speed = Math.hypot(me.vel[0], me.vel[2]);
+    }
+    const near = map.nearest(me.pos);
+    let i = index.get(near);
+    const f = [-Math.sin(near.yaw), 0, -Math.cos(near.yaw)];
+    const at = near.at + (me.pos[0] - near.p[0]) * f[0] + (me.pos[2] - near.p[2]) * f[2];
+    let k = Math.max(0, near.piece);
+    if (pieces[k].type !== 'end' && !inPiece(k, at)) k++;
+    const riding = lines[k] ? k : -1;
+    if (falls !== game.falls) {
+      // Put back on an earlier ramp: look again.
+      falls = game.falls;
+      seen.length = 0;
+      chosen.length = 0;
+      current = -1;
+    }
+    if (riding >= 0 && riding !== current && me.ramp) {
+      current = riding;
+      ride = hand.height * bell();
+      early = 0.16 + hand.timing * bell();
+      miss = hand.misread * bell();
+    }
+    const speed = Math.max(300, me.speed);
+    const left = riding >= 0 ? (spans[riding].to - at) / speed : 0;
+    const settled = me.ramp && riding >= 0 && left > early;
+    const choose = (k, to) => {
+      if (chosen[k] || !lines[k]) return chosen[k];
+      const cost = (line) => {
+        const t = Math.max(0.2, (to - at) / speed);
+        const q = spot(k, line, to, i);
+        const r = right(q.yaw);
+        const off = add(q.p, add(me.pos, me.vel, t / 2), -1);
+        // Crossing over the top is harder than dropping onto the near face.
+        return Math.abs(r[0] * off[0] + r[2] * off[2]) - line.rises * picky;
+      };
+      return (chosen[k] = [...lines[k]].sort((a, b) => cost(a) - cost(b))[0]);
+    };
+    let want;
+    if (settled) {
+      if (pieces[riding].type !== 'end') {
+        // Whichever side of the ramp this turned out to be.
+        const r = right(near.yaw);
+        const x = (me.pos[0] - near.p[0]) * r[0] + (me.pos[2] - near.p[2]) * r[2];
+        const shift = pieces[riding].moves ? map.moverAt(me.pos)?.shift(game.ticks) : null;
+        const own = shift ? shift[0] * r[0] + shift[2] * r[2] : 0;
+        const t = Math.min(1, Math.max(0, (at - spans[riding].from) / (spans[riding].to - spans[riding].from)));
+        chosen[riding] = [...lines[riding]].sort((a, b) => Math.abs(a.x(t) + own - x) - Math.abs(b.x(t) + own - x))[0];
+      }
+      const ahead = at + Math.max(420, speed * look);
+      let target = spot(riding, chosen[riding], ahead, i).p;
+      const mover = map.moverAt?.(me.pos);
+      if (mover) target = add(target, mover.shift(game.ticks + (ahead - at) / speed / TICK));
+      want = yawOf(add(target, me.pos, -1));
+      const r = right(game.yaw);
+      const into = r[0] * me.ramp[0] + r[2] * me.ramp[2] < 0 ? 1 : -1;
+      const face = pieces[riding].face;
+      const height = along(at, i).p[1] - dipOf(pieces[riding], at - spans[riding].from) + face * (ride + (left < 0.7 ? hand.climb : 0));
+      want -= into * Math.max(-0.3, Math.min(0.3, (height - me.pos[1]) * 0.0009));
+    } else {
+      const from = riding >= 0 && (left <= early || at > spans[riding].to - 200) ? nextRide(riding) : lines[k] ? k : nextRide(k);
+      const land = landing(from, at, i, me.pos, me.vel);
+      const line = choose(land.k, land.at);
+      const q = spot(land.k, line, land.at, land.i);
+      // Near the front of a ramp, keep a little wide of its tip.
+      const wide = 80 * (line?.rises ?? 0) * Math.max(0, 1 - (land.at - spans[land.k].from) / 900);
+      let target = add(q.p, right(q.yaw), miss * Math.min(1, land.t) - wide);
+      const mover = pieces[land.k].moves && map.moverAt(along(land.at, land.i).p, 500);
+      if (mover) target = add(target, mover.shift(game.ticks + land.t / TICK));
+      const bearing = yawOf(add(target, me.pos, -1));
+      // Swing round so as to come in along the ramp and a little down its face,
+      // which is how a landing keeps its speed.
+      const fall = Math.max(0, 800 * land.t - me.vel[1] - speed * 0.1);
+      const down = (line?.rises ?? 0) * Math.min(0.3, (hand.soft * fall) / speed) * Math.min(1, Math.max(0, (land.at - spans[land.k].from - 300) / 600));
+      want = bearing + Math.max(-0.5, Math.min(0.5, hand.swing * wrap(bearing - q.yaw - down)));
+      // Just before touching down only the angle matters.
+      const homing = Math.min(1, Math.max(0, (land.t - 0.1) / hand.settle));
+      want += wrap(q.yaw + down - want) * (1 - homing);
     }
     // Looking too far from the way you fly brakes instead of turning.
-    const going = yawOf(game.vel);
+    const going = yawOf(me.vel);
     want = going + Math.max(-0.7, Math.min(0.7, wrap(want - going)));
-    want += wobble * Math.sin(i * TICK * 5 + phase) + wobble * 0.3 * rnd();
-    queue.push(want);
-    const seen = queue.length > delay / TICK ? queue.shift() : game.yaw;
-    const wantRate = Math.max(-3.5, Math.min(3.5, wrap(seen - game.yaw) * 7));
+    if (hand.aim) {
+      drift += -drift * (TICK / 0.35) + hand.aim * Math.sqrt((2 * TICK) / 0.35) * bell();
+      want += drift;
+    }
+    if (slipping > 0) slipping -= TICK;
+    else if (hand.slip && (rnd() + 1) / 2 < (hand.slip / 60) * TICK) slipping = 0.2;
+    const wantRate = slipping > 0 ? 0 : Math.max(-hand.rate, Math.min(hand.rate, wrap(want - game.yaw) * 7));
     rate += (wantRate - rate) * 0.25;
-    game.tick({ dyaw: Math.fround(rate * TICK), touching: true });
-    top = Math.max(top, game.speed);
+    game.tick({ dyaw: Math.fround(rate * TICK), touching: slipping <= 0 });
+    watch?.(game);
   }
-  return { finished: game.state === 'finished', time: game.time, falls: game.falls, top, stage: game.stage, game };
+  return { finished: game.state === 'finished', time: game.time, falls: game.falls + restarts, top: game.top, stage: game.stage, game };
 }

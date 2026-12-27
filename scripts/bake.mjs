@@ -1,18 +1,25 @@
-// Tunes every campaign level until a bot rides it cleanly, then writes the
-// tuning, the bot's time and its line to src/baked.js.
+// Sizes every campaign level for the speed it is ridden at until a steady bot
+// rides it cleanly, then writes the tuning, the bot's time and its line to
+// src/baked.js.
 //   node scripts/bake.mjs            all levels
 //   node scripts/bake.mjs w1-3 ...   only these
 import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { Game } from '../src/game.js';
+import { pathToFileURL } from 'node:url';
 import { baked } from '../src/baked.js';
 import { LEVELS, buildLevel } from '../src/levels.js';
-import { naturalSides, playHalls } from '../test/bot.js';
+import { STEADY, playHalls } from '../test/bot.js';
 
 const EVERY = 20; // ticks between points of the guide line
-const ROUTES = [0, 31, 10, 21]; // which side to take after each curve
-
 const LIMIT = 200; // seconds
+// Riders with other habits: which side they lean to, and how high they leave.
+export const RIDERS = [
+  { picky: 0, hand: STEADY },
+  { picky: 200, hand: STEADY },
+  { picky: -200, hand: { ...STEADY, climb: 0.15 } },
+];
+// The best line of a few more sets the time to beat.
+const FASTER = [0, 200, -200].flatMap((picky) => [0.05, 0.1, 0.18].flatMap((climb) => [0.3, 0.42].map((look) => ({ picky, look, hand: { ...STEADY, climb } }))));
 
 /** Does the course run into itself anywhere? */
 export function overlaps({ path, theme }) {
@@ -27,70 +34,74 @@ export function overlaps({ path, theme }) {
 }
 
 /** Rides a map and notes where the rider was and how fast each ramp was left. */
-function ride(map, choice) {
-  const sides = naturalSides(map.pieces, choice);
+function ride(map, rider) {
   const steps = [];
   const v = [];
-  const { tick } = Game.prototype;
-  Game.prototype.tick = function (input) {
-    if (this.state !== 'running') return tick.call(this, input);
-    tick.call(this, input);
-    steps.push(this.pos);
-    // The speed on reaching the gap before each move.
-    const piece = map.pieces[map.nearest(this.pos).piece];
-    const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
-    if (move != null && !v[move] && !this.falls) v[move] = Math.round(this.speed);
-  };
-  const run = playHalls(map, { sides, limit: LIMIT });
-  Game.prototype.tick = tick;
+  const run = playHalls(map, {
+    ...rider,
+    limit: LIMIT,
+    watch: (game) => {
+      steps.push(game.pos);
+      // The speed on reaching the gap before each move.
+      const piece = map.pieces[map.nearest(game.pos).piece];
+      const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
+      const flowing = game.ticks - game.respawnedAt > 500; // not just put back on a ramp
+      if (move != null && !v[move] && flowing) v[move] = Math.round(game.speed);
+    },
+  });
   return { ...run, clean: run.finished && !run.falls, steps, v };
 }
 
-function bake(id) {
-  const level = LEVELS.find((l) => l.id === id);
-  const moves = level.recipe.split(' ');
-  const curves = moves.filter((m) => '<>()'.includes(m[0])).length;
-  const build = (tune) => Object.assign(buildLevel(id, tune), { moves: moves.length });
+/** The best tuning for a level, at its own difficulty or another. */
+export function tuneLevel(id, hard) {
+  const moves = LEVELS.find((l) => l.id === id).recipe.split(' ');
+  const curves = moves.filter((m) => /[<>()]\d/.test(m[0] + m[1])).length;
+  const build = (tune) => Object.assign(buildLevel(id, tune, hard), { moves: moves.length });
   let best = null;
   let flip = 0;
-  const layouts = [];
-  for (const [curve, step] of [[200, 220], [120, 220], [280, 260], [200, 160], [60, 190], [-60, 150], [-160, 120], [340, 300]]) for (const share of [1, 0.93, 1.05]) layouts.push({ curve, step, share });
-  for (const { curve, step, share } of layouts) {
-    let tune = { curve, step, keep: 0.35, v: [], flip };
-    // Ride, measure, resize for the real speeds, and ride again.
-    for (let round = 0; round < 6; round++) {
-      while (overlaps(build(tune)) && tune.flip < 1 << curves) tune = { ...tune, flip: tune.flip + 1 };
-      flip = tune.flip;
-      if (flip >= 1 << curves) throw new Error(`${id} runs into itself whichever way it turns`);
-      const map = build(tune);
-      const runs = [];
-      let falls = 0;
-      for (const choice of ROUTES) {
-        const run = ride(map, choice);
-        runs.push(run);
-        falls += run.finished ? run.falls : 20;
-        if (best && falls >= best.falls && runs.length > 1) break;
+  for (const drop of [0, 40, -30, 80, 130, 200]) {
+    for (const share of [0.95, 1, 0.9]) {
+      let tune = { drop, v: [], flip };
+      // Ride, measure, resize for the real speeds, and ride again.
+      for (let round = 0; round < 6; round++) {
+        while (overlaps(build(tune)) && tune.flip < 1 << curves) tune = { ...tune, flip: tune.flip + 1 };
+        flip = tune.flip;
+        if (flip >= 1 << curves) throw new Error(`${id} runs into itself whichever way it turns`);
+        const map = build(tune);
+        const runs = [];
+        let falls = 0;
+        for (const rider of RIDERS) {
+          const run = ride(map, rider);
+          runs.push(run);
+          falls += run.finished ? run.falls : 20;
+          if (best && falls >= best.falls && runs.length > 1) break;
+        }
+        const settled = tune.v.length > 0;
+        if (settled && (!best || falls < best.falls)) {
+          best = { falls, tune, runs };
+          if (!falls) return best;
+        }
+        const v = moves.concat('end').map((_, i) => {
+          const seen = runs.map((r) => r.v[i]).filter(Boolean);
+          return i && seen.length ? Math.round((seen.reduce((s, x) => s + x, 0) / seen.length) * share) : 0;
+        });
+        if (v.every((x, i) => Math.abs(x - (tune.v[i] ?? 0)) < 25)) break;
+        tune = { ...tune, v };
       }
-      if (!best || falls < best.falls) {
-        const quick = runs.filter((r) => r.clean).sort((a, b) => a.time - b.time)[0];
-        best = { falls, tune, quick };
-        if (!falls) break;
-      }
-      const v = moves.concat('end').map((_, i) => {
-        const seen = runs.map((r) => r.v[i]).filter(Boolean);
-        return i && seen.length ? Math.round((seen.reduce((s, x) => s + x, 0) / seen.length) * share) : 0;
-      });
-      if (v.every((x, i) => Math.abs(x - (tune.v[i] ?? 0)) < 25)) break;
-      tune = { ...tune, v };
     }
-    if (!best.falls) break;
   }
-  const { quick, tune, falls } = best;
+  return best;
+}
+
+function bake(id) {
+  const { falls, tune, runs } = tuneLevel(id);
+  const map = buildLevel(id, tune);
+  const clean = [...runs, ...FASTER.map((rider) => ride(map, rider))].filter((r) => r.clean).sort((a, b) => a.time - b.time);
+  const [quick] = clean;
   if (!quick) return { id, falls, tune, par: null, top: 0, line: [] };
-  const { steps } = quick;
   return {
-    id, falls, tune, par: Math.round(quick.time * 100) / 100, top: Math.round(quick.game.top),
-    line: steps.filter((_, i) => i % EVERY === 0).flatMap((s) => s.map(Math.round)),
+    id, falls, clean: clean.length, tune, par: Math.round(quick.time * 100) / 100, top: Math.round(quick.game.top),
+    line: quick.steps.filter((_, i) => i % EVERY === 0).flatMap((s) => s.map(Math.round)),
   };
 }
 
@@ -99,22 +110,22 @@ function save(out) {
   writeFileSync(new URL('../src/baked.js', import.meta.url), `// Written by scripts/bake.mjs. Do not edit.\nexport const baked = {\n${text}};\n`);
 }
 
-if (process.argv[2] === '--worker') {
+if (process.argv[2] === '--bake-worker') {
   process.on('message', (id) => process.send(bake(id)));
-} else {
+} else if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const only = process.argv.slice(2);
-  const todo = LEVELS.map((l) => l.id).filter((id) => !only.length || only.includes(id));
+  const todo = LEVELS.map((l) => l.id).filter((id) => !only.length || only.includes(id)).reverse(); // the longest first
   const out = { ...baked };
   await Promise.all(
     Array.from({ length: 4 }, () => new Promise((done) => {
-      const worker = fork(new URL(import.meta.url), ['--worker']);
+      const worker = fork(new URL(import.meta.url), ['--bake-worker']);
       const next = () => {
         const id = todo.shift();
         if (id) worker.send(id);
         else done(worker.kill());
       };
-      worker.on('message', ({ id, falls, ...rest }) => {
-        console.log(id, 'falls', falls, 'par', rest.par, rest.top, 'tune', rest.tune.curve, rest.tune.step, 'flip', rest.tune.flip);
+      worker.on('message', ({ id, falls, clean, ...rest }) => {
+        console.log(id.padEnd(8), 'falls', falls, 'clean lines', clean ?? 0, 'par', rest.par, 'top', rest.top, 'drop', rest.tune.drop, 'flip', rest.tune.flip);
         out[id] = rest;
         save(out);
         next();
