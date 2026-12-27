@@ -13,6 +13,7 @@
 //   open    loosens all the fingers: 0 grips, 1 is loose
 //   f0 to f4   the same for one finger more: index, middle, ring, little, thumb
 //   point   straightens the index finger
+//   thumb   sticks the thumb out, up and away from the palm
 //   wave    ripples the fingers
 // The knife, in the hand's own space, where it stands along y with its edge to
 // the left (-x), the flat to the eye (+z) and the fingers reaching away (-z):
@@ -27,7 +28,7 @@
 // The left hand: lx ly lz move it, lr rolls it.
 export const REST = {
   hold: 1, x: 0, y: 0, z: 0, lift: 0, tip: 0, turn: 0, roll: 0,
-  open: 0, f0: 0, f1: 0, f2: 0, f3: 0, f4: 0, point: 0, wave: 0,
+  open: 0, f0: 0, f1: 0, f2: 0, f3: 0, f4: 0, point: 0, thumb: 0, wave: 0,
   kx: 0, ky: 0, kz: 0, kp: 0, kw: 0, rise: 0, flip: 0, spin: 0, hook: 0, blade: 0, bite: 0, twist: 0,
   lx: 0, ly: 0, lz: 0, lr: 0,
 };

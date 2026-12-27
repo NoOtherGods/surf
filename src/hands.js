@@ -25,6 +25,8 @@ const GRIP = [
   [[1.6, 1.22, 0.58, 0], [0.35, 0.35, 0.2, 0]],
   [[-0.36, 1, 1.3, -0.08], [-0.45, 0.68, 1.3, 0.17]],
 ];
+// The thumb sticking out: how it lies against its rest, joint by joint.
+const THUMB_OUT = [[0.05, 0, -0.55], [0.12, 0, 0], [-0.1, 0, 0]].map((turn) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, 'ZXY')));
 const RELAXED = [
   [0.02, 0.3, 0.2, 0.05],
   [0.16, 0.38, 0.24, 0],
@@ -419,6 +421,7 @@ export class Hands {
     this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i)))));
     // The index finger alone can point.
     if (p.point > 0) this.fingers[0].forEach((bone, k) => bone.quaternion.slerp(k ? STRAIGHT : BEND.copy(bone.userData.rest), p.point));
+    if (p.thumb > 0) this.fingers[4].forEach((bone, k) => bone.quaternion.slerp(k ? THUMB_OUT[k] : BEND.copy(bone.userData.rest).multiply(THUMB_OUT[0]), p.thumb));
     // The free hand is never quite still, and spreads as the player falls.
     this.bendLeft();
   }
