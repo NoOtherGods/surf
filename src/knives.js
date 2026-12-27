@@ -212,7 +212,7 @@ const MAKE = {
       return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
     }));
     g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
-    return { edges: [edge], pivot: middle, trick: 'swing', sized: true, lean: 0.5 };
+    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
   },
 
   bayonet(g, p) {
@@ -274,7 +274,7 @@ const MAKE = {
     g.add(edge, solid([slab(base, 0.66, 0, 0.12), band(-8.5, 0.9, 0.5, 0.4)], p.grip));
     const stripes = Array.from({ length: 10 }, (_, i) => band(-0.72 - i * 0.78, i % 2 ? 0.96 : 1.02, i % 2 ? 0.46 : 0.5, 0.8));
     g.add(solid(stripes.filter((_, i) => i % 2), p.cord), solid(stripes.filter((_, i) => i % 2 === 0), p.cream));
-    return { edges: [edge], trick: 'toss', lean: 0.22 };
+    return { edges: [edge], trick: 'toss', lean: 0.18 };
   },
 
   // Original: shards of light that hang in the air above the handle.
@@ -287,13 +287,27 @@ const MAKE = {
         return flat.rotateZ(lean).translate(x, y, 0);
       });
     };
+    // Each shard moves by itself. home is its middle, away how far it is thrown.
     const floats = new THREE.Group();
-    const edge = solid([...shard(1.15, 7.4, 3, 0, 4.4, 0), ...shard(0.45, 2.6, 1.2, -1.75, 3.5, 0.2), ...shard(0.38, 2.1, 1, 1.65, 4.9, -0.22), ...shard(0.26, 1.2, 0.7, -1.4, 7, 0.3)], p.steel);
-    floats.add(edge);
+    const all = [
+      { size: [1.15, 7.4, 3, 0, 4.4, 0], away: [0.6, 5, 0], tumble: [0.5, 3, 0.7] },
+      { size: [0.45, 2.6, 1.2, -1.75, 3.5, 0.2], away: [-4.2, 1.5, 1.5], tumble: [2, 1, 4] },
+      { size: [0.38, 2.1, 1, 1.65, 4.9, -0.22], away: [4, 2.4, -1], tumble: [-3, 2, -3] },
+      { size: [0.26, 1.2, 0.7, -1.4, 7, 0.3], away: [-2.4, 6, 2], tumble: [4, -2, 3] },
+    ];
+    const shards = all.map(({ size, ...rest }) => {
+      // A speck at the top of the blade, so its colours fade over all of it.
+      const top = new THREE.BufferGeometry();
+      top.setAttribute('position', new THREE.Float32BufferAttribute(Array(3).fill([0, 11.8, 0]).flat(), 3));
+      top.setAttribute('normal', new THREE.Float32BufferAttribute(Array(3).fill([0, 1, 0]).flat(), 3));
+      const part = solid([...shard(...size), top], p.steel);
+      floats.add(part);
+      return { part, home: [size[3] * 1.36, size[4] * 1.46, 0], ...rest };
+    });
     const claw = [1, -1].map((side) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.5, -0.6], [1.3, 0.1], [1.5, 1.2], [1, 2.2]].map(([x, y]) => new THREE.Vector3(x * side, y, 0))), 20, 0.2, 10));
     g.add(floats, solid([band(-4.4, 0.92, 0.48, 7.6)], p.dark), solid([new THREE.SphereGeometry(0.5, 20, 14).translate(0, 0.1, 0), band(-2.4, 0.97, 0.52, 0.16), band(-4.4, 0.97, 0.52, 0.16), band(-6.4, 0.97, 0.52, 0.16)], p.glow));
     g.add(solid([...claw, band(-0.6, 1, 0.52, 0.5), band(-8.4, 0.98, 0.52, 0.6)], p.grip));
-    return { edges: [edge], floats, trick: 'float' };
+    return { edges: shards.map(({ part }) => part), floats, shards, trick: 'float' };
   },
 };
 

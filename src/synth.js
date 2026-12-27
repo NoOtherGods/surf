@@ -1,438 +1,253 @@
-// The music: nine written pieces, turned into sound here with no recordings.
-// Each is a seamless loop, split into layers the game fades in and out, and
-// each takes on the key, mode and colour of the world it is played in.
+// Turns the written sets into sound, with no recordings. Each section of eight
+// bars is made on its own, and rings on past its end for TAIL seconds, over the
+// start of the next: laid end to end the sections add up to one unbroken piece.
+import { CHORDS, SETS } from './sets.js';
+
+export { SETS };
 export const RATE = 32000;
-export const LAYERS = ['pad', 'beat', 'bass', 'drums', 'keys', 'lead'];
+export const BARS = 8; // in a section
+export const TAIL = 2.6;
+// base: chords, bass and kick, always there. groove: the other drums.
+// glow: runs, tunes and small sounds. lift: high voices, for when the player flies.
+export const STEMS = ['base', 'groove', 'glow', 'lift'];
 
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 
+// chords: what each step of the written, minor chords becomes in this world.
 // bright scales filters, space the echo and reverb, drive the grit, weight the low drums.
-// swap: other instruments for the keys. bells: glassy keys. soft: rounder and warmer. growl: a torn, distorted low end. air: sea noise.
+// swap: other instruments. bells: glassy. soft: rounder. growl: a torn low end. air: sea noise.
 const WORLDS = {
-  nightline: { root: 57, scale: MINOR, bright: 1.15, space: 1, drive: 0.25, weight: 1 },
-  arcadia: { root: 59, scale: MAJOR, bright: 0.85, space: 0.85, drive: 0.1, weight: 0.95, soft: true, swap: { pluck: 'harp', glass: 'piano', stab: 'piano' } },
-  saltwind: { root: 61, scale: MAJOR, bright: 1.1, space: 1.6, drive: 0.05, weight: 0.8, bells: true, air: 0.05, swap: { pluck: 'glass', soft: 'glass', brass: 'harp' } },
-  ember: { root: 55, scale: PHRYGIAN, bright: 0.95, space: 0.75, drive: 0.8, weight: 1.2, growl: true, swap: { piano: 'brass', harp: 'pluck', glass: 'pluck' } },
+  nightline: { root: 57, scale: MINOR, chords: [0, 1, 2, 3, 4, 5, 6], bright: 1.1, space: 1, drive: 0.2, weight: 1 },
+  arcadia: { root: 59, scale: MAJOR, chords: [0, 1, 5, 3, 4, 5, 4], bright: 0.85, space: 0.9, drive: 0.1, weight: 0.95, soft: true, swap: { pluck: 'harp', glass: 'piano' } },
+  saltwind: { root: 61, scale: MAJOR, chords: [0, 1, 5, 1, 2, 3, 4], bright: 1.05, space: 1.4, drive: 0.05, weight: 0.85, bells: true, air: 0.03, swap: { pluck: 'glass', brass: 'harp' } },
+  ember: { root: 55, scale: PHRYGIAN, chords: [0, 1, 2, 3, 5, 5, 1], bright: 0.9, space: 0.8, drive: 0.6, weight: 1.15, growl: true, swap: { piano: 'brass', harp: 'pluck', glass: 'pluck' } },
 };
-
-/*
- * How a piece is written:
- * chords  the scale step each chord stands on, for each world; each lasts `hold` bars.
- * tune    one list per chord of [sixteenth, scale step above the key note, length].
- *         On strong beats a note that does not fit a world's chord moves to the nearest that does.
- * drums   bars of sixteen steps, 1 to 9 for how hard. k kick, s snare, g ghost snare, c clap,
- *         h hat, o open hat, r ride, p shaker, i rim, u m l toms, x crash. form: the order of the bars.
- * bass    [sixteenth, scale steps above the chord, length, how hard]; 'a' leads into the next chord.
- */
-export const STYLES = {
-  l1: {
-    code: 'L1', name: 'Night rain', style: 'liquid', about: 'Soulful and rolling: electric piano, warm bass, a singing lead.',
-    tempo: 174, bars: 16, hold: 2, swing: 0.1, shift: 0,
-    chords: { nightline: [0, 5, 3, 6, 0, 5, 2, 6], arcadia: [0, 5, 1, 4, 0, 3, 2, 4], saltwind: [2, 3, 1, 4, 5, 3, 0, 4], ember: [0, 5, 3, 1, 0, 5, 2, 1] },
-    tune: [
-      [[4, 4, 3], [8, 7, 5], [14, 6, 4], [18, 4, 2], [20, 2, 8]],
-      [[4, 2, 3], [8, 5, 5], [14, 4, 4], [18, 2, 2], [20, 0, 8]],
-      [[4, 3, 3], [8, 7, 5], [14, 9, 4], [18, 7, 2], [20, 5, 8]],
-      [[4, 6, 3], [8, 8, 5], [14, 10, 4], [18, 8, 2], [20, 6, 6]],
-      [[0, 11, 6], [6, 9, 2], [8, 7, 7], [18, 9, 2], [20, 11, 5], [26, 9, 2], [28, 7, 3]],
-      [[0, 9, 11], [12, 7, 2], [14, 5, 6], [22, 7, 2], [24, 9, 7]],
-      [[0, 11, 4], [4, 9, 2], [6, 11, 5], [12, 13, 5], [18, 11, 2], [20, 9, 8]],
-      [[0, 10, 6], [8, 8, 5], [14, 6, 10]],
-    ],
-    pad: { colour: [0, 2, 4, 6, 8], cut: 900, attack: 0.3, release: 0.35, voices: 3, detune: 0.14, duck: 0.3 },
-    keys: [
-      { play: 'chord', on: { 0: 9, 6: 6, 14: 8, 22: 7, 27: 4 }, over: 32, sound: 'piano', long: 4, gain: 1 },
-      { play: 'run', on: '..5...4..6..5...', steps: [4, 5, 3, 6, 4], sound: 'piano', long: 2, gain: 0.55 },
-    ],
-    bass: { sound: 'warm', lines: [[[0, 0, 7, 9], [10, 0, 3, 7], [14, 4, 2, 5], [16, 0, 5, 8], [22, 7, 2, 6], [26, 4, 3, 7], [30, 'a', 2, 6]], [[0, 0, 5, 9], [6, 0, 2, 5], [10, 4, 4, 7], [16, 7, 3, 7], [20, 4, 4, 7], [26, 0, 3, 8], [30, 'a', 2, 6]]] },
-    lead: { sound: 'sing', echo: 6 },
-    kit: 'break',
-    beat: { form: 'ab', a: { k: '7.........5.....', h: '6.3.5.2.6.3.5.23', i: '....4.......4...' }, b: { k: '7.........5.....', h: '6.3.5.236.3.5.2.', i: '....4..2....4..3' } },
-    drums: {
-      form: 'abacabadabacabaf',
-      a: { k: '9.........8.....', s: '....9.......9...', g: '.......3.2......', h: '7.4.6.4.7.4.6.45', r: '..5...5...5...5.' },
-      b: { k: '9.........8.....', s: '....9.......9...', g: '..2....3.3.....2', h: '7.4.6.437.4.6.4.', r: '..5...5...5...5.' },
-      c: { k: '9.........8..6..', s: '....9.......9...', g: '.......4.3....4.', h: '7.4.6.4.7.4.6...', o: '..............6.', r: '..5...5...5...5.' },
-      d: { k: '9..7......8.....', s: '....9.......9..5', g: '.......4.3....3.', h: '7.4.6.4.7.4.6.4.', r: '..5...5...5...5.' },
-      f: { k: '9.........7.....', s: '....9....6..9.68', g: '.......4.2.4....', h: '7.4.6.4.7...6...', m: '..........6..5..', l: '.............7.6' },
-    },
-  },
-  l2: {
-    code: 'L2', name: 'Fast lane', style: 'liquid', about: 'Harder and quicker: chopped drums, growling bass, short sharp hooks.',
-    tempo: 176, bars: 16, hold: 2, swing: 0.04, shift: -3,
-    chords: { nightline: [0, 2, 6, 3, 0, 2, 5, 6], arcadia: [0, 2, 4, 3, 0, 2, 5, 4], saltwind: [5, 0, 4, 3, 5, 2, 3, 4], ember: [0, 2, 1, 3, 0, 2, 5, 1] },
-    tune: [
-      [[0, 7, 2], [3, 7, 2], [6, 11, 3], [10, 9, 2], [12, 7, 3], [26, 6, 2], [28, 7, 3]],
-      [[0, 9, 2], [3, 9, 2], [6, 13, 3], [10, 11, 2], [12, 9, 3], [26, 9, 1], [28, 6, 3]],
-      [[0, 8, 2], [3, 8, 2], [6, 10, 3], [10, 8, 2], [12, 6, 4], [22, 8, 2], [24, 10, 2], [27, 6, 3]],
-      [[0, 10, 3], [4, 7, 3], [8, 5, 2], [10, 7, 6], [22, 5, 2], [24, 7, 2], [27, 10, 4]],
-      [[0, 7, 2], [3, 7, 2], [6, 11, 3], [10, 13, 2], [12, 14, 5], [22, 13, 2], [24, 11, 2], [27, 7, 3]],
-      [[0, 9, 2], [3, 9, 2], [6, 13, 3], [10, 11, 2], [12, 6, 4], [24, 6, 2], [27, 9, 3]],
-      [[0, 12, 6], [6, 11, 2], [8, 9, 5], [14, 7, 6], [24, 9, 2], [27, 12, 4]],
-      [[0, 10, 4], [4, 8, 2], [6, 10, 2], [8, 13, 8], [20, 13, 1], [22, 13, 1], [24, 13, 2], [26, 10, 2], [28, 8, 3]],
-    ],
-    pad: { colour: [0, 2, 4, 6], cut: 1100, attack: 0.05, release: 0.2, voices: 4, detune: 0.2, duck: 0.55 },
-    keys: [
-      { play: 'chord', on: { 3: 9, 6: 6, 11: 8, 19: 9, 22: 5, 24: 7, 30: 6 }, over: 32, sound: 'stab', long: 1.4, gain: 1 },
-      { play: 'run', on: '5.36.35.5.36.353', steps: [0, 3, 1, 4, 2, 3, 5, 4], sound: 'pluck', long: 1, gain: 0.5 },
-    ],
-    bass: { sound: 'reese', lines: [[[0, 0, 3, 9], [6, 0, 2, 7], [9, 7, 1, 6], [11, 0, 4, 8], [16, 0, 2, 8], [19, 0, 2, 7], [22, 4, 3, 8], [27, 6, 2, 7], [30, 'a', 2, 7]], [[0, 0, 3, 9], [6, 0, 2, 7], [9, 7, 1, 6], [11, 0, 4, 8], [16, 0, 10, 9], [28, 4, 2, 7], [30, 'a', 2, 7]]] },
-    lead: { sound: 'bite', echo: 3 },
-    kit: 'break',
-    beat: { form: 'ab', a: { k: '7.....4...6.....', h: '5.525.525.525.52', i: '....5.......5...' }, b: { k: '7.....4...6.....', h: '5.525.525.525.55', i: '....5..3.3..5...' } },
-    drums: {
-      form: 'abababacabababdf',
-      a: { k: '9.8.......87....', s: '....9.......9...', g: '.......5.4.....3', h: '8.5.7.5.8.5.7.5.', r: '6...6...6...6...' },
-      b: { k: '9.8.......8.....', s: '....9.....7...8.', g: '.......5.4..5...', h: '8.5.7.538.5.7.5.', r: '6...6...6...6...' },
-      c: { k: '9.8...7...8..7..', s: '....9..7....9.7.', g: '.....3...4.4....', h: '8.5.7.5.8.5.....', o: '............6...', r: '6...6...6...6...' },
-      d: { k: '9.8.......87....', s: '....9..6.6..9..6', g: '..3....4......4.', h: '8.5.7.5.8.5.7.5.', r: '6...6...6...6...' },
-      f: { k: '9.....8.........', s: '....9..8..8.6789', g: '..4..4...4......', h: '8.5.7.5.8.......', l: '........7..7....' },
-    },
-  },
-  l3: {
-    code: 'L3', name: 'Deep water', style: 'liquid', about: 'Half-time and dreamy: big slow drums, harp-like runs, long voices.',
-    tempo: 168, bars: 16, hold: 2, swing: 0, shift: 1,
-    chords: { nightline: [5, 2, 6, 0, 5, 3, 6, 6], arcadia: [3, 0, 4, 5, 3, 1, 4, 4], saltwind: [0, 2, 4, 5, 3, 1, 4, 4], ember: [5, 2, 1, 0, 5, 3, 1, 1] },
-    tune: [
-      [[0, 9, 12], [12, 7, 4], [16, 5, 13]],
-      [[0, 6, 8], [8, 9, 8], [16, 11, 11]],
-      [[0, 10, 12], [12, 8, 4], [16, 6, 7], [24, 8, 8]],
-      [[0, 7, 22]],
-      [[4, 7, 4], [8, 9, 8], [16, 12, 14]],
-      [[0, 10, 8], [8, 12, 4], [12, 10, 4], [16, 7, 13]],
-      [[0, 8, 8], [8, 10, 4], [12, 13, 13], [28, 10, 4]],
-      [[0, 8, 20]],
-    ],
-    pad: { colour: [0, 2, 4, 6, 8], cut: 1200, attack: 0.5, release: 0.6, voices: 4, detune: 0.18, duck: 0.25 },
-    keys: [
-      { play: 'run', on: '8.5.6.47.5.6.4.5', steps: [0, 2, 4, 5, 7, 5, 4, 2, 6], sound: 'harp', long: 3, gain: 1 },
-      { play: 'chord', on: { 8: 6, 24: 5 }, over: 32, sound: 'piano', long: 8, gain: 0.7 },
-    ],
-    bass: { sound: 'deep', lines: [[[0, 0, 13, 9], [14, 0, 2, 5], [20, 4, 6, 7], [27, 0, 4, 7]], [[0, 0, 10, 9], [11, 7, 4, 6], [16, 0, 8, 8], [26, 4, 3, 6], [30, 'a', 2, 6]]] },
-    lead: { sound: 'choir', echo: 8, harmony: 0.5 },
-    kit: 'half',
-    beat: { form: 'ab', a: { k: '7...............', p: '6.3.5.3.6.3.5.3.' }, b: { p: '6.3.5.3.6.3.5.35', i: '7...............' } },
-    drums: {
-      form: 'abcbabcdabcbabcf',
-      a: { k: '9.....7.........', h: '6.4.5.4.6.435.4.', g: '..............3.' },
-      b: { s: '9...............', k: '..........7.....', h: '6.4.5.4.6.4.5.43', g: '......3..2......' },
-      c: { k: '9..7..........6.', h: '6.4.5.436.4.5.4.', o: '........4.......' },
-      d: { s: '9.........5..6..', k: '......7.........', h: '6.4.5.4.6...5...', m: '......5.........', l: '...........6..7.' },
-      f: { s: '9.....6...7.7.89', u: '..5.5...........', m: '....6..6........', l: '........7..7....' },
-    },
-  },
-  s1: {
-    code: 'S1', name: 'Chrome', style: 'synthwave', about: 'Classic night drive: pumping octave bass, huge snare, soaring lead.',
-    tempo: 110, bars: 16, hold: 2, swing: 0, shift: 0,
-    chords: { nightline: [0, 5, 2, 6, 3, 0, 5, 6], arcadia: [0, 3, 0, 4, 1, 5, 3, 4], saltwind: [5, 3, 0, 4, 3, 0, 5, 4], ember: [0, 5, 2, 1, 3, 0, 5, 1] },
-    tune: [
-      [[0, 7, 6], [6, 8, 2], [8, 9, 9], [18, 8, 2], [20, 7, 5], [26, 4, 5]],
-      [[0, 5, 6], [6, 7, 2], [8, 9, 11], [20, 7, 4], [24, 5, 6]],
-      [[0, 11, 6], [6, 9, 2], [8, 6, 9], [18, 9, 2], [20, 11, 4], [24, 13, 7]],
-      [[0, 10, 10], [10, 8, 2], [12, 6, 4], [16, 8, 12]],
-      [[2, 7, 2], [4, 10, 4], [8, 12, 8], [16, 10, 4], [20, 7, 9]],
-      [[2, 7, 2], [4, 9, 4], [8, 11, 8], [16, 9, 4], [20, 7, 9]],
-      [[2, 9, 2], [4, 12, 6], [10, 11, 2], [12, 9, 9], [22, 7, 2], [24, 9, 7]],
-      [[0, 8, 4], [4, 10, 4], [8, 13, 13], [24, 10, 2], [26, 8, 2], [28, 6, 3]],
-    ],
-    pad: { colour: [0, 2, 4, 7], cut: 1300, attack: 0.06, release: 0.3, voices: 3, detune: 0.13, square: 0.3, duck: 0.5, chorus: true },
-    keys: [
-      { play: 'run', on: '8.6.7.6.8.6.7.65', steps: [0, 3, 5, 4, 3, 5, 6, 4], sound: 'pluck', long: 1.5, gain: 0.8 },
-      { play: 'chord', on: { 0: 8, 6: 7, 12: 6, 22: 8, 24: 6 }, over: 32, sound: 'brass', long: 2.5, gain: 0.7 },
-    ],
-    bass: { sound: 'pulse', lines: [[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30].map((i) => [i, i % 8 === 6 ? 7 : 0, 1.6, i % 4 ? 7 : 9]).concat([[15, 0, 0.8, 5], [31, 'a', 0.9, 6]])] },
-    lead: { sound: 'solo', echo: 6 },
-    kit: 'gated',
-    beat: { form: 'a', a: { k: '7.......6.......', h: '6.4.6.4.6.4.6.42', i: '....4.......4...' } },
-    drums: {
-      form: 'aaabaaacaaabaaaf',
-      a: { k: '9.......9.......', s: '....9.......9...', h: '7.5.7.5.7.5.7.53', o: '......4.......4.' },
-      b: { k: '9.......9.....7.', s: '....9.......9...', h: '7.5.7.5.7.5.7...', o: '..............7.' },
-      c: { k: '9.......9.......', s: '....9.......9..6', h: '7.5.7.5.7.......', u: '........7.7.....', m: '...........7.7..', l: '..............8.' },
-      f: { k: '9.......9.......', s: '....9.......8.89', h: '7.5.7.5.........', u: '......7.77......', m: '..........77....', l: '............88..' },
-    },
-  },
-  s2: {
-    code: 'S2', name: 'Slow drive', style: 'synthwave', about: 'Slow, wide and heavy: glass bells, deep drums, a hollow tune.',
-    tempo: 84, bars: 12, hold: 1, swing: 0.06, shift: -2,
-    chords: { nightline: [0, 2, 6, 3, 0, 2, 5, 3, 5, 6, 0, 0], arcadia: [0, 2, 4, 3, 0, 2, 5, 3, 3, 4, 0, 0], saltwind: [0, 4, 1, 3, 5, 2, 3, 3, 3, 4, 5, 5], ember: [0, 2, 1, 3, 0, 2, 5, 3, 5, 1, 0, 0] },
-    tune: [
-      [[2, 4, 2], [4, 7, 7], [12, 6, 2], [14, 4, 2]], [[0, 6, 11]], [[2, 6, 2], [4, 8, 7], [12, 10, 2], [14, 8, 2]], [[0, 7, 11]],
-      [[2, 4, 2], [4, 7, 4], [8, 9, 4], [12, 11, 4]], [[0, 9, 7], [8, 6, 7]], [[2, 9, 2], [4, 12, 7], [12, 11, 2], [14, 9, 2]], [[0, 10, 6], [6, 7, 9]],
-      [[0, 9, 3], [3, 9, 3], [6, 7, 2], [8, 5, 7]], [[0, 8, 3], [3, 8, 3], [6, 10, 2], [8, 13, 7]], [[0, 11, 14]], [[2, 9, 2], [4, 7, 9]],
-    ],
-    pad: { colour: [0, 2, 4, 8], cut: 1000, attack: 0.15, release: 0.5, voices: 4, detune: 0.16, duck: 0.35, chorus: true },
-    keys: [
-      { play: 'run', on: '8.56.57.6.56.574', steps: [0, 2, 4, 3, 5, 4, 7, 5, 6], sound: 'glass', long: 2, gain: 1 },
-      { play: 'chord', on: { 0: 7, 11: 5 }, over: 16, sound: 'brass', long: 4, gain: 0.55 },
-    ],
-    bass: { sound: 'deep', lines: [[[0, 0, 5, 9], [6, 0, 2, 6], [8, 7, 1.5, 6], [10, 0, 4, 8], [14, 'a', 2, 6], [16, 0, 6, 9], [23, 4, 2, 6], [26, 0, 4, 8], [31, 'a', 1, 6]]] },
-    lead: { sound: 'hollow', echo: 6 },
-    kit: 'gated',
-    beat: { form: 'a', a: { k: '7.........5.....', h: '6.4.6.436.4.6.4.', i: '....5.......5..2' } },
-    drums: {
-      form: 'abacabadabaf',
-      a: { k: '9......5..8.....', s: '....9.......9...', h: '6.436.426.436.42' },
-      b: { k: '9......5..8..6..', s: '....9.......9...', h: '6.436.426.436...', o: '..............5.', g: '..............2.' },
-      c: { k: '9......5..8.....', s: '....9.......9..5', h: '6.436.426.4.....', u: '..........6.....', m: '.............6..', l: '..............7.' },
-      d: { k: '9......5..8..6..', s: '....9.......9...', h: '6.436.426.436.4.', c: '............6...' },
-      f: { k: '9......5..8.....', s: '....9.......9.79', h: '6.436...........', u: '.......66.......', m: '..........66....', l: '............7.7.' },
-    },
-  },
-  s3: {
-    code: 'S3', name: 'Arcade', style: 'synthwave', about: 'Bright disco bounce: steady kick, jumping bass, cheeky game-machine lead.',
-    tempo: 124, bars: 16, hold: 1, swing: 0.12, shift: -1,
-    chords: {
-      nightline: [0, 3, 6, 2, 5, 3, 6, 6, 0, 3, 6, 2, 5, 6, 0, 0], arcadia: [5, 1, 4, 0, 3, 1, 4, 4, 5, 1, 4, 0, 3, 4, 0, 0],
-      saltwind: [0, 5, 1, 4, 3, 1, 4, 4, 0, 5, 1, 4, 3, 4, 0, 0], ember: [0, 3, 1, 2, 5, 3, 1, 1, 0, 3, 1, 2, 5, 1, 0, 0],
-    },
-    tune: [
-      [[0, 7, 2], [3, 7, 1], [6, 9, 2], [10, 7, 2], [12, 4, 2]], [[0, 5, 2], [3, 5, 1], [6, 7, 2], [10, 10, 4]], [[0, 8, 2], [3, 8, 1], [6, 10, 2], [10, 8, 2], [12, 6, 2]], [[0, 9, 3], [4, 6, 5]],
-      [[0, 9, 2], [3, 9, 1], [6, 12, 2], [10, 9, 2], [12, 7, 2]], [[0, 10, 3], [4, 7, 2], [6, 5, 5]], [[0, 6, 2], [2, 8, 2], [4, 10, 2], [6, 13, 4], [12, 10, 2], [14, 8, 2]], [[0, 8, 4], [6, 6, 3]],
-      [[0, 7, 2], [3, 7, 1], [6, 9, 2], [10, 11, 5]], [[0, 12, 2], [3, 12, 1], [6, 10, 2], [10, 7, 5]], [[0, 10, 2], [3, 10, 1], [6, 8, 2], [10, 6, 5]], [[0, 11, 6], [8, 9, 2], [10, 6, 4]],
-      [[0, 12, 3], [3, 11, 1], [4, 9, 2], [8, 7, 2], [10, 9, 5]], [[0, 10, 3], [3, 8, 1], [4, 6, 2], [8, 8, 2], [10, 10, 2], [12, 13, 3]], [[0, 14, 8], [10, 11, 2], [12, 9, 2]], [[0, 7, 4], [6, 4, 2], [8, 7, 5]],
-    ],
-    pad: { colour: [0, 2, 4, 6], cut: 1500, attack: 0.03, release: 0.15, voices: 3, detune: 0.12, square: 0.4, duck: 0.65, chorus: true },
-    keys: [
-      { play: 'chord', on: { 2: 7, 5: 5, 8: 8, 11: 7, 14: 5 }, over: 16, sound: 'clav', long: 1, gain: 1 },
-      { play: 'run', on: '..5.5..6..5.6.5.', steps: [3, 4, 5, 4, 6, 5, 7], sound: 'pluck', long: 0.8, gain: 0.55 },
-    ],
-    bass: { sound: 'funk', lines: [[[0, 0, 1.6, 9], [2, 7, 1, 7], [4, 0, 1.4, 7], [6, 7, 1, 8], [8, 0, 1.6, 8], [10, 7, 1, 7], [11, 4, 1, 5], [12, 6, 1, 7], [14, 7, 1, 8], [15, 'a', 1, 6], [16, 0, 1.6, 9], [18, 7, 1, 7], [20, 0, 1.4, 7], [22, 7, 1, 8], [24, 0, 1.6, 8], [26, 7, 1, 7], [28, 4, 1, 7], [29, 2, 1, 5], [30, 7, 1, 8], [31, 'a', 1, 6]]] },
-    lead: { sound: 'chip', echo: 3 },
-    kit: 'disco',
-    beat: { form: 'a', a: { k: '7...6...7...6...', p: '5353535353535353', o: '..4...4...4...4.' } },
-    drums: {
-      form: 'aaabaaacaaabaaaf',
-      a: { k: '9...9...9...9...', c: '....9.......9...', h: '5.3.5.3.5.3.5.33', o: '..8...8...8...8.', p: '4344434443444344' },
-      b: { k: '9...9...9...9..6', c: '....9.......9.5.', h: '5.3.5.3.5.3.5.3.', o: '..8...8...8...8.', p: '4344434443444344', i: '.......5..5.....' },
-      c: { k: '9...9...9...9...', c: '....9.......9.67', h: '5.3.5.3.5.......', o: '..8...8...8.....', u: '........6.6.....', m: '...........6....', l: '.............7..' },
-      f: { k: '9...9...9.......', c: '....9.......9...', s: '........6.6.7789', h: '5.3.5...........', o: '..8...8.........' },
-    },
-  },
-  t1: {
-    code: 'T1', name: 'Skyline', style: 'trance', about: 'Big and uplifting: galloping bass, glittering runs, a wall of a lead.',
-    tempo: 138, bars: 16, hold: 2, swing: 0, shift: -1,
-    chords: { nightline: [5, 6, 0, 2, 5, 6, 3, 0], arcadia: [3, 4, 5, 0, 3, 4, 1, 0], saltwind: [3, 1, 5, 2, 3, 4, 1, 0], ember: [5, 1, 0, 2, 5, 1, 3, 0] },
-    tune: [
-      [[0, 9, 3], [3, 9, 3], [6, 12, 6], [12, 11, 4], [16, 9, 6], [22, 7, 2], [24, 9, 7]],
-      [[0, 10, 3], [3, 10, 3], [6, 13, 6], [12, 10, 4], [16, 8, 11], [28, 8, 2], [30, 10, 2]],
-      [[0, 11, 6], [6, 9, 2], [8, 7, 9], [18, 7, 2], [20, 9, 4], [24, 11, 8]],
-      [[0, 13, 6], [6, 11, 2], [8, 9, 10], [20, 11, 4], [24, 9, 4], [28, 6, 4]],
-      [[0, 9, 3], [3, 9, 3], [6, 12, 6], [12, 14, 4], [16, 12, 6], [22, 11, 2], [24, 9, 7]],
-      [[0, 10, 3], [3, 10, 3], [6, 13, 6], [12, 15, 4], [16, 13, 11], [28, 10, 2], [30, 13, 2]],
-      [[0, 14, 6], [6, 12, 2], [8, 10, 9], [18, 10, 2], [20, 12, 4], [24, 14, 8]],
-      [[0, 11, 13], [14, 9, 2], [16, 7, 13]],
-    ],
-    pad: { colour: [0, 2, 4, 7], cut: 2000, attack: 0.04, release: 0.25, voices: 5, detune: 0.2, duck: 0.7 },
-    keys: [{ play: 'run', on: '8465746584657465', steps: [0, 2, 4, 3, 5, 4, 6, 3, 5, 2, 4, 3, 6, 5, 4, 2], sound: 'pluck', long: 0.9, gain: 1 }],
-    bass: { sound: 'offbeat', lines: [[2, 3, 6, 7, 10, 11, 14, 15, 18, 19, 22, 23, 26, 27, 30, 31].map((i) => [i, i % 16 === 15 ? 7 : 0, i % 2 ? 0.8 : 1, i % 2 ? 6 : 9])] },
-    lead: { sound: 'super', echo: 6, harmony: 0.45 },
-    kit: 'trance',
-    beat: { form: 'a', a: { k: '7...7...7...7...', h: '3.5.3.5.3.5.3.54' } },
-    drums: {
-      form: 'aaabaaacaaabaaaf',
-      a: { k: '9...9...9...9...', c: '....8.......8...', h: '6.4.6.4.6.4.6.43', o: '..8...8...8...8.', r: '5...5...5...5...' },
-      b: { k: '9...9...9...9.7.', c: '....8.......8...', h: '6.4.6.4.6.4.6.44', o: '..8...8...8...8.', r: '5...5...5...5...' },
-      c: { k: '9...9...9...9...', c: '....8.......8...', s: '..........5.5678', h: '6.4.6.4.6.4.....', o: '..8...8...8.....', r: '5...5...5...5...' },
-      f: { k: '9...9...9.......', c: '....8.......8...', s: '....4.4.55556789', h: '6.4.6.4.........', o: '..8...8.........' },
-    },
-  },
-  t2: {
-    code: 'T2', name: 'Slow sun', style: 'trance', about: 'Gentle and hypnotic: soft plucks and echoes over a deep groove.',
-    tempo: 124, bars: 16, hold: 2, swing: 0.05, shift: 1,
-    chords: { nightline: [0, 2, 3, 5, 0, 2, 6, 5], arcadia: [0, 2, 1, 3, 5, 0, 4, 3], saltwind: [5, 0, 1, 3, 2, 0, 4, 3], ember: [0, 2, 3, 5, 0, 2, 1, 5] },
-    tune: [
-      [[6, 7, 3], [12, 9, 3], [18, 11, 3], [24, 7, 5]], [[6, 6, 3], [12, 9, 3], [18, 11, 3], [24, 13, 5]], [[6, 12, 3], [12, 10, 3], [18, 7, 3], [24, 10, 7]], [[6, 9, 3], [12, 7, 3], [18, 5, 10]],
-      [[2, 7, 2], [6, 9, 3], [12, 11, 3], [18, 14, 4], [24, 11, 4], [28, 9, 3]], [[2, 9, 2], [6, 11, 3], [12, 13, 3], [18, 11, 4], [24, 9, 7]],
-      [[2, 8, 2], [6, 10, 3], [12, 13, 3], [18, 15, 4], [24, 13, 4], [28, 10, 3]], [[0, 12, 8], [10, 9, 2], [12, 7, 3], [18, 9, 11]],
-    ],
-    pad: { colour: [0, 2, 4, 6, 8], cut: 1700, attack: 0.25, release: 0.5, voices: 4, detune: 0.15, duck: 0.45 },
-    keys: [
-      { play: 'run', on: '7.57.57.57.57.65', steps: [0, 3, 2, 4, 5, 3, 4, 2, 6], sound: 'soft', long: 1.4, gain: 1 },
-      { play: 'chord', on: { 3: 6, 14: 5, 19: 6 }, over: 32, sound: 'piano', long: 3, gain: 0.6 },
-    ],
-    bass: { sound: 'warm', lines: [[[2, 0, 2, 9], [6, 0, 1.5, 6], [7, 0, 2.4, 8], [11, 4, 1, 6], [14, 0, 2, 8], [18, 0, 2, 9], [22, 0, 1.5, 6], [23, 7, 1.4, 7], [26, 4, 2, 7], [30, 'a', 2, 7]]] },
-    lead: { sound: 'drop', echo: 3 },
-    kit: 'disco',
-    beat: { form: 'a', a: { k: '7...7...7...7...', p: '3.5.3.5.3.5.3.54' } },
-    drums: {
-      form: 'aaabaaacaaabaaaf',
-      a: { k: '9...9...9...9...', c: '....7.......7...', h: '4353435343534353', o: '..6...6...6...6.', i: '...5......5.....' },
-      b: { k: '9...9...9...9...', c: '....7.......7..4', h: '4353435343534353', o: '..6...6...6...6.', i: '...5..4...5..5..' },
-      c: { k: '9...9...9...9..5', c: '....7.......7...', h: '435343534353....', o: '..6...6...6.....', i: '...5......5.....', m: '............5.5.', l: '...............6' },
-      f: { k: '9...9...9.......', c: '....7.......7...', h: '43534353........', o: '..6...6.........', i: '...5..5..5..5.5.', m: '........5..5....', l: '..............66' },
-    },
-  },
-  t3: {
-    code: 'T3', name: 'Acid run', style: 'trance', about: 'Fast and driving: rolling bass, a squelching acid line, stuttered hooks.',
-    tempo: 142, bars: 16, hold: 2, swing: 0, shift: -4,
-    chords: { nightline: [0, 0, 5, 6, 0, 0, 3, 6], arcadia: [0, 0, 3, 4, 5, 5, 1, 4], saltwind: [5, 5, 3, 4, 0, 0, 3, 4], ember: [0, 0, 1, 6, 0, 0, 5, 1] },
-    tune: [
-      [[0, 7, 1], [2, 7, 1], [3, 7, 1], [6, 7, 1], [8, 9, 1], [10, 9, 1], [11, 9, 1], [14, 7, 2], [16, 11, 8], [26, 9, 2], [28, 7, 3]],
-      [[0, 7, 1], [2, 7, 1], [3, 7, 1], [6, 7, 1], [8, 4, 1], [10, 4, 1], [11, 4, 1], [14, 6, 2], [16, 7, 11]],
-      [[0, 9, 1], [2, 9, 1], [3, 9, 1], [6, 9, 1], [8, 12, 1], [10, 12, 1], [11, 12, 1], [14, 9, 2], [16, 7, 8], [26, 5, 2], [28, 7, 3]],
-      [[0, 8, 1], [2, 8, 1], [3, 8, 1], [6, 8, 1], [8, 10, 1], [10, 10, 1], [11, 10, 1], [14, 8, 2], [16, 6, 6], [24, 8, 3], [28, 10, 3]],
-      [[0, 11, 1], [2, 11, 1], [3, 11, 1], [6, 11, 1], [8, 14, 1], [10, 14, 1], [11, 14, 1], [14, 11, 2], [16, 9, 8], [26, 7, 2], [28, 9, 3]],
-      [[0, 11, 1], [2, 11, 1], [3, 11, 1], [6, 11, 1], [8, 9, 1], [10, 9, 1], [11, 9, 1], [14, 8, 2], [16, 7, 13]],
-      [[0, 10, 1], [2, 10, 1], [3, 10, 1], [6, 10, 1], [8, 12, 1], [10, 12, 1], [11, 12, 1], [14, 14, 2], [16, 12, 8], [26, 10, 2], [28, 7, 3]],
-      [[0, 10, 2], [3, 10, 2], [6, 13, 2], [9, 13, 2], [12, 15, 2], [14, 13, 2], [16, 10, 1], [18, 10, 1], [20, 10, 1], [22, 10, 1], [24, 13, 1], [26, 13, 1], [28, 13, 1], [30, 15, 1]],
-    ],
-    pad: { colour: [0, 4, 7, 2], cut: 1400, attack: 0.02, release: 0.12, voices: 5, detune: 0.18, duck: 0.6, gate: '9.89.8.99.89.898' },
-    keys: [{ play: 'acid', on: '95.8.49.79.5.849', steps: [0, 7, 0, 0, 10, 0, 7, 0, 3, 0, 12, 0, 7, 0, 5, 0], slide: '..1...1...1....1', gain: 1 }],
-    bass: { sound: 'offbeat', lines: [Array.from({ length: 32 }, (_, i) => [i, 0, 0.75, [0, 7, 9, 7][i % 4]]).filter((n) => n[3])] },
-    lead: { sound: 'laser', echo: 3 },
-    kit: 'trance',
-    beat: { form: 'a', a: { k: '7...7...7...7...', h: '.35..35..35..354' } },
-    drums: {
-      form: 'aaabaaacaaabaaaf',
-      a: { k: '9...9...9...9...', c: '....7.......7...', h: '5636563656365636', o: '..8...8...8...8.' },
-      b: { k: '9...9...9...9...', c: '....7.......7..5', h: '5636563656365636', o: '..8...8...8...8.', i: '..5..5..5..5..5.' },
-      c: { k: '9...9...9...9..7', c: '....7.......7...', s: '........4.5.6.78', h: '56365636563.....', o: '..8...8...8.....' },
-      f: { k: '9...9...9...9.9.', c: '....7.......7...', s: '4.4.5.5.55667789', h: '56365636........', o: '..8...8.........' },
-    },
-  },
-};
-
-// Names from before there were several pieces in each style.
-const OLD = { liquid: 'l1', synthwave: 's1', trance: 't1' };
-const piece = (id) => STYLES[id] ?? STYLES[OLD[id]];
 
 const TAU = Math.PI * 2;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 const stereo = (n) => [new Float32Array(n), new Float32Array(n)];
+const mod = (a, n) => ((a % n) + n) % n;
 
-// Small deterministic noise, so a piece always comes out the same.
+// Small deterministic noise, so a section always comes out the same.
 function noise(seed) {
-  let x = seed * 2654435761 || 1;
-  return () => {
+  let x = Math.imul(seed + 1, 2654435761) || 1;
+  const next = () => {
     x ^= x << 13;
     x ^= x >>> 17;
     x ^= x << 5;
     return (x | 0) / 2147483648;
   };
+  for (let i = 0; i < 4; i++) next();
+  return next;
+}
+const hash = (text) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+
+// ---- The score --------------------------------------------------------------
+
+/** Every section of a set in order: { chapter, code, name, first, bright, next, chords, parts, shift }. */
+export function sections(style) {
+  const set = SETS[style];
+  set.list ??= set.chapters.flatMap((c, k) => c.rows.map(([bright, chords, parts], row) => ({
+    chapter: k, code: `${set.code}-${k + 1}`, name: c.name, first: !row, bright, chords: CHORDS[chords], shift: c.shift,
+    parts: parts.split(' ').map((p) => p.split(':')).map(([name, loud = 1]) => [name, +loud]),
+  })));
+  return set.list;
 }
 
-// ---- Harmony ----------------------------------------------------------------
+/** Seconds: a sixteenth, a bar, a section, and the whole set. */
+export function timing(style) {
+  const step = 60 / SETS[style].tempo / 4;
+  return { step, bar: step * 16, section: step * 16 * BARS, set: step * 16 * BARS * sections(style).length };
+}
 
-/** A piece in a world: its clock, its chords laid out for the hands, and its tune fitted to them. */
-export function score(id, world) {
-  const p = piece(id);
+/** One section in one world: its clock, its chords laid out for the hands, its tune and its high voice. */
+export function score(style, index, world) {
+  const set = SETS[style];
+  const list = sections(style);
+  const row = list[index];
   const w = WORLDS[world] ?? WORLDS.arcadia;
-  const step = (60 / p.tempo / 4) * RATE;
-  const steps = p.bars * 16;
-  const size = Math.round(step * steps);
-  const root = w.root + p.shift;
-  const pitch = (degree) => root + w.scale[((degree % 7) + 7) % 7] + 12 * Math.floor(degree / 7);
-  const chords = p.chords[world] ?? p.chords.arcadia;
-  const long = p.hold * 16;
-  const chordAt = (i) => chords[Math.floor((((i % steps) + steps) % steps) / long) % chords.length];
-  const at = (i) => Math.round((i + (i % 2 === 1 ? p.swing : 0)) * step);
-
-  const tune = [];
-  p.tune.forEach((cell, c) => {
-    const d = chords[c % chords.length];
-    for (const [i, degree, n] of cell) {
-      const strong = i % 4 === 0 || n >= 4;
-      const before = tune.at(-1)?.degree ?? degree;
-      let best = degree;
-      if (strong && !fits(degree)) best = [degree - 1, degree + 1, degree - 2, degree + 2].filter(fits).sort((a, b) => Math.abs(a - degree) - Math.abs(b - degree) || Math.abs(a - before) - Math.abs(b - before))[0];
-      tune.push({ i: c * long + i, degree: best, note: pitch(best), n, strong, chord: c });
-      function fits(x) {
-        const up = (((x - d) % 7) + 7) % 7;
-        // Sevenths may sit over a chord as colour, but not where they would rub.
-        return up === 0 || up === 2 || up === 4 || (up === 6 && (pitch(d + 7) - pitch(d + 6) === 2 || p.style === 'liquid'));
-      }
-    }
+  const step = (60 / set.tempo / 4) * RATE;
+  const steps = BARS * 16;
+  const long = Math.round(step * steps);
+  const size = Math.round(long + TAIL * RATE);
+  const root = w.root + set.shift + row.shift;
+  const pitch = (degree) => root + w.scale[mod(degree, 7)] + 12 * Math.floor(degree / 7);
+  const chordsOf = (r) => r.chords.map((d) => w.chords[d]);
+  const chords = chordsOf(row);
+  const share = steps / chords.length;
+  const chordAt = (i) => chords[Math.floor(mod(i, steps) / share)];
+  const at = (i) => Math.round((i + (i % 2 === 1 ? set.swing : 0)) * step);
+  // Chords that stay are held, not struck again.
+  const spans = [];
+  chords.forEach((d, c) => {
+    if (spans.at(-1)?.d === d) spans.at(-1).n += share;
+    else spans.push({ d, i: c * share, n: share });
   });
 
-  // Each chord is laid out near the last, so the voices move by small steps.
-  let last = null;
-  const lay = (c) => {
-    const d = chords[c];
-    const strong = tune.filter((t) => t.chord === c && t.strong).map((t) => t.note);
-    const notes = p.pad.colour.map((up) => ({ up, note: pitch(d + up) })).filter(({ up, note }) => {
-      if (up !== 6 && up !== 8) return true;
-      if (up === 8 && note - pitch(d + 7) === 1) return false; // a ninth only a semitone up would grate
-      return !strong.some((m) => [1, 11].includes((((m - note) % 12) + 12) % 12));
-    }).map((x) => x.note);
-    let options = [[]];
-    for (const n of notes) {
-      const places = [];
-      for (let q = ((n % 12) + 12) % 12; q < 76; q += 12) if (q >= 52) places.push(q);
-      options = options.flatMap((o) => places.filter((q) => !o.includes(q)).map((q) => [...o, q]));
-    }
-    let best = null;
-    let least = Infinity;
-    for (const o of options) {
-      o.sort((a, b) => a - b);
-      let cost = 0;
-      for (let j = 0; j < o.length; j++) {
-        cost += Math.abs(o[j] - (last?.[Math.min(j, last.length - 1)] ?? 57 + j * 4)) + Math.abs(o[j] - 64) * 0.12;
-        if (j) cost += o[j] - o[j - 1] === 1 ? 30 : o[j] - o[j - 1] === 2 ? 3 : o[j] - o[j - 1] > 9 ? 6 : 0;
+  const inChord = (degree, d) => [0, 2, 4].includes(mod(degree - d, 7));
+  // Sevenths may sit over a chord as colour, but not where they would rub.
+  const fits = (x, d) => inChord(x, d) || (mod(x - d, 7) === 6 && pitch(d + 7) - pitch(d + 6) === 2);
+  const tunes = row.parts.filter(([name]) => set.parts[name].tune).map(([name, loud]) => {
+    // A tune that has been heard before comes back a little different.
+    const before = list.slice(0, index).filter((r) => r.parts.some((p) => p[0] === name)).length;
+    const rnd = noise(hash(name) + before);
+    const notes = [];
+    for (const [i, degree, n] of set.parts[name].tune) {
+      const last = notes.at(-1);
+      if (before && last && i % 16 && rnd() > 0.45) {
+        last.n = Math.min(i + n - last.i, last.n + 6); // the note before is held instead
+        continue;
       }
-      if (cost < least) [best, least] = [o, cost];
+      const d = chordAt(i);
+      const strong = i % 4 === 0 || n >= 4;
+      let best = degree;
+      if (strong && !fits(degree, d)) best = [-1, 1, -2, 2].map((x) => degree + x).filter((x) => fits(x, d)).sort((a, b) => Math.abs(a - degree) - Math.abs(b - degree) || Math.abs(a - (last?.degree ?? degree)) - Math.abs(b - (last?.degree ?? degree)))[0];
+      notes.push({ i, degree: best, note: pitch(best), n, strong, d });
     }
-    return (last = best);
+    // Kept out of the shrill octave.
+    const mean = notes.reduce((a, t) => a + t.note, 0) / notes.length;
+    if (mean > 77) for (const t of notes) t.note -= 12;
+    return { name, loud, notes, sound: set.parts[name].sound };
+  });
+
+  // The high voice moves by the smallest step to a note of each new chord.
+  let high = 74;
+  const lift = spans.map(({ d, i, n }) => {
+    const near = [];
+    for (let x = -7; x < 21; x++) if (inChord(x, d) && pitch(x) >= 69 && pitch(x) <= 81) near.push(x);
+    const top = near.sort((a, b) => Math.abs(pitch(a) - high) - Math.abs(pitch(b) - high) || pitch(b) - pitch(a))[0];
+    high = pitch(top);
+    let under = top - 2;
+    while (!inChord(under, d)) under--;
+    return { i, n, d, notes: [high, pitch(under)] };
+  });
+
+  /** Lays chords out so that each is near the last and the voices move by small steps. */
+  const lay = (colour, low = 52) => {
+    let last = null;
+    const one = (r, d, i, n) => {
+      const strong = r === row ? tunes.flatMap((t) => t.notes).filter((t) => t.strong && t.i < i + n && t.i + t.n > i).map((t) => t.note) : [];
+      const notes = colour.filter((up) => {
+        if (up !== 6 && up !== 8) return true;
+        const note = pitch(d + up);
+        if (note - pitch(d + 7) === (up === 8 ? 1 : -1)) return false; // only a semitone from the root: it would grate
+        return !strong.some((m) => [1, 11].includes(mod(m - note, 12)));
+      }).map((up) => pitch(d + up));
+      let options = [[]];
+      for (const x of new Set(notes.map((x) => mod(x, 12)))) {
+        const places = [];
+        for (let q = x; q < low + 24; q += 12) if (q >= low) places.push(q);
+        options = options.flatMap((o) => places.map((q) => [...o, q]));
+      }
+      let best = null;
+      let least = Infinity;
+      for (const o of options) {
+        o.sort((a, b) => a - b);
+        let cost = 0;
+        for (let j = 0; j < o.length; j++) {
+          cost += Math.abs(o[j] - (last?.[Math.min(j, last.length - 1)] ?? low + 5 + j * 4)) + Math.abs(o[j] - low - 12) * 0.12;
+          if (j) cost += o[j] - o[j - 1] === 1 ? 30 : o[j] - o[j - 1] === 2 ? 3 : o[j] - o[j - 1] > 9 ? 6 : 0;
+        }
+        if (cost < least) [best, least] = [o, cost];
+      }
+      return (last = best);
+    };
+    const earlier = list[mod(index - 1, list.length)];
+    if (earlier.shift === row.shift) chordsOf(earlier).forEach((d) => one(earlier, d));
+    return spans.map((s) => one(row, s.d, s.i, s.n));
   };
-  chords.forEach((_, c) => lay(c)); // once round, so the end leads back to the start
-  const voiced = chords.map((_, c) => lay(c));
-  const chordNo = (i) => Math.floor(i / long) % chords.length;
-  const triad = (i) => [0, 2, 4].map((up) => {
-    let n = pitch(chordAt(i) + up);
+  const triad = (d) => [0, 2, 4].map((up) => {
+    let n = pitch(d + up);
     while (n > 69) n -= 12;
     while (n < 58) n += 12;
     return n;
   }).sort((a, b) => a - b);
   /** The notes of a chord as an endless ladder, for runs. */
-  const ladder = (i, k) => triad(i)[k % 3] + 12 * Math.floor(k / 3);
+  const ladder = (i, k) => triad(chordAt(i))[mod(k, 3)] + 12 * Math.floor(k / 3);
   const kicks = [];
-  p.drums.form.split('').forEach((name, b) => [...(p.drums[name].k ?? '')].forEach((c, k) => c !== '.' && kicks.push(b * 16 + k)));
-  return { ...p, w, world, step, steps, size, long, at, pitch, chordAt, chordNo, voiced, ladder, tune, kicks };
+  for (const [name] of row.parts) {
+    const { k } = set.parts[name];
+    if (k) for (let b = 0; b < BARS; b++) [...k[b % k.length]].forEach((c, i) => c !== '.' && kicks.push(b * 16 + i));
+  }
+  const b0 = row.bright;
+  const b1 = list[(index + 1) % list.length].bright;
+  /** Filters open and close slowly over the whole set, so held sounds stay alive. */
+  const sweep = (n) => 2 ** ((b0 + (b1 - b0) * Math.min(1, n / long) - 0.5) * 2.4);
+  return { ...row, set, w, world, index, step, steps, long, size, at, pitch, chordAt, spans, tunes, lift, lay, ladder, kicks, sweep };
 }
 
 // ---- Sound ------------------------------------------------------------------
 
+// Sines read from a table, as so many are needed.
+const WAVE = Float32Array.from({ length: 4097 }, (_, i) => Math.sin((TAU * i) / 4096));
+function sine(turns) {
+  const x = (turns - Math.floor(turns)) * 4096;
+  const k = x | 0;
+  return WAVE[k] + (WAVE[k + 1] - WAVE[k]) * (x - k);
+}
+
 let [TL, TR] = stereo(RATE * 12);
 
 /**
- * Adds one note to a stereo pair, wrapping round the end of the loop.
+ * Adds a note, or a chord through one filter, to a stereo pair, leaving off what runs past its end.
  * voices: detuned saws. square: mix towards a pulse of that width. cut: filter in Hz,
- * opened by env over fall seconds. sweep: slow filter movement by place in the loop.
+ * opened by env over fall seconds. sweep: slow filter movement by place in the section.
  */
 function voice([L, R], from, long, note, o) {
   const {
     gain = 0.3, voices = 1, detune = 0.1, wide = 0.7, square = 0, width = 0.5, tri = 0,
     attack = 0.004, decay = 0.4, sustain = 0.8, release = 0.05, cut = 2000, env = 0, fall = 0.15,
-    res = 0.2, poles = 2, drive = 0, sub = 0, vibrato = 0, glide = 0, before = note, sweep = null, track = 0.35, seed = 0,
+    res = 0.2, drive = 0, sub = 0, vibrato = 0, glide = 0, before, sweep = null, track = 0.35, seed = 0,
   } = o;
   const size = L.length;
   long = Math.round(long);
-  const total = Math.round(long + release * 5.5 * RATE);
+  const total = Math.min(size - from, Math.round(long + release * 5 * RATE));
+  if (total <= 0) return;
   if (total > TL.length) [TL, TR] = stereo(total);
+  const notes = [].concat(note);
   const mono = voices === 1 || !wide;
   TL.fill(0, 0, total);
   if (!mono) TR.fill(0, 0, total);
-  const f = hz(note) / RATE;
   const scale = gain / Math.sqrt(voices);
-  for (let v = 0; v < voices; v++) {
+  const moves = vibrato > 0 || (glide > 0 && before !== undefined && before !== note);
+  for (let u = 0; u < notes.length * voices; u++) {
+    const v = u % voices;
+    const f = hz(notes[(u - v) / voices]) / RATE;
     const x = voices === 1 ? 0 : (v / (voices - 1)) * 2 - 1;
     const base = f * 2 ** ((x * detune) / 12);
     const [gl, gr] = mono ? [1, 0] : [Math.sqrt(0.5 - x * wide * 0.5) * 1.3, Math.sqrt(0.5 + x * wide * 0.5) * 1.3];
-    let p = (v * 0.618034 + note * 0.137 + seed * 0.293) % 1;
+    let p = (v * 0.618034 + f * 977 + seed * 0.293) % 1;
     let dt = base;
     let low = 0;
+    // The corners are rounded off, which keeps high notes clean.
+    if (!square && !tri && !moves) {
+      for (let i = 0; i < total; i++) {
+        p += dt;
+        if (p >= 1) p -= 1;
+        let y = 2 * p - 1;
+        if (p < dt) {
+          const t = p / dt;
+          y -= t + t - t * t - 1;
+        } else if (p > 1 - dt) {
+          const t = (p - 1) / dt;
+          y -= t * t + t + t + 1;
+        }
+        TL[i] += y * gl;
+        if (!mono) TR[i] += y * gr;
+      }
+      continue;
+    }
     for (let i = 0; i < total; i++) {
-      if ((i & 31) === 0) {
+      if (moves && (i & 31) === 0) {
         const t = i / RATE;
         dt = base;
-        if (glide && before !== note) dt *= 2 ** (((before - note) * Math.exp(-t / glide)) / 12);
+        if (glide && before !== undefined) dt *= 2 ** (((before - note) * Math.exp(-t / glide)) / 12);
         if (vibrato && t > 0.18) dt *= 1 + vibrato * Math.min(1, (t - 0.18) / 0.3) * Math.sin(TAU * 5.3 * t);
       }
       p += dt;
       if (p >= 1) p -= 1;
-      // A sawtooth with its corner rounded off, which keeps high notes clean.
       let y = 2 * p - 1;
       if (p < dt) {
         const t = p / dt;
@@ -463,17 +278,20 @@ function voice([L, R], from, long, note, o) {
     }
   }
   const k = 2 - 2 * res;
-  const key = 2 ** (((note - 60) / 12) * track);
-  let [a1, a2, b1, b2, d1, d2, e1, e2] = [0, 0, 0, 0, 0, 0, 0, 0];
+  const middle = notes.reduce((a, x) => a + x, 0) / notes.length;
+  const key = 2 ** (((middle - 60) / 12) * track);
+  const f = hz(notes[0]) / RATE;
+  let [a1, a2, b1, b2] = [0, 0, 0, 0];
   let [g, c1, c2, amp, phase] = [0, 0, 0, 0, 0];
   const up = Math.exp(-1 / (release * RATE));
   let tail = 1;
   const warm = 1 + drive * 4;
+  const cool = 1 / Math.sqrt(warm);
   for (let i = 0; i < total; i++) {
-    if ((i & 15) === 0) {
+    if ((i & 31) === 0) {
       const t = i / RATE;
       let c = (cut + env * Math.exp(-t / fall)) * key;
-      if (sweep) c *= sweep((from + i) % size);
+      if (sweep) c *= sweep(from + i);
       g = Math.tan(Math.PI * Math.min(0.46, c / RATE));
       c1 = 1 / (1 + g * (g + k));
       c2 = g * c1;
@@ -488,14 +306,6 @@ function voice([L, R], from, long, note, o) {
     a1 = 2 * v1 - a1;
     a2 = 2 * v2 - a2;
     l = v2;
-    if (poles === 4) {
-      v3 = l - d2;
-      v1 = c1 * d1 + c2 * v3;
-      v2 = d2 + g * v1;
-      d1 = 2 * v1 - d1;
-      d2 = 2 * v2 - d2;
-      l = v2;
-    }
     let r = l;
     if (!mono) {
       r = TR[i];
@@ -505,37 +315,21 @@ function voice([L, R], from, long, note, o) {
       b1 = 2 * v1 - b1;
       b2 = 2 * v2 - b2;
       r = v2;
-      if (poles === 4) {
-        v3 = r - e2;
-        v1 = c1 * e1 + c2 * v3;
-        v2 = e2 + g * v1;
-        e1 = 2 * v1 - e1;
-        e2 = 2 * v2 - e2;
-        r = v2;
-      }
     }
     if (drive) {
-      l = Math.tanh(l * warm) / Math.sqrt(warm);
-      r = mono ? l : Math.tanh(r * warm) / Math.sqrt(warm);
+      l = Math.tanh(l * warm) * cool;
+      r = mono ? l : Math.tanh(r * warm) * cool;
     }
     if (sub) {
       phase += f;
-      const x = Math.sin(TAU * phase) * sub;
+      const x = sine(phase) * sub;
       l += x;
       r += x;
     }
-    const n = (from + i) % size;
+    const n = from + i;
     L[n] += l * e;
     R[n] += r * e;
   }
-}
-
-// Sines read from a table, as the struck sounds need so many.
-const WAVE = Float32Array.from({ length: 4097 }, (_, i) => Math.sin((TAU * i) / 4096));
-function sine(turns) {
-  const x = (turns - Math.floor(turns)) * 4096;
-  const k = x | 0;
-  return WAVE[k] + (WAVE[k + 1] - WAVE[k]) * (x - k);
 }
 
 /** Struck tones, one sine bending another: electric piano, glass, harp and bells. */
@@ -543,8 +337,7 @@ function strike([L, R], from, note, { gain, ratio = 1, index = 1.2, bite = 0.12,
   const f = hz(note) / RATE;
   index /= TAU;
   decay *= 2 ** ((60 - note) / 40);
-  const total = Math.round(Math.min(decay * 5 * RATE, long + 0.4 * RATE));
-  const size = L.length;
+  const total = Math.round(Math.min(decay * 5 * RATE, long + 0.4 * RATE, L.length - from));
   const gl = gain * Math.cos(((pan + 1) * Math.PI) / 4) * 1.3;
   const gr = gain * Math.sin(((pan + 1) * Math.PI) / 4) * 1.3;
   const fall = Math.exp(-1 / (decay * RATE));
@@ -557,13 +350,13 @@ function strike([L, R], from, note, { gain, ratio = 1, index = 1.2, bite = 0.12,
     let x = sine(f * i + index * (0.25 + 0.75 * m) * sine(f * ratio * i));
     if (tine) x += tine * m * sine(f * 7.02 * i);
     x *= e * Math.min(1, i / 40) * Math.min(1, (total - i) / 400);
-    const n = (from + i) % size;
+    const n = from + i;
     L[n] += x * gl;
     R[n] += x * gr;
   }
 }
 
-/** Standard two-pole filters, run a little before the loop so the seam is clean. */
+/** Standard two-pole filters. */
 function filter(c, type, f, { q = 0.707, db = 0 } = {}) {
   const w = (TAU * f) / RATE;
   const cos = Math.cos(w);
@@ -582,14 +375,14 @@ function filter(c, type, f, { q = 0.707, db = 0 } = {}) {
   const [b0, b1, b2, a1, a2] = [b[0], b[1], b[2], b[4], b[5]].map((x) => x / b[3]);
   let [x1, x2, y1, y2] = [0, 0, 0, 0];
   const n = c.length;
-  for (let i = n > 9000 ? -8000 : 0; i < n; i++) {
-    const x = c[i < 0 ? i + n : i];
+  for (let i = 0; i < n; i++) {
+    const x = c[i];
     const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
     x2 = x1;
     x1 = x;
     y2 = y1;
     y1 = y;
-    if (i >= 0) c[i] = y;
+    c[i] = y;
   }
   return c;
 }
@@ -601,92 +394,76 @@ function echo([L, R], time, amount, feedback = 0.42) {
   const d = Math.round(time);
   const [dl, dr] = stereo(d);
   const [ol, or] = [L.slice(), R.slice()];
-  const start = -Math.min(size, d * 8);
   let [sl, sr, hl, hr] = [0, 0, 0, 0];
-  for (let i = start, k = 0; i < size; i++, k = k + 1 === d ? 0 : k + 1) {
-    const n = i < 0 ? i + size : i;
+  for (let i = 0, k = 0; i < size; i++, k = k + 1 === d ? 0 : k + 1) {
     sl += (dl[k] - sl) * 0.5;
     sr += (dr[k] - sr) * 0.5;
     hl += (sl - hl) * 0.05;
     hr += (sr - hr) * 0.05;
     const [a, b] = [sl - hl, sr - hr];
-    dl[k] = ol[n] * 0.8 + or[n] * 0.2 + b * feedback;
-    dr[k] = or[n] * 0.25 + a * feedback;
-    if (i >= 0) {
-      L[n] += a * amount;
-      R[n] += b * amount;
-    }
+    dl[k] = ol[i] * 0.8 + or[i] * 0.2 + b * feedback;
+    dr[k] = or[i] * 0.25 + a * feedback;
+    L[i] += a * amount;
+    R[i] += b * amount;
   }
 }
+
+const LINES = [1031, 1327, 1523, 1789, 2053, 2311, 2617, 2917];
+const STARTS = LINES.map((_, j) => LINES.slice(0, j).reduce((x, n) => x + n, 0));
 
 /** A hall: eight delays feeding each other. time: how long it rings, in seconds. */
 function hall([L, R], time, wet, { early = 0.018, damp = 0.35, low = 0.02 } = {}) {
   const size = L.length;
-  const sizes = [1031, 1327, 1523, 1789, 2053, 2311, 2617, 2917];
-  const lines = sizes.map((n) => new Float32Array(n));
-  const at = new Int32Array(8);
-  const back = sizes.map((n) => 10 ** ((-3 * n) / (time * RATE)));
-  const dull = new Float32Array(8);
+  const line = new Float32Array(LINES.reduce((x, n) => x + n, 0));
+  const at = Int32Array.from(STARTS);
+  const ends = Int32Array.from(STARTS, (x, j) => x + LINES[j]);
+  const back = Float64Array.from(LINES, (n) => 10 ** ((-3 * n) / (time * RATE)));
+  const dull = new Float64Array(8);
+  const y = new Float64Array(8);
   const [al, ar] = stereo(211);
   const [bl, br] = stereo(343);
-  let [ka, kb] = [0, 0];
   const pre = Math.round(early * RATE);
   const [ol, or] = [L.slice(), R.slice()];
-  let [cl, cr] = [0, 0];
-  const y = new Float32Array(8);
-  for (let i = -Math.min(size, Math.round(time * RATE)); i < size; i++) {
-    const n = (i - pre + size * 2) % size;
+  const soak = 1 - damp;
+  let [ka, kb, cl, cr] = [0, 0, 0, 0];
+  for (let i = pre; i < size; i++) {
+    const n = i - pre;
     // Little bass goes in, so the hall stays clear.
     cl += (ol[n] - cl) * low;
     cr += (or[n] - cr) * low;
-    let a = ol[n] - cl;
-    let b = or[n] - cr;
     // Smeared first, so no single echo stands out.
     let u = al[ka];
     let v = ar[ka];
-    al[ka] = a + u * 0.6;
-    ar[ka] = b + v * 0.6;
-    a = u - al[ka] * 0.6;
-    b = v - ar[ka] * 0.6;
+    let a = ol[n] - cl + u * 0.6;
+    let b = or[n] - cr + v * 0.6;
+    al[ka] = a;
+    ar[ka] = b;
     if (++ka === 211) ka = 0;
+    a = u - a * 0.6;
+    b = v - b * 0.6;
     u = bl[kb];
     v = br[kb];
-    bl[kb] = a + u * 0.6;
-    br[kb] = b + v * 0.6;
-    a = u - bl[kb] * 0.6;
-    b = v - br[kb] * 0.6;
+    const c = a + u * 0.6;
+    const d = b + v * 0.6;
+    bl[kb] = c;
+    br[kb] = d;
     if (++kb === 343) kb = 0;
+    a = u - c * 0.6;
+    b = v - d * 0.6;
     let sum = 0;
     for (let j = 0; j < 8; j++) {
-      dull[j] += (lines[j][at[j]] - dull[j]) * (1 - damp);
-      sum += y[j] = dull[j] * back[j];
+      const x = dull[j] + (line[at[j]] - dull[j]) * soak;
+      dull[j] = x;
+      sum += y[j] = x * back[j];
     }
     sum *= 0.25;
     for (let j = 0; j < 8; j++) {
-      lines[j][at[j]] = y[j] - sum + (j & 1 ? b : a);
-      if (++at[j] === sizes[j]) at[j] = 0;
+      line[at[j]] = y[j] - sum + (j & 1 ? b : a);
+      if (++at[j] === ends[j]) at[j] = STARTS[j];
     }
-    if (i >= 0) {
-      L[i] += (y[0] - y[2] + y[4] - y[6]) * wet * 0.5;
-      R[i] += (y[1] - y[3] + y[5] - y[7]) * wet * 0.5;
-    }
+    L[i] += (y[0] - y[2] + y[4] - y[6]) * wet * 0.5;
+    R[i] += (y[1] - y[3] + y[5] - y[7]) * wet * 0.5;
   }
-}
-
-/** Two slowly moving copies, for the wide sound of old synthesizers. */
-function chorus([L, R]) {
-  const size = L.length;
-  const turns = Math.round((size / RATE) * 0.6);
-  [L, R].forEach((c, side) => {
-    const old = c.slice();
-    for (let i = 0; i < size; i++) {
-      const d = 260 + 95 * Math.sin((TAU * turns * i) / size + side * Math.PI);
-      const k = Math.floor(d);
-      const u = d - k;
-      const a = old[(i - k + size) % size];
-      c[i] = 0.75 * old[i] + 0.6 * (a + (old[(i - k - 1 + size) % size] - a) * u);
-    }
-  });
 }
 
 /** Spreads a stereo pair wider, leaving the middle alone. */
@@ -696,22 +473,6 @@ function widen([L, R], by) {
     L[i] += side;
     R[i] -= side;
   }
-}
-
-/** Dips the sound at every kick, which gives dance music its breathing. */
-function duck(channels, s, depth, long) {
-  if (!depth) return;
-  const e = new Float32Array(s.size).fill(1);
-  const total = long * RATE;
-  for (const k of s.kicks) {
-    const from = s.at(k);
-    for (let i = -50; i < total; i++) {
-      const u = i / total;
-      const n = (from + i + s.size) % s.size;
-      e[n] = Math.min(e[n], i < 0 ? 1 - depth * (1 + i / 50) : 1 - depth * (1 - u) * (1 - u * u));
-    }
-  }
-  for (const c of channels) for (let i = 0; i < s.size; i++) c[i] *= e[i];
 }
 
 /** Soft limiting: louder without harsh corners. */
@@ -730,19 +491,10 @@ export function loudness(channels) {
   return -0.691 + 10 * Math.log10((sum * (channels.length === 1 ? 2 : 1)) / channels[0].length + 1e-12);
 }
 
-function level(channels, to) {
-  const k = 10 ** ((to - loudness(channels)) / 20);
-  for (const c of channels) for (let i = 0; i < c.length; i++) c[i] *= k;
-  return channels;
-}
-
 // ---- The drum kit -----------------------------------------------------------
 
 const KITS = {
-  break: { kick: [210, 54, 0.085, 1.9], snare: [205, 0.075, 0.09], hat: 0.022 },
-  half: { kick: [170, 46, 0.17, 1.8], snare: [178, 0.13, 0.2], hat: 0.03 },
   gated: { kick: [165, 50, 0.13, 1.8], snare: [182, 0.1, 0.12], hat: 0.028, gate: 0.24 },
-  disco: { kick: [190, 51, 0.11, 1.9], snare: [200, 0.08, 0.1], hat: 0.026, top: 1.7 },
   trance: { kick: [230, 48, 0.125, 2.3], snare: [210, 0.07, 0.11], hat: 0.024, top: 1.6 },
 };
 
@@ -786,360 +538,389 @@ function kit(name, w) {
   const { top = 1 } = k;
   // [sounds, loudness, side]
   return {
-    k: [[kick], 1, 0], s: [[snare], 0.72, 0.03], g: [[ghost], 0.75, 0.08], c: [w.soft || name === 'half' ? [clap] : [make(0.5, (t, i) => clap[i] * 0.9 + 0.35 * snare[i])], 0.8 * Math.sqrt(top), -0.06],
+    k: [[kick], 1, 0], s: [[snare], 0.72, 0.03], g: [[ghost], 0.75, 0.08], c: [w.soft ? [clap] : [make(0.5, (t, i) => clap[i] * 0.9 + 0.35 * snare[i])], 0.8 * Math.sqrt(top), -0.06],
     h: [hats, 0.34 * top, 0.3], o: [[open], 0.42 * top, -0.25], r: [[ride], 0.3 * top, -0.4], p: [shakers, 0.4 * top, -0.35], i: [[rim], 0.36, 0.35],
     u: [[tom(196)], 0.6, 0.45], m: [[tom(146)], 0.65, 0], l: [[tom(104)], 0.75, -0.45], x: [[crash], 0.36, 0.1],
   };
 }
 
-/** Plays a pattern, never quite the same twice. Returns [everything else, kick]. */
-function drum(s, part, seed) {
-  const rnd = noise(seed);
-  const sounds = (s.sounds ??= kit(s.kit, s.w));
-  const rest = stereo(s.size);
-  const low = new Float32Array(s.size);
-  const play = (key, i, hard, late = 0) => {
-    const [list, loud, pan] = sounds[key];
-    const c = list[Math.floor(Math.abs(rnd()) * list.length) % list.length];
-    const from = s.at(i) + Math.round(late * RATE) + s.size;
-    const v = loud * (hard / 9) ** 1.5 * (key === 'k' ? 1 : 1 + rnd() * 0.13);
-    if (key === 'k') {
-      for (let j = 0; j < c.length; j++) low[(from + j) % s.size] += c[j] * v;
-      return;
-    }
-    const [gl, gr] = [v * Math.min(1, 1 - pan), v * Math.min(1, 1 + pan)];
-    for (let j = 0; j < c.length; j++) {
-      const n = (from + j) % s.size;
-      rest[0][n] += c[j] * gl;
-      rest[1][n] += c[j] * gr;
-    }
-  };
-  for (let b = 0; b < s.bars; b++) {
-    const bar = part[part.form[b % part.form.length]];
-    for (const [key, line] of Object.entries(bar)) {
-      [...line].forEach((c, i) => {
-        if (c === '.') return;
-        // Backbeats stay put; the small sounds lean a little either way.
-        const loose = 'ksc'.includes(key) ? 0 : key === 'g' ? 0.004 + rnd() * 0.003 : rnd() * 0.0025;
-        play(key, b * 16 + i, +c, loose);
-      });
-    }
-  }
-  if (part === s.drums) for (let b = 0; b < s.bars; b += 8) play('x', b * 16, b ? 6 : 9);
-  return [rest, low];
-}
+// ---- The parts --------------------------------------------------------------
 
-// ---- The layers -------------------------------------------------------------
-
-/** Filters open and close slowly across the loop, so held sounds stay alive. */
-const drift = (s, depth, turns = 1) => (n) => 1 + depth * Math.sin((TAU * turns * n) / s.size - Math.PI / 2);
-
-/** One note on one of the keyboard sounds. */
-function key(s, out, sound, from, long, note, hard, pan, seed) {
-  const { w } = s;
+/** One note on one of the keyboard sounds. sweep: from the score. */
+function key(w, out, sound, from, long, note, hard, pan, seed, sweep) {
   sound = w.swap?.[sound] ?? sound;
-  const v = (hard / 9) ** 1.3;
-  const b = w.bright * (0.55 + 0.45 * v);
-  const saw = (o) => voice(out, from, long, note, { seed, sweep: s.sweep, ...o, gain: o.gain * v });
-  const hit = (o) => strike(out, from, note, { pan, long: long + 0.12 * RATE, ...o, gain: o.gain * v });
-  if (sound === 'piano') hit({ gain: 0.3, ratio: 1, index: (w.soft ? 1 : 1.5) * b, bite: 0.22, decay: 0.85, tine: w.bells ? 0.35 : 0.16 });
+  const v = (hard / 9) ** 1.2;
+  const b = w.bright * (0.6 + 0.4 * v);
+  const open = sweep(from);
+  const saw = (o) => voice(out, from, long, note, { seed, sweep, ...o, gain: o.gain * v });
+  const hit = (o) => strike(out, from, note, { pan, long: long + 0.12 * RATE, ...o, index: o.index * Math.min(1.5, 0.5 + 0.5 * open), gain: o.gain * v });
+  if (sound === 'piano') hit({ gain: 0.3, ratio: 1, index: (w.soft ? 0.9 : 1.3) * b, bite: 0.24, decay: 0.95, tine: w.bells ? 0.3 : 0.12 });
   else if (sound === 'harp') {
-    hit({ gain: 0.32, ratio: 2, index: 0.9 * b, bite: 0.07, decay: 0.5, long: Infinity, tine: 0.1 });
-    saw({ gain: 0.12, voices: 2, detune: 0.08, cut: 500, env: 3500 * b, fall: 0.05, sustain: 0.1, decay: 0.12, release: 0.1 });
-  } else if (sound === 'glass') hit({ gain: 0.3, ratio: 3, index: 1.1 * b, bite: 0.12, decay: 0.45, long: Infinity, tine: 0.08 });
-  else if (sound === 'stab') saw({ gain: 0.26, voices: 4, detune: 0.22, wide: 0.9, cut: 700 * b, env: 4200 * b, fall: 0.09, sustain: 0.5, decay: 0.1, release: 0.05, res: 0.35 });
-  else if (sound === 'brass') saw({ gain: 0.24, voices: 3, detune: 0.14, square: 0.25, cut: 700 * b, env: 2600 * b, fall: 0.28, attack: 0.018, sustain: 0.6, decay: 0.3, release: 0.1 });
-  else if (sound === 'clav') saw({ gain: 0.32, voices: 1, square: 1, width: 0.22, cut: 600 * b, env: 4600 * b, fall: 0.05, sustain: 0.25, decay: 0.09, release: 0.03, res: 0.45 });
-  else if (sound === 'soft') saw({ gain: 0.3, voices: 2, detune: 0.09, cut: 500 * b, env: 3800 * b, fall: 0.08, sustain: 0.2, decay: 0.12, release: 0.09, res: 0.3 });
-  else saw({ gain: 0.28, voices: 3, detune: 0.13, wide: 0.9, square: w.soft ? 0 : 0.3, cut: 480 * b, env: 5000 * b, fall: 0.075, sustain: 0.25, decay: 0.12, release: 0.07, res: 0.3 });
+    hit({ gain: 0.32, ratio: 2, index: 0.8 * b, bite: 0.07, decay: 0.55, long: Infinity, tine: 0.06 });
+    saw({ gain: 0.09, voices: 2, detune: 0.08, cut: 450, env: 2500 * b, fall: 0.05, sustain: 0.1, decay: 0.12, release: 0.1 });
+  } else if (sound === 'glass') hit({ gain: 0.3, ratio: 3, index: 0.8 * b, bite: 0.12, decay: 0.55, long: Infinity, tine: 0.04 });
+  else if (sound === 'brass') saw({ gain: 0.24, voices: 3, detune: 0.14, square: 0.2, cut: 500 * b, env: 1500 * b, fall: 0.8, attack: 0.09, sustain: 0.7, decay: 0.8, release: 0.3 });
+  else if (sound === 'clav') saw({ gain: 0.32, square: 1, width: 0.24, cut: 550 * b, env: 3000 * b, fall: 0.06, sustain: 0.25, decay: 0.09, release: 0.04, res: 0.4 });
+  else if (sound === 'soft') saw({ gain: 0.3, voices: 2, detune: 0.09, cut: 420 * b, env: 2600 * b, fall: 0.08, sustain: 0.2, decay: 0.13, release: 0.1, res: 0.3 });
+  else saw({ gain: 0.28, voices: 3, detune: 0.13, wide: 0.9, square: w.soft ? 0 : 0.3, cut: 450 * b, env: 3400 * b, fall: 0.085, sustain: 0.25, decay: 0.14, release: 0.09, res: 0.25 });
   // Glass over everything by the sea.
-  if (w.bells && sound !== 'glass') strike(out, from, note + 12, { gain: 0.1 * v, ratio: 3.5, index: 0.8, bite: 0.09, decay: 0.35, pan: -pan });
-  if (w.bells && sound === 'glass') strike(out, from, note + 12, { gain: 0.09 * v, ratio: 1.41, index: 1, bite: 0.2, decay: 0.7, pan: -pan });
+  if (w.bells && sound !== 'glass') strike(out, from, note + 12, { gain: 0.07 * v, ratio: 3.5, index: 0.6, bite: 0.09, decay: 0.35, pan: -pan });
 }
 
 const BASS = {
-  warm: { cut: 330, env: 700, fall: 0.13, voices: 2, detune: 0.14, sustain: 0.75, drive: 0.35, sub: 0.85, release: 0.035 },
-  reese: { cut: 750, env: 900, fall: 0.2, voices: 3, detune: 0.42, sustain: 0.9, drive: 0.7, sub: 0.8, release: 0.03, res: 0.3 },
-  deep: { cut: 380, env: 420, fall: 0.35, voices: 2, detune: 0.16, sustain: 0.85, drive: 0.5, sub: 1, release: 0.06 },
-  pulse: { cut: 420, env: 1900, fall: 0.085, voices: 2, detune: 0.1, sustain: 0.55, decay: 0.12, drive: 0.35, sub: 0.55, release: 0.02, res: 0.4, square: 0.3 },
-  funk: { cut: 380, env: 2400, fall: 0.06, voices: 1, sustain: 0.6, decay: 0.12, drive: 0.4, sub: 0.6, release: 0.018, res: 0.45, square: 0.6 },
-  offbeat: { cut: 400, env: 2000, fall: 0.055, voices: 2, detune: 0.09, sustain: 0.7, decay: 0.1, drive: 0.5, sub: 0.7, release: 0.015, res: 0.35 },
+  warm: { cut: 330, env: 650, fall: 0.14, voices: 2, detune: 0.12, sustain: 0.75, drive: 0.3, sub: 0.85, release: 0.04 },
+  deep: { cut: 360, env: 380, fall: 0.4, voices: 2, detune: 0.14, sustain: 0.85, drive: 0.35, sub: 1, release: 0.08, attack: 0.012 },
+  pulse: { cut: 380, env: 1300, fall: 0.09, voices: 2, detune: 0.1, sustain: 0.55, decay: 0.12, drive: 0.3, sub: 0.6, release: 0.025, res: 0.3, square: 0.3 },
+  funk: { cut: 360, env: 1700, fall: 0.07, voices: 1, sustain: 0.6, decay: 0.14, drive: 0.35, sub: 0.65, release: 0.025, res: 0.35, square: 0.6 },
+  offbeat: { cut: 380, env: 1400, fall: 0.065, voices: 2, detune: 0.09, sustain: 0.7, decay: 0.1, drive: 0.4, sub: 0.75, release: 0.02, res: 0.3 },
 };
 
 const LEAD = {
-  sing: { voices: 2, detune: 0.07, square: 0.55, tri: 0.25, cut: 1500, env: 1700, fall: 0.35, attack: 0.018, sustain: 0.8, release: 0.09, vibrato: 0.007, glide: 0.028, wide: 0.5 },
-  bite: { voices: 4, detune: 0.16, square: 0.35, cut: 1700, env: 5200, fall: 0.12, sustain: 0.65, decay: 0.15, release: 0.05, res: 0.35, drive: 0.15 },
-  choir: { voices: 6, detune: 0.17, cut: 2400, env: 700, fall: 0.6, attack: 0.07, sustain: 0.95, release: 0.2, vibrato: 0.004, wide: 1 },
-  solo: { voices: 3, detune: 0.1, square: 0.3, cut: 2100, env: 2800, fall: 0.4, attack: 0.01, sustain: 0.85, release: 0.1, vibrato: 0.008, glide: 0.035, wide: 0.7, drive: 0.12 },
-  hollow: { voices: 2, detune: 0.09, square: 1, width: 0.5, tri: 0.2, cut: 1700, env: 1500, fall: 0.4, attack: 0.015, sustain: 0.8, release: 0.14, vibrato: 0.007, glide: 0.04 },
-  chip: { voices: 2, detune: 0.05, square: 1, width: 0.25, cut: 4200, env: 2500, fall: 0.12, attack: 0.002, sustain: 0.75, decay: 0.12, release: 0.03, vibrato: 0.007, wide: 0.5 },
-  super: { voices: 7, detune: 0.24, cut: 3800, env: 3600, fall: 0.25, attack: 0.006, sustain: 0.9, release: 0.1, wide: 1 },
-  drop: { voices: 3, detune: 0.12, tri: 0.1, cut: 1000, env: 5600, fall: 0.16, attack: 0.003, sustain: 0.35, decay: 0.3, release: 0.18, res: 0.3, wide: 0.7 },
-  laser: { voices: 5, detune: 0.2, square: 0.4, cut: 2300, env: 5200, fall: 0.13, sustain: 0.8, release: 0.045, res: 0.4, drive: 0.25, wide: 0.9 },
+  choir: { voices: 5, detune: 0.16, cut: 2100, env: 600, fall: 0.6, attack: 0.09, sustain: 0.95, release: 0.28, vibrato: 0.004, wide: 1 },
+  solo: { voices: 3, detune: 0.1, square: 0.3, cut: 1500, env: 1700, fall: 0.5, attack: 0.02, sustain: 0.85, release: 0.16, vibrato: 0.007, glide: 0.04, wide: 0.7 },
+  hollow: { voices: 2, detune: 0.09, square: 1, width: 0.5, tri: 0.25, cut: 1300, env: 1100, fall: 0.5, attack: 0.025, sustain: 0.8, release: 0.2, vibrato: 0.006, glide: 0.045 },
+  super: { voices: 6, detune: 0.22, cut: 2300, env: 2000, fall: 0.35, attack: 0.02, sustain: 0.9, release: 0.18, wide: 1 },
+  drop: { voices: 3, detune: 0.11, tri: 0.15, cut: 700, env: 3300, fall: 0.17, attack: 0.004, sustain: 0.35, decay: 0.32, release: 0.2, res: 0.25, wide: 0.7 },
+};
+const lead = (w, out, sound, from, long, note, o) => {
+  const l = LEAD[sound];
+  voice(out, from, long, note, { ...l, gain: 0.26, cut: l.cut * w.bright, env: l.env * w.bright, drive: w.drive * 0.2, tri: Math.min(0.6, (l.tri ?? 0) + (w.soft ? 0.25 : 0)), ...o });
 };
 
-const MAKE = {
-  pad(s, out) {
-    const { w, pad } = s;
-    const { colour, duck: depth, chorus: wide, gate, cut, ...sound } = pad;
-    s.voiced.forEach((notes, c) => {
-      const o = { gain: 0.2, wide: 0.9, sustain: 1, ...sound, cut: cut * w.bright, env: cut * 0.5, fall: 0.8, sweep: drift(s, 0.35, 2) };
-      for (const [j, note] of notes.entries()) voice(out, s.at(c * s.long), s.long * s.step, note, { ...o, seed: j });
-      // The lava world hums on its key note underneath.
-      if (w.growl) voice(out, s.at(c * s.long), s.long * s.step, s.pitch(0) - 12, { gain: 0.16, voices: 3, detune: 0.25, cut: 420, attack: 0.1, release: 0.3, drive: 0.6 });
-    });
-    if (w.air) {
-      const rnd = noise(5);
-      const sea = stereo(s.size);
-      sea.forEach((c, side) => {
-        for (let i = 0; i < s.size; i++) c[i] = rnd() * (0.55 - 0.45 * Math.cos((TAU * (side + 2) * i) / s.size)) * w.air * 2;
-        filter(filter(c, 'band', 1700, { q: 0.5 }), 'low', 5000);
-        for (let i = 0; i < s.size; i++) out[side][i] += c[i];
-      });
+const trims = new Map();
+/** How much to turn an instrument up or down so that all of them are equally loud: tried once, on one note. */
+function trim(name, world, play) {
+  const id = name + ' ' + world;
+  if (!trims.has(id)) {
+    const out = stereo(RATE);
+    play(out, 0.5 * RATE);
+    trims.set(id, 10 ** ((-20 - loudness(out)) / 20));
+  }
+  return trims.get(id);
+}
+const flat = () => 1;
+const dB = (x) => 10 ** (x / 20);
+
+function mix(to, from, k) {
+  if (k) for (const j of [0, 1]) for (let i = 0, a = to[j], b = from[j]; i < a.length; i++) a[i] += b[i] * k;
+}
+
+/** Dips the sound at every kick, which gives the music its breathing. */
+function duck(channels, s, depth, long) {
+  if (!depth || !s.kicks.length) return;
+  const e = new Float32Array(s.size).fill(1);
+  const total = Math.round(long * RATE);
+  for (const k of s.kicks) {
+    const from = s.at(k);
+    for (let i = Math.max(-50, -from); i < total; i++) {
+      const u = i / total;
+      e[from + i] = Math.min(e[from + i], i < 0 ? 1 - depth * (1 + i / 50) : 1 - depth * (1 - u) * (1 - u * u));
     }
-    if (gate) {
-      // Chopped into a rhythm.
-      const e = new Float32Array(s.size);
-      let y = 0;
-      for (let i = 0; i < s.size; i++) {
-        const c = gate[Math.floor(i / s.step) % 16];
-        y += ((c === '.' ? 0.12 : +c / 9) - y) * 0.006;
-        e[i] = y;
-      }
-      for (const c of out) for (let i = 0; i < s.size; i++) c[i] *= e[i];
-    }
-    if (wide) chorus(out);
-    each(out, 'high', 210);
-    each(out, 'highshelf', 1800, { db: 6 });
-    hall(out, 2.2 * w.space ** 0.5, 0.35 * w.space);
-    widen(out, 1.5);
-    duck(out, s, depth, s.step / RATE * 3.4);
-    return out;
-  },
+  }
+  for (const c of channels) for (let i = 0; i < s.size; i++) c[i] *= e[i];
+}
 
-  /** Light drums, for when the player is still slow. */
-  beat(s) {
-    const [[l, r], low] = drum(s, s.beat, 11);
-    for (let i = 0; i < s.size; i++) l[i] = (l[i] + r[i]) * 0.62 + low[i] * 0.8;
-    press([l], 1.3);
-    return [l];
-  },
-
-  bass(s, out) {
-    const { w } = s;
-    const o = BASS[s.bass.sound];
-    const low = (degree) => {
-      let n = s.pitch(degree);
-      while (n > 43) n -= 12;
-      while (n < 32) n += 12;
-      return n;
-    };
-    let before = null;
-    for (let i = 0, cell = 0; i < s.steps; i += 32, cell++) {
-      const { lines } = s.bass;
-      for (const [k, up, long, hard] of lines[cell % lines.length]) {
-        const base = low(s.chordAt(i + k));
-        let note = base;
-        if (up === 'a') {
-          // Step into the next chord from just below, or above if already there.
-          const next = s.chordAt(i + k + 2);
-          note = low(next) + (s.pitch(next - 1) - s.pitch(next));
-        } else if (up) note = base + s.pitch(s.chordAt(i + k) + up) - s.pitch(s.chordAt(i + k));
-        const v = (hard / 9) ** 1.2;
-        voice(out, s.at(i + k), long * s.step * 0.94, note, {
-          ...o, wide: 0, track: 0.2, gain: 0.5 * v, cut: o.cut * w.bright * (w.growl ? 1.5 : 1), env: o.env * w.bright * v, detune: (o.detune ?? 0) * (w.growl ? 1.6 : 1),
-          drive: o.drive + w.drive * 0.6, glide: s.bass.sound === 'reese' || s.bass.sound === 'deep' ? 0.03 : 0, before: before ?? note, sweep: s.bass.sound === 'reese' ? drift(s, 0.45, s.bars / 2) : drift(s, 0.15, 2),
-        });
-        before = note;
-      }
-    }
-    const [c] = out;
-    // A phone cannot play the lowest notes, so the overtones above them carry the line.
-    const over = filter(filter(c.slice(), 'high', 90), 'low', 1400);
-    press([over], 3.2 + w.drive * 2);
-    filter(filter(over, 'high', 140), 'low', 2600);
-    for (let i = 0; i < s.size; i++) c[i] = c[i] * 0.85 + over[i] * 0.3;
-    press([c], 1.25);
-    duck([c], s, s.kit === 'break' ? 0.75 : 0.85, s.kit === 'trance' ? 0.11 : 0.13);
-    return [filter(c, 'high', 34)];
-  },
-
-  /** The full kit. */
-  drums(s) {
-    const [rest, low] = drum(s, s.drums, 23);
-    const { w } = s;
-    const wet = rest.map((c) => filter(c.slice(), 'low', 7500));
-    hall(wet, { gated: 0.9, half: 1.5 }[s.kit] ?? 0.45, 1, { early: 0.006, low: 0.06 });
-    const amount = ({ gated: 0.3, half: 0.3 }[s.kit] ?? 0.1) * Math.sqrt(w.space);
-    for (const j of [0, 1]) for (let i = 0; i < s.size; i++) rest[j][i] += (wet[j][i] - rest[j][i] * 0.5) * amount + low[i] * 1.05;
-    press(rest, 1.75 + w.drive * 0.5);
-    each(rest, 'highshelf', 7000, { db: w.soft ? 0.5 : 2.5 });
-    return rest;
-  },
-
-  keys(s, out) {
-    const { w } = s;
-    s.sweep = drift(s, 0.3, 2);
-    const rnd = noise(31);
-    for (const part of s.keys) {
-      const side = stereo(s.size);
-      let count = 0;
-      for (let i = 0; i < s.steps; i++) {
-        if (part.play === 'chord') {
-          const hard = part.on[i % part.over];
-          if (!hard) continue;
-          const notes = s.voiced[s.chordNo(i)];
-          notes.forEach((note, j) => key(s, side, part.sound, s.at(i) + Math.round(j * (part.sound === 'piano' ? 120 : 25) + Math.abs(rnd()) * 60), part.long * s.step, note, hard * (1 + rnd() * 0.08), (j / (notes.length - 1)) * 1.1 - 0.55, j));
-          continue;
+const kitOf = new Map();
+/** Plays drums, never quite the same twice, into [everything else, kick]. */
+function drums(s, name, part, loud, rest, low) {
+  const id = s.set.kit + ' ' + s.world;
+  if (!kitOf.has(id)) kitOf.set(id, kit(s.set.kit, s.w));
+  const sounds = kitOf.get(id);
+  const rnd = noise(hash(name) + s.index * 7);
+  for (const [k, bars] of Object.entries(part)) if (sounds[k]) for (let b = 0; b < BARS; b++) {
+    [...bars[b % bars.length]].forEach((c, i) => {
+      if (c === '.') return;
+      const [list, level, pan] = sounds[k];
+      const main = 'ksc'.includes(k);
+      // Small sounds lean a little either way, come and go in strength, and now and then sit one out.
+      if (!main && 'hpi'.includes(k) && i % 4 && rnd() > 0.88) return;
+      const sound = list[Math.floor(Math.abs(rnd()) * list.length) % list.length];
+      const from = Math.max(0, s.at(b * 16 + i) + (main ? 0 : Math.round((rnd() + 0.4) * 0.0025 * RATE)));
+      const v = level * loud * (+c / 9) ** 1.4 * (main ? 1 : 1 + rnd() * 0.18);
+      const n = Math.min(sound.length, s.size - from);
+      if (k === 'k') for (let j = 0; j < n; j++) low[from + j] += sound[j] * v;
+      else {
+        const [gl, gr] = [v * Math.min(1, 1 - pan), v * Math.min(1, 1 + pan)];
+        for (let j = 0; j < n; j++) {
+          rest[0][from + j] += sound[j] * gl;
+          rest[1][from + j] += sound[j] * gr;
         }
-        const c = part.on[i % 16];
-        if (i % 16 === 0 && i % 32 === 0) count = 0;
-        if (c === '.') continue;
-        const up = part.steps[count++ % part.steps.length];
-        if (part.play === 'acid') {
-          // One voice, sliding, its filter opening and closing over the loop.
-          const slide = part.slide[i % 16] === '1';
-          let base = s.pitch(s.chordAt(i));
-          while (base > 57) base -= 12;
-          const tone = { 0: 0, 3: 2, 5: 4, 7: 7, 10: 6, 12: 9 }[up];
-          const note = base + s.pitch(s.chordAt(i) + tone) - s.pitch(s.chordAt(i));
-          voice(side, s.at(i), s.step * (slide ? 1.5 : 0.7), note, { gain: 0.34 * (+c / 9), voices: 1, square: w.soft ? 0.8 : 0, cut: 420 * w.bright, env: (900 + 320 * +c) * w.bright, fall: 0.07, res: 0.84, sustain: 0.6, decay: 0.12, release: 0.02, glide: slide ? 0.04 : 0, before: part.last ?? note, drive: 0.35, sweep: drift(s, 0.6, 1), track: 0.2 });
-          part.last = note;
-        } else key(s, side, part.sound, s.at(i), part.long * s.step, s.ladder(i, up), +c * (1 + rnd() * 0.08), i % 3 === 0 ? -0.5 : i % 3 === 1 ? 0.5 : 0, count);
       }
-      delete part.last;
-      if (part.play === 'chord') echo(side, s.step * 3, 0.14 * w.space);
-      else echo(side, s.step * 3, 0.36 * Math.min(1.3, w.space), 0.45);
-      for (const j of [0, 1]) for (let i = 0; i < s.size; i++) out[j][i] += side[j][i] * part.gain;
-    }
-    each(out, 'high', 210);
-    each(out, 'highshelf', 2500, { db: 5 });
-    hall(out, 1.5 * w.space ** 0.5, 0.22 * w.space);
-    widen(out, 1.4);
-    duck(out, s, s.pad.duck * 0.6, s.step / RATE * 2.6);
-    return out;
-  },
+    });
+  }
+}
 
-  /** The tune itself, for the drop. */
-  lead(s, out) {
-    const { w, lead } = s;
-    const o = LEAD[lead.sound];
-    let before = null;
-    let end = -9;
-    for (const [j, t] of s.tune.entries()) {
-      const v = (t.i % 4 === 0 ? 1 : 0.88) * (t.n >= 6 ? 1.05 : 1);
-      const long = t.n * s.step * (t.n <= 1 ? 0.8 : 0.93);
-      const sing = (note, gain, more) => voice(out, s.at(t.i), long, note, { ...o, seed: j, gain, cut: o.cut * w.bright, env: o.env * w.bright * v, drive: (o.drive ?? 0) + w.drive * 0.25, tri: Math.min(0.6, (o.tri ?? 0) + (w.soft ? 0.25 : 0)), ...more });
-      // Slides only when one note follows straight on from another.
-      sing(t.note, 0.26 * v, { before: t.i - end <= 1 ? before ?? t.note : t.note });
-      if (lead.sound === 'super') sing(t.note + 12, 0.11 * v, { voices: 5 });
-      if (lead.sound === 'bite' || lead.sound === 'chip' || w.growl) sing(t.note - 12, 0.12 * v, { voices: 2, wide: 0.4 });
-      if (lead.harmony && t.n >= 4) {
-        // A second voice on the chord note at least a third below.
-        let h = 1;
-        while (![0, 2, 4].includes((((t.degree - h - s.chordAt(t.i)) % 7) + 7) % 7) || h < 2) h++;
-        sing(s.pitch(t.degree - h), 0.26 * v * lead.harmony, { seed: j + 3 });
-      }
-      if (['sing', 'hollow', 'drop'].includes(lead.sound) || w.bells) strike(out, s.at(t.i), t.note + (lead.sound === 'hollow' ? 12 : 0), { gain: 0.13 * v, ratio: w.bells ? 3.5 : 2, index: 1, bite: 0.1, decay: 0.45 });
-      before = t.note;
-      end = t.i + t.n;
+function pad(s, out, { pad: p }, name) {
+  const { w } = s;
+  const { colour, low, gate, pump, voice: sung, cut, ...sound } = p;
+  const o = { wide: 0.9, sustain: 1, ...sound, cut: cut * w.bright, env: cut * 0.4, fall: 1.2 };
+  const gain = 0.2 * trim(name, s.world, (t, n) => voice(t, 0, n, [60, 64, 67], { ...o, attack: 0.01, gain: 0.2 }));
+  const laid = low ? null : s.lay(colour);
+  s.spans.forEach(({ d, i, n }, c) => {
+    const notes = low ? [0, 4].map((up) => s.pitch(up) - 12 - (s.pitch(up) > 66 ? 12 : 0)) : laid[c];
+    if (low && c) return; // a drone stays on the key note
+    const long = low ? s.long : n * s.step;
+    voice(out, s.at(i), long, notes, { ...o, gain: gain / Math.sqrt(notes.length / 3), seed: i, sweep: s.sweep });
+  });
+  if (sung) for (const [f, db] of [[750, 6], [1150, 5], [2700, 5]]) each(out, 'peak', f, { q: 2.5, db });
+  if (gate) {
+    // Chopped into a rhythm.
+    let y = 0.12;
+    for (let i = 0; i < s.size; i++) {
+      const c = gate[Math.floor(i / s.step) % gate.length];
+      y += ((c === '.' ? 0.12 : +c / 9) - y) * 0.005;
+      out[0][i] *= y;
+      out[1][i] *= y;
     }
-    if (lead.sound === 'choir') for (const [f, db] of [[750, 7], [1150, 6], [2800, 7]]) each(out, 'peak', f, { q: 3, db });
-    each(out, 'high', 230);
-    each(out, 'peak', 2600, { q: 0.8, db: 2 });
-    each(out, 'highshelf', 3000, { db: 4 });
-    echo(out, s.step * lead.echo, 0.3 * Math.min(1.3, w.space), 0.38);
-    hall(out, 1.9 * w.space ** 0.5, 0.26 * w.space);
-    widen(out, 1.3);
-    duck(out, s, s.pad.duck * 0.5, s.step / RATE * 2.4);
-    return out;
-  },
-};
+  }
+  each(out, 'high', low ? 60 : 190);
+  if (!low) each(out, 'highshelf', 2000, { db: 4 });
+  widen(out, 1.4);
+  duck(out, s, (gate ? 0.5 : pump ?? 0.42), (s.step / RATE) * 3.4);
+}
+
+function bass(s, part, loud, to) {
+  const { w } = s;
+  const o = BASS[part.bass];
+  const out = stereo(s.size);
+  const low = (degree) => {
+    let n = s.pitch(degree);
+    while (n > 43) n -= 12;
+    while (n < 32) n += 12;
+    return n;
+  };
+  const rnd = noise(s.index * 13 + 5);
+  const more = { wide: 0, track: 0.2, cut: o.cut * w.bright * (w.growl ? 1.4 : 1), detune: (o.detune ?? 0) * (w.growl ? 1.5 : 1), drive: o.drive + w.drive * 0.5, sweep: (n) => s.sweep(n) ** 0.6 };
+  const gain = 0.5 * trim(part.bass, s.world, (t, n) => voice(t, 0, n, 38, { ...o, ...more, env: o.env * w.bright, sweep: null, gain: 0.5 }));
+  let before = null;
+  for (let i = 0; i < s.steps; i += 32) for (const [k, up, long, hard] of part.lines[(i / 32) % part.lines.length]) {
+    const d = s.chordAt(i + k);
+    const base = low(d);
+    let note = base;
+    if (up === 'a') {
+      // Step into the next chord from just below, or stay if it is the same.
+      const next = s.chordAt(i + k + 2);
+      note = next === d || i + k + 2 >= s.steps ? base : low(next) + s.pitch(next - 1) - s.pitch(next);
+    } else if (up) note = base + s.pitch(d + up) - s.pitch(d);
+    if (up === 0 && k % 8 && long < 2 && rnd() > 0.9) note += 12;
+    const v = (hard / 9) ** 1.1;
+    voice(out, s.at(i + k), long * s.step * 0.94, note, { ...o, ...more, gain: gain * v, env: o.env * w.bright * v, glide: part.bass === 'deep' ? 0.04 : 0, before: before ?? note });
+    before = note;
+  }
+  const [c] = out;
+  // A phone cannot play the lowest notes, so the overtones above them carry the line.
+  const over = filter(filter(c.slice(), 'high', 90), 'low', 1200);
+  press([over], 5);
+  filter(filter(over, 'high', 140), 'low', 2200);
+  for (let i = 0; i < s.size; i++) c[i] = c[i] * 0.85 + over[i] * 0.09;
+  duck([c], s, 0.8, 0.13);
+  mix(to, [c, c], loud);
+}
+
+/** Runs, chords and single notes: into `out`, before any echo. */
+function keys(s, out, part, name) {
+  const { w } = s;
+  const rnd = noise(hash(name) + s.index * 31);
+  const sound = part.sound ?? part.chord ?? part.ping;
+  const fit = part.acid ? 1 : trim(sound, s.world, (t, n) => key(w, t, sound, 0, n, 67, 7, 0, 0, flat));
+  const play = (from, long, note, hard, pan, seed) => key(w, out, sound, from, long, note, Math.max(1, hard * (1 + rnd() * 0.1)) * 1, pan, seed, s.sweep);
+  const start = s.index * s.steps;
+  if (part.chord) {
+    const laid = s.lay([0, 2, 4, 6]);
+    for (let i = 0; i < s.steps; i++) {
+      const hard = part.on[i % part.over];
+      if (!hard || (i % part.over && rnd() > 0.85)) continue;
+      const notes = laid[s.spans.findIndex((x) => i < x.i + x.n)];
+      notes.forEach((note, j) => play(s.at(i) + Math.round(j * (sound === 'piano' ? 200 : 40)), part.long * s.step, note, hard, (j / (notes.length - 1)) * 1.1 - 0.55, j));
+    }
+    return fit * 0.6;
+  }
+  if (part.every || part.run) {
+    let last = 0;
+    for (let i = 0; i < s.steps; i++) {
+      // Counted from the start of the set, so patterns run on from one section into the next.
+      const g = start + i;
+      if (part.every ? g % part.every : part.run[i % 16] === '.') continue;
+      const hard = part.every ? 6 + (i % 4 ? 0 : 1) : +part.run[i % 16];
+      const r = rnd();
+      if (i % 8 && r > 0.88) continue;
+      const count = part.every ? g / part.every : g;
+      let up = part.steps[count % part.steps.length];
+      if (r < -0.86) up += 3;
+      last++;
+      play(s.at(i), part.long * s.step, s.ladder(i, up), hard, [-0.55, 0.55, 0][last % 3], last);
+    }
+    return fit;
+  }
+  if (part.ping) {
+    // Now and then, somewhere high up, a single note.
+    for (let i = 8 + Math.floor(Math.abs(rnd()) * 6) * 2; i < s.steps - 4; i += 10 + Math.floor(Math.abs(rnd()) * 11) * 2) {
+      play(s.at(i), 4 * s.step, s.ladder(i, 6 + Math.floor(Math.abs(rnd()) * 4)), 7, rnd() * 0.8, i);
+      if (rnd() > 0.3) play(s.at(i + 3), 4 * s.step, s.ladder(i, 5 + Math.floor(Math.abs(rnd()) * 3)), 5, rnd() * 0.8, i);
+    }
+    return fit;
+  }
+  // The rubbery line: one voice, sliding, its filter breathing slowly.
+  let before = null;
+  for (let i = 0, n = 0; i < s.steps; i++) {
+    const c = part.acid[i % 16];
+    if (c === '.' || rnd() > 0.9) continue;
+    const slide = part.slide[i % 16] === '1';
+    const d = s.chordAt(i);
+    let base = s.pitch(d);
+    while (base > 57) base -= 12;
+    const tone = { 0: 0, 3: 2, 5: 4, 7: 7, 10: 6 }[part.steps[(start + n++) % part.steps.length]];
+    const note = base + s.pitch(d + tone) - s.pitch(d);
+    const slow = (x) => s.sweep(x) * (1 + 0.5 * Math.sin((TAU * (start * s.step + x)) / (s.long * 1.5)));
+    voice(out, s.at(i), s.step * (slide ? 1.6 : 0.8), note, { gain: 0.24 * (+c / 9), cut: 380 * w.bright, env: (500 + 160 * +c) * w.bright, fall: 0.09, res: 0.66, sustain: 0.6, decay: 0.14, release: 0.03, glide: slide ? 0.05 : 0, before: before ?? note, drive: 0.2, sweep: slow, track: 0.2, attack: 0.006 });
+    before = note;
+  }
+  return 1;
+}
+
+function tune(s, out, { notes, sound, name }) {
+  const { w } = s;
+  const k = trim('tune ' + sound, s.world, (t, n) => lead(w, t, sound, 0, n, 72, {}));
+  let before = null;
+  let end = -9;
+  notes.forEach((t, j) => {
+    const v = (t.i % 8 === 0 ? 1 : 0.85) * (t.n <= 2 ? 0.8 : 1);
+    lead(w, out, sound, s.at(t.i), t.n * s.step * 0.95, t.note, { gain: 0.26 * k * v, seed: j, sweep: (n) => s.sweep(n) ** 0.5, before: t.i - end <= 1 ? before ?? t.note : t.note });
+    if (sound === 'hollow' || w.bells) strike(out, s.at(t.i), t.note + 12, { gain: 0.05 * v, ratio: w.bells ? 3.5 : 2, index: 0.6, bite: 0.1, decay: 0.6 });
+    before = t.note;
+    end = t.i + t.n;
+  });
+  if (sound === 'choir') for (const [f, db] of [[750, 6], [1150, 5], [2700, 4]]) each(out, 'peak', f, { q: 2.5, db });
+}
+
+/** Soft noise that climbs over the last bars, or washes up and away again. */
+function sweeping(s, out, way) {
+  const rnd = [noise(s.index + 3), noise(s.index + 4)];
+  const from = way === 'up' ? Math.round(s.long * 0.75) : 0;
+  for (const j of [0, 1]) {
+    let [low, band] = [0, 0];
+    for (let i = from; i < s.long; i++) {
+      const u = (i - from) / (s.long - from);
+      const f = way === 'up' ? 400 * 9 ** u : 500 * 6 ** Math.sin(Math.PI * u);
+      const g = Math.min(0.9, (TAU * f) / RATE);
+      const x = rnd[j]();
+      const h = x - low - 0.9 * band;
+      band += g * h;
+      low += g * band;
+      out[j][i] += band * (way === 'up' ? u * u : Math.sin(Math.PI * u) ** 2 * 0.8) * Math.min(1, (s.long - i) / 3000);
+    }
+  }
+}
 
 // ---- The mix ----------------------------------------------------------------
 
-// How loud each layer sounds on its own, before the whole is brought up.
-const MIX = { pad: -22, beat: -17.5, bass: -18, drums: -14, keys: -20.5, lead: -16.8 };
-const PLAYED = { pad: 0.9, bass: 1, drums: 1, keys: 1, lead: 1 }; // what sounds in the drop
-export const TARGET = -9.8; // LUFS, everything playing
+// How the kinds of part sit together, in decibels.
+const SEAT = { pad: 2, bass: -2.5, glow: 3, drums: 2, kick: -2.5, lift: 1 };
 const CEILING = 0.95;
+const UP = 1.55;
 
-/** All the layers of a piece, mastered together: added up they are loud and never clip. */
-export function renderAll(id, world) {
-  const s = score(id, world);
-  const out = {};
-  for (const name of LAYERS) out[name] = level(MAKE[name](s, stereo(s.size)), MIX[name] + (s.mix?.[name] ?? 0));
-  const add = (mix, name) => mix.map((m, j) => {
-    const sum = m.slice();
-    const c = out[name][j] ?? out[name][0];
-    for (let i = 0; i < s.size; i++) sum[i] += c[i] * PLAYED[name];
-    return sum;
-  });
-  // It has to hold together with the tune and without it.
-  const bed = ['pad', 'bass', 'drums', 'keys'].reduce(add, stereo(s.size));
-  const dry = add(bed, 'lead');
-  let up = TARGET - loudness(dry) + 0.8;
-  let gain;
-  for (let pass = 0; pass < 2; pass++) {
-    gain = limit([...dry, ...bed], 10 ** (up / 20));
-    if (!pass) up += TARGET - loudness(dry.map((c) => c.map((x, i) => x * gain[i])));
+/** One section as { base, groove, glow, lift }: each one or two channels, TAIL longer than the section. */
+export function render(style, index, world) {
+  const s = score(style, index, world);
+  const { set, w } = s;
+  const [base, groove, glow, lift] = STEMS.map(() => stereo(s.size));
+  const halls = [stereo(s.size), stereo(s.size)]; // for the base and the glow
+  const echoes = stereo(s.size);
+  const low = new Float32Array(s.size);
+
+  for (const [name, loud] of s.parts) {
+    const part = set.parts[name];
+    const level = Array.isArray(part.loud) ? part.loud[set.code === 'S' ? 0 : 1] : part.loud;
+    if (part.pad) {
+      const out = stereo(s.size);
+      pad(s, out, part, name);
+      mix(base, out, dB(level + 20 + SEAT.pad) * loud);
+      mix(halls[0], out, dB(level + 20 + SEAT.pad) * loud * 0.35);
+    } else if (part.bass) bass(s, part, dB(level + 20 + SEAT.bass) * loud, base);
+    else if (part.sweep) {
+      const out = stereo(s.size);
+      sweeping(s, out, part.sweep);
+      mix(glow, out, dB(level) * 0.05 * loud);
+      mix(halls[1], out, dB(level) * 0.05 * loud);
+    } else if (!part.tune && (part.chord || part.every || part.run || part.ping || part.acid)) {
+      const out = stereo(s.size);
+      const k = keys(s, out, part, name) * dB(level + 20 + SEAT.glow) * loud;
+      each(out, 'high', 200);
+      duck(out, s, 0.25, (s.step / RATE) * 2.6);
+      mix(glow, out, k);
+      mix(echoes, out, k * (part.ping ? 0.9 : part.chord ? 0.25 : 0.4));
+      mix(halls[1], out, k * (part.ping ? 0.6 : 0.25));
+    } else if (!part.tune) drums(s, name, part, dB(level + (part.k ? 0 : SEAT.drums)) * loud, groove, low);
   }
-  for (const [name, channels] of Object.entries(out)) {
-    // The light beat stops where the full kit starts, so it goes its own way.
-    if (name === 'beat') press(channels, 10 ** (up / 20));
-    else for (const c of channels) for (let i = 0; i < s.size; i++) c[i] *= gain[i];
+  for (const t of s.tunes) {
+    const out = stereo(s.size);
+    tune(s, out, t);
+    each(out, 'high', 230);
+    duck(out, s, 0.2, (s.step / RATE) * 2.4);
+    const k = dB(set.parts[t.name].loud + 20 + SEAT.glow) * t.loud;
+    mix(glow, out, k);
+    mix(echoes, out, k * 0.45);
+    mix(halls[1], out, k * 0.4);
   }
-  return out;
+
+  // The high voice: held notes that swell, over a light shimmer.
+  const k = trim('tune super', s.world, (t, n) => lead(w, t, 'super', 0, n, 72, {}));
+  for (const x of s.lift) lead(w, lift, 'super', s.at(x.i), x.n * s.step, x.notes, { gain: 0.26 * k * 0.6 * dB(SEAT.lift - 4), attack: 0.15, release: 0.4, voices: 4, wide: 0, cut: 1700 * w.bright, env: 500, sweep: (n) => s.sweep(n) ** 0.5 });
+  duck(lift, s, 0.5, (s.step / RATE) * 3.4);
+  const shine = [lift[0], new Float32Array(s.size)];
+  drums(s, 'shine', { r: ['..4...5...4...5.'], p: ['4..34..34..34.4.'] }, 0.55, shine, low);
+  lift.length = 1;
+
+  // The lava world hums on its key note; the sea world breathes.
+  if (w.growl) voice(base, 0, s.long, s.pitch(0) - 12, { gain: 0.05, voices: 3, detune: 0.22, cut: 420, attack: 1.4, release: 0.8, drive: 0.5 });
+  if (w.air) for (const j of [0, 1]) {
+    const rnd = noise(s.index * 2 + j);
+    const c = new Float32Array(s.size);
+    for (let i = 0; i < s.size; i++) c[i] = rnd() * w.air * Math.sin((Math.PI * i) / s.size) ** 2;
+    filter(filter(c, 'band', 1500, { q: 0.5 }), 'low', 5000);
+    for (let i = 0; i < s.size; i++) base[j][i] += c[i] * 1.5;
+  }
+
+  each(echoes, 'high', 300);
+  mix(halls[1], echoes, 0.15);
+  echo(echoes, s.step * 3, 1, 0.5);
+  mix(glow, echoes, 0.45);
+  each(halls[0], 'low', 6000);
+  hall(halls[0], 2 * w.space ** 0.5, 1.1 * w.space);
+  hall(halls[1], 2 * w.space ** 0.5, 1.1 * w.space);
+  mix(base, halls[0], 0.8);
+  mix(glow, halls[1], 0.8);
+  each(glow, 'highshelf', 3000, { db: 3 });
+
+  const room = groove.map((c) => filter(c.slice(), 'low', 6000));
+  hall(room, set.kit === 'gated' ? 0.8 : 0.5, 1, { early: 0.006, low: 0.06 });
+  mix(groove, room, set.kit === 'gated' ? 0.2 : 0.12);
+  press(groove, 1.1);
+  each(groove, 'low', 12500);
+  press([low], 1.1);
+  for (const c of base) for (let i = 0; i < s.size; i++) c[i] += low[i] * 0.5 * dB(SEAT.kick);
+
+  // Without a kick there is room to come forward, so breakdowns are calm but not faint.
+  master([base, groove, glow, lift], s.size, s.kicks.length ? 1 : 1.1);
+  return { base, groove, glow, lift };
 }
 
-/** The gain, moment by moment, that brings a mix up by `up` without passing the ceiling. */
-function limit(channels, up) {
-  const n = channels[0].length;
-  const ahead = 96;
-  const need = new Float32Array(n);
-  need.fill(up);
-  for (const c of channels) for (let i = 0; i < n; i++) need[i] = Math.min(need[i], CEILING / Math.max(Math.abs(c[i]), 1e-9));
-  // The least needed in the next few samples, easing back up slowly.
-  const least = new Float32Array(n);
-  const queue = new Int32Array(n * 2 + ahead);
-  let [head, tail] = [0, 0];
-  for (let i = 0; i < n + ahead; i++) {
-    const x = need[i % n];
-    while (tail > head && need[queue[tail - 1] % n] >= x) tail--;
-    queue[tail++] = i;
-    if (queue[head] < i - ahead) head++;
-    if (i >= ahead) least[i - ahead] = need[queue[head] % n];
+/** Brings the stems up together, held under the ceiling when all of them play. */
+function master(stems, n, more) {
+  const up = UP * more;
+  const g = new Float32Array(n);
+  const [base, ...rest] = stems;
+  for (const j of [0, 1]) for (let i = 0; i < n; i++) {
+    let x = base[j][i];
+    const alone = Math.abs(x);
+    for (const c of rest) x += (c[j] ?? c[0])[i];
+    g[i] = Math.max(g[i], Math.abs(x) * up, alone * up);
   }
-  const back = 1 - Math.exp(-1 / (0.06 * RATE));
-  let g = up;
-  for (let i = -RATE; i < n; i++) {
-    const k = i < 0 ? i + n : i;
-    g = Math.min(least[k], g + (up - g) * back);
-    if (i >= 0) need[i] = g;
-  }
-  // Averaged over the same few samples, so it never jumps.
-  let sum = 0;
-  for (let i = -ahead; i < 0; i++) sum += need[i + n];
-  for (let i = 0; i < n; i++) {
-    sum += need[i] - need[(i - ahead + n) % n];
-    least[i] = sum / ahead;
-  }
-  return least;
-}
-
-let kept = { key: '' };
-
-/** One layer of a piece, as one or two channels of samples. Asking for its others next is quick. */
-export function render(id, world, layer) {
-  const key = `${id} ${world}`;
-  if (kept.key !== key) kept = { key, layers: renderAll(id, world) };
-  return kept.layers[layer];
-}
-
-/** Length of a loop, of its bars and of its sixteenths, in seconds. */
-export function timing(id) {
-  const p = piece(id);
-  const step = 60 / p.tempo / 4;
-  const seconds = Math.round(step * RATE * p.bars * 16) / RATE;
-  return { seconds, bar: seconds / p.bars, step };
+  for (let i = 0; i < n; i++) g[i] = Math.min(1, CEILING / g[i]);
+  // Easing down just ahead of a peak, and back up after it.
+  const [down, back] = [0.0015, 0.08].map((t) => 1 - Math.exp(-1 / (t * RATE)));
+  for (let i = 1; i < n; i++) g[i] = Math.min(g[i], g[i - 1] + (1 - g[i - 1]) * back);
+  for (let i = n - 2; i >= 0; i--) g[i] = Math.min(g[i], g[i + 1] + (1 - g[i + 1]) * down);
+  const fade = 0.4 * RATE;
+  for (const c of stems.flat()) for (let i = 0; i < n; i++) c[i] *= g[i] * up * Math.min(1, (n - i) / fade);
 }

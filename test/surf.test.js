@@ -22,7 +22,7 @@ import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, reel, worn } from '../src/unlocks.js';
-import { LAYERS, RATE, STYLES, TARGET, loudness, render, score, timing } from '../src/synth.js';
+import { RATE, SETS, STEMS, TAIL, loudness, render, score, sections, timing } from '../src/synth.js';
 import { Music } from '../src/music.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
@@ -791,6 +791,7 @@ test('the knife flourish starts in the air, survives landings and fills about a 
 const BLADE = [[-0.9, 0.9], [1, 17], 0.1];
 const HOOK = [[-3.6, 1], [2, 8.5], 0.14]; // the karambit's curved blade
 const HANDLE = [[-0.7, 0.7], [-7.5, -0.5], 0.36];
+const CURVED = [[-0.2, 2.6], [-8, -0.5], 0.36]; // the karambit's handle, beside its ring
 test('a case is gold one time in ten, never repeats and runs dry', () => {
   assert.equal(TIERS.reduce((sum, t) => sum + t.odds, 0), 100);
   let seed = 7;
@@ -820,7 +821,7 @@ for (const { id: model } of MODELS) {
     const p = new THREE.Vector3();
     const inverse = new THREE.Matrix4();
     const { group, flips, bite, floats, trick } = hands.knife;
-    const parts = trick === 'flip' ? [[flips, BLADE], [bite, [[-0.5, 0.5], [-11.2, 0.5], 0.38]]] : trick === 'float' ? [[floats, [[-1, 1], [1.5, 11], 0.4]]] : [[group, model === 'karambit' ? HOOK : BLADE], [group, HANDLE]];
+    const parts = trick === 'flip' ? [[flips, BLADE], [bite, [[-0.5, 0.5], [-11.2, 0.5], 0.38]]] : trick === 'float' ? [[floats, [[-1, 1], [1.5, 11], 0.4]]] : model === 'karambit' ? [[group, HOOK], [group, CURVED]] : [[group, BLADE], [group, HANDLE]];
     const watch = (seconds) => {
       for (let t = 0; t < seconds; t += 0.08) {
         for (let i = 0; i < 4; i++) hands.update({ rampNormal: t > 0.2 ? [1, 0, 0] : null, vel: [0, 0, 0], state: 'running' }, 0, 0.02);
@@ -850,79 +851,161 @@ for (const { id: model } of MODELS) {
 
 const WORLDS = ['nightline', 'arcadia', 'saltwind', 'ember'];
 
-test('every piece fits every world: no clashing tune notes, chords that move by small steps', () => {
-  assert.equal(Object.keys(STYLES).length, 9);
-  for (const [id, piece] of Object.entries(STYLES)) for (const world of WORLDS) {
-    const s = score(id, world);
-    assert.equal(piece.chords[world].length * piece.hold, piece.bars, `${id} ${world}`);
-    assert.equal(piece.tune.length, piece.chords[world].length, id);
-    // Room for ten channels on a phone.
-    assert.ok(s.size * 4 * 10 < 45e6, `${id} is too long`);
-    let end = 0;
-    for (const t of s.tune) {
-      assert.ok(t.i >= end && t.i + t.n <= s.steps, `${id} ${world} notes overlap at ${t.i}`);
-      end = t.i + t.n;
-      assert.ok(t.note >= 52 && t.note <= 92, `${id} ${world} ${t.note}`);
-      if (!t.strong) continue;
-      const up = (((t.degree - s.chordAt(t.i)) % 7) + 7) % 7;
-      assert.ok([0, 2, 4, 6].includes(up), `${id} ${world} ${t.i}`);
-      const rubs = s.voiced[t.chord].some((n) => [1, 11].includes((((t.note - n) % 12) + 12) % 12));
-      assert.ok(!rubs || (up === 6 && piece.style === 'liquid'), `${id} ${world} ${t.i} rubs`);
-    }
-    s.voiced.forEach((v, c) => {
-      const next = s.voiced[(c + 1) % s.voiced.length];
-      v.forEach((n, j) => assert.ok(!j || n - v[j - 1] > 1, `${id} ${world} chord ${c}`));
-      assert.ok(Math.abs(v.reduce((a, b) => a + b) / v.length - next.reduce((a, b) => a + b) / next.length) < 6, `${id} ${world} jumps at ${c}`);
+test('both sets are over ten minutes long, and every section fits every world', () => {
+  assert.deepEqual(Object.keys(SETS), ['synthwave', 'trance']);
+  for (const [style, set] of Object.entries(SETS)) {
+    const list = sections(style);
+    assert.ok(timing(style).set > 600, style);
+    // Room for two sections at a time on a phone: seven channels of four-byte samples each.
+    assert.ok((timing(style).section + TAIL) * RATE * 4 * 7 * 2 < 45e6, style);
+    for (const part of Object.values(set.parts)) for (const bars of Object.entries(part)) if ('kscghoriumlpx'.includes(bars[0])) for (const line of bars[1]) assert.match(line, /^([.1-9]{16})?$/);
+    const keys = list.map((r) => `${r.chords} ${r.shift} ${r.parts}`);
+    assert.equal(new Set(keys).size, list.length, `${style} has the same section twice`);
+    for (const world of WORLDS) list.forEach((row, index) => {
+      const at = `${style} ${index} ${world}`;
+      for (const [name] of row.parts) assert.ok(set.parts[name], `${at} ${name}`);
+      const s = score(style, index, world);
+      for (const { notes } of s.tunes) {
+        let end = 0;
+        for (const t of notes) {
+          assert.ok(t.i >= end && t.i + t.n <= s.steps + 4, `${at} notes overlap at ${t.i}`);
+          end = t.i + t.n;
+          assert.ok(t.note >= 50 && t.note <= 91, `${at} ${t.note}`);
+        }
+      }
+      const chords = s.lay([0, 2, 4, 6, 8]);
+      chords.forEach((v, c) => {
+        v.forEach((n, j) => assert.ok(!j || n - v[j - 1] > 1, `${at} chord ${c}`));
+        const { i, n } = s.spans[c];
+        for (const t of s.tunes.flatMap((x) => x.notes)) if (t.strong && t.i >= i && t.i < i + n) assert.ok(!v.some((x) => [1, 11].includes((((t.note - x) % 12) + 12) % 12)), `${at} rubs at ${t.i}`);
+      });
+      for (const x of s.lift) assert.ok(x.notes[0] >= 69 && x.notes[0] <= 81, at);
     });
-    for (const part of [piece.beat, piece.drums]) for (const name of part.form) for (const line of Object.values(part[name])) assert.match(line, /^[.1-9]{16}$/);
   }
 });
 
-// One of each style, and between them every world but one, keeps this quick.
-for (const [id, world] of [['l2', 'ember'], ['s3', 'saltwind'], ['t3', 'nightline']]) {
-  test(`${STYLES[id].name} loops cleanly, loud but never clipping`, () => {
-    const { seconds, bar } = timing(id);
-    assert.ok(Math.abs(seconds / bar - STYLES[id].bars) < 1e-9);
-    const size = Math.round(seconds * RATE);
+for (const [style, index, world] of [['synthwave', 7, 'ember'], ['trance', 25, 'saltwind']]) {
+  test(`a section of ${style} rings out into the next and never clips`, () => {
+    const stems = render(style, index, world);
+    const size = Math.round(timing(style).section * RATE) + Math.round(TAIL * RATE);
     const full = [new Float32Array(size), new Float32Array(size)];
-    const bed = [new Float32Array(size), new Float32Array(size)];
-    for (const layer of LAYERS) {
-      const channels = render(id, world, layer);
-      for (const c of channels) {
-        assert.equal(c.length, size, layer);
-        let step = 0;
-        for (let i = 1; i < size; i++) step = Math.max(step, Math.abs(c[i] - c[i - 1]));
-        assert.ok(Math.abs(c[0] - c.at(-1)) <= step, `${layer} clicks where it loops`);
-      }
-      const loud = loudness(channels);
-      assert.ok(loud > -25 && loud < -12, `${layer} ${loud}`); // also fails on NaN
-      if (layer !== 'beat') for (const j of [0, 1]) {
-        const c = channels[j] ?? channels[0];
-        const k = layer === 'pad' ? 0.9 : 1;
-        for (let i = 0; i < size; i++) {
-          full[j][i] += c[i] * k;
-          if (layer !== 'lead') bed[j][i] += c[i] * k;
-        }
-      }
+    for (const name of STEMS) for (const j of [0, 1]) {
+      const c = stems[name][j] ?? stems[name][0];
+      assert.ok(Math.abs(c.length - size) <= 1);
+      assert.ok(Math.abs(c.at(-1)) < 1e-3 && Math.abs(c[0]) < 0.05, name);
+      for (let i = 0; i < size - 1; i++) full[j][i] += c[i];
     }
-    for (const mix of [full, bed]) assert.ok(mix.flatMap((c) => c.reduce((a, x) => Math.max(a, Math.abs(x)), 0)).every((x) => x < 0.98));
-    assert.ok(Math.abs(loudness(full) - TARGET) < 0.6, `${loudness(full)}`);
+    for (const mix of [full, stems.base]) for (const c of mix) assert.ok(c.reduce((a, x) => Math.max(a, Math.abs(x)), 0) < 0.97);
+    const loud = loudness(full);
+    assert.ok(loud > -16 && loud < -9, `${loud}`);
   });
 }
 
-test('the drop lands on a bar line and starts the tune from its first phrase', () => {
-  const music = new Music({ currentTime: 10.3 }, null, { rise() {}, hiss() {}, thump() {} });
-  const plan = {};
-  const gain = (k) => ({ gain: { cancelScheduledValues() {}, setTargetAtTime: (v, t) => (plan[k] = [v, t]) } });
-  let top = 0;
-  music.from = (at) => (top = at);
-  music.loop = { start: 1, seconds: 32, bar: 2, step: 0.125, sources: [], bus: gain('bus'), gains: Object.fromEntries(LAYERS.map((k) => [k, gain(k)])) };
-  music.update(0.2, true);
-  assert.ok(plan.pad[0] > 0 && plan.lead[0] === 0 && plan.drums[0] === 0);
-  music.update(1, true);
-  assert.ok(plan.drums[0] === 1 && plan.keys[0] === 1 && plan.lead[0] === 0);
-  music.drop();
-  assert.equal(top, 13);
-  for (const k of LAYERS) assert.equal(plan[k][1], 13);
-  assert.deepEqual([plan.lead[0], plan.bass[0], plan.beat[0]], [1, 1, 0]);
+/** Music on a pretend audio clock, with a pretend worker that takes `slow` seconds. */
+function session(slow) {
+  const ctx = { currentTime: 0, createBuffer: () => ({ copyToChannel() {} }) };
+  const jobs = [];
+  const sources = [];
+  const node = () => ({ connect: (to) => to, disconnect() {} });
+  const param = () => ({ setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
+  const fakes = {
+    GainNode: class { gain = param(); constructor() { Object.assign(this, node()); } },
+    BiquadFilterNode: class { frequency = param(); constructor() { Object.assign(this, node()); } },
+    AudioBufferSourceNode: class {
+      constructor(_, o) { Object.assign(this, node(), o); sources.push(this); }
+      start(t) { this.from = t; this.to = this.loop ? Infinity : t + music.length + TAIL; }
+      stop(t) { this.to = Math.max(t, ctx.currentTime); }
+    },
+    Worker: class {
+      postMessage(job) { jobs.push({ job, worker: this, at: Math.max(ctx.currentTime, ...jobs.map((j) => j.at)) + session.slow }); }
+      terminate() { this.dead = true; }
+    },
+    setInterval: () => 0,
+    localStorage: { getItem: () => JSON.stringify({ synthwave: 36 }), setItem: (_, v) => (music.saved = JSON.parse(v)) },
+  };
+  const real = Object.fromEntries(Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const k in fakes) Object.defineProperty(globalThis, k, { value: fakes[k], configurable: true, writable: true });
+  session.slow = slow;
+  const music = new Music(ctx, node(), { rise() {}, hiss() {} });
+  const heard = [];
+  let most = 0;
+  /** Lets time pass; hidden: the page itself is asleep, though its sound plays. */
+  const pass = (seconds, hidden = false) => {
+    for (const end = ctx.currentTime + seconds; ctx.currentTime < end; ) {
+      ctx.currentTime += 0.05;
+      const t = ctx.currentTime;
+      while (!hidden && jobs[0]?.at <= t) {
+        const { job, worker, at } = jobs.shift();
+        if (!worker.dead) worker.onmessage({ data: { id: job.id, took: session.slow, stems: Object.fromEntries(STEMS.map((k) => [k, [new Float32Array(1)]])) } });
+      }
+      if (!hidden) for (const s of sources) if (s.to <= t && !s.done) (s.done = true), s.onended?.();
+      if (!hidden) music.update(0.5);
+      const on = sources.filter((s) => s.from <= t && s.to > t).length;
+      if (t > slow + 1) assert.ok(on >= STEMS.length, `silence at ${t.toFixed(2)}`);
+      most = Math.max(most, new Set([music.now, music.next].filter((x) => x?.buffers)).size);
+      if (music.now && heard.at(-1)?.section !== music.now) heard.push({ section: music.now, t: music.now.start });
+    }
+    return { heard, most };
+  };
+  const { play } = music;
+  music.play = (section, ...rest) => {
+    music.length = section.seconds;
+    play.call(music, section, ...rest);
+  };
+  return { music, pass, ctx, done: () => Object.entries(real).forEach(([k, d]) => (d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k])) };
+}
+
+test('the music plays for twelve minutes without a gap, on past the end of its set', () => {
+  const s = session(4);
+  try {
+    s.music.choose('synthwave', 'nightline');
+    const { heard, most } = s.pass(760);
+    assert.ok(most <= 2);
+    assert.deepEqual(heard.slice(0, 6).map((h) => h.section.index), [36, 37, 38, 39, 0, 1]);
+    // Each begins exactly where the one before ends.
+    for (let i = 1; i < heard.length; i++) assert.ok(Math.abs(heard[i].t - heard[i - 1].t - timing('synthwave').section) < 1e-6, `section ${i}`);
+    assert.equal(s.music.saved.synthwave, heard.at(-1).section.index);
+  } finally {
+    s.done();
+  }
+});
+
+test('a slow phone, a hidden tab, new worlds and a new set never silence the music', () => {
+  const s = session(4);
+  try {
+    const { music, pass, ctx } = s;
+    music.choose('trance', 'nightline');
+    pass(40);
+    music.choose('trance', 'ember');
+    const { heard } = pass(40);
+    assert.equal(heard.at(-1).section.world, 'ember');
+    const { length } = heard;
+    session.slow = 25; // longer to make than to play: each is heard again until the next is there
+    pass(120);
+    assert.ok(heard.length > length + 2);
+    for (let i = 1; i < heard.length; i++) {
+      const turns = (heard[i].t - heard[i - 1].t) / 15;
+      assert.ok(turns > 0 && Math.abs(turns - Math.round(turns)) < 1e-6);
+    }
+    session.slow = 4;
+    pass(100, true);
+    pass(60);
+    for (let i = 0; i < 12; i++) {
+      music.choose('trance', WORLDS[i % 4]);
+      pass(1.3);
+    }
+    music.choose('synthwave', 'arcadia');
+    pass(60);
+    assert.equal(music.now.style, 'synthwave');
+    const before = ctx.currentTime;
+    music.lift();
+    assert.ok(music.liftFrom > before && music.liftFrom < before + 11);
+    const bars = (music.liftFrom + 0.4 - music.now.start) / timing('synthwave').bar;
+    assert.ok(Math.abs(bars / 2 - Math.round(bars / 2)) < 1e-6);
+    pass(60);
+    music.choose('off', 'arcadia');
+    assert.equal(music.now, null);
+  } finally {
+    s.done();
+  }
 });

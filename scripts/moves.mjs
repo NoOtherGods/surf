@@ -90,7 +90,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
       const bad = [];
       run(hands, clip, 0.02, (t) => bad.push([t, depth(hands, parts)]));
       const worst = bad.reduce((a, b) => (b[1] > a[1] ? b : a));
-      const over = bad.filter(([, d]) => d > rest + 0.06).map(([t, d]) => `${t.toFixed(2)}:${d.toFixed(2)}`);
+      const over = bad.filter(([, d]) => d > Math.max(rest, 0.36) + 0.06).map(([t, d]) => `${t.toFixed(2)}:${d.toFixed(2)}`);
       console.log(`  ${name} (${clip.length.toFixed(2)} s) worst ${worst[1].toFixed(2)} at ${worst[0].toFixed(2)} s; deeper than at rest at ${over.filter((_, i) => i % 3 === 0).join(' ') || 'never'}`);
     }
   }

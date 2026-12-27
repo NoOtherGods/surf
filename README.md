@@ -90,7 +90,7 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/case.js`: opening a case; `src/gallery.js`: the pictures of knives and gloves
 - `src/effects.js`: speed streaks and sparks
 - `src/sound.js`: wind, ramps, landings and chimes
-- `src/synth.js`: composes and renders the music, in `src/musicworker.js`; `src/music.js` plays it
+- `src/sets.js`: the music as written, two sets of twelve minutes; `src/synth.js` renders it section by section, in `src/musicworker.js`; `src/music.js` plays it without a break
 - `scripts/bake.mjs`: tunes each level until a bot rides it cleanly and writes `src/baked.js` (run it after changing a recipe)
 - `scripts/difficulty.mjs`: how often a person would fall in each level
 - `src/hands.js`: the hands; `src/moves/`: how each knife is handled (check with `scripts/moves.mjs` and `scripts/filmstrip.cjs`); `src/knives.js`: the seven knives

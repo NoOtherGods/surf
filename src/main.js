@@ -40,7 +40,7 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'liquid', wear: {}, ghost: true, hands: true, size: 80, rescue: true, way: null, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'synthwave', wear: {}, ghost: true, hands: true, size: 80, rescue: true, way: null, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
 prefs.player ||= 'p' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
 if (prefs.music === false) prefs.style = 'off'; // from when music was only on or off
@@ -49,6 +49,7 @@ if (prefs.sound === false) prefs.sfx = 0;
 // turned it off. It used to be on for everyone who had not.
 if (prefs.guide === false) prefs.way = false;
 delete prefs.guide;
+if (!['synthwave', 'trance', 'off'].includes(prefs.style)) prefs.style = 'synthwave';
 delete prefs.music;
 delete prefs.sound;
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
@@ -736,7 +737,6 @@ function openPanel(open) {
   paused = open;
   $('levels').hidden = $('locker').hidden = $('board').hidden = true;
   $('panel').hidden = !open;
-  sound.preview(false);
   if (open) document.exitPointerLock?.();
   input.clear();
 }
@@ -767,13 +767,11 @@ $('flick').addEventListener('input', (e) => {
   prefs.flick = Number(e.target.value);
   applyPrefs();
 });
-for (const style of ['liquid', 'synthwave', 'trance', 'off']) {
-  // click, not change: tapping the chosen one plays it again.
-  $('style-' + style).addEventListener('click', () => {
+for (const style of ['synthwave', 'trance', 'off']) {
+  $('style-' + style).addEventListener('change', () => {
     prefs.style = style;
     applyPrefs();
     sound.unlock();
-    sound.preview(style !== 'off');
   });
 }
 $('size').addEventListener('input', (e) => {
@@ -786,9 +784,8 @@ for (const k of ['sfx', 'loud']) {
     applyPrefs();
     sound.unlock();
   });
-  // Hear what it changed: a landing, or the music.
-  $(k).addEventListener('change', () => (k === 'sfx' ? sound.land(0.8, 0) : prefs.style !== 'off' && sound.sample < 0 && sound.preview(true)));
 }
+$('sfx').addEventListener('change', () => sound.land(0.8, 0)); // hear what it changed
 for (const k of ['ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k === 'guide' ? 'way' : k] = e.target.checked;
@@ -866,7 +863,7 @@ function frame(now) {
   $('padD').classList.toggle('on', input.keys === 1);
   if (++frames % 4) return; // the rest is readable at 15 Hz
   sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running');
-  if (!$('panel').hidden) put('music-status', prefs.style === 'off' ? 'No music.' : sound.sample < 0 ? 'Pick one to hear it.' : sound.tune?.loading ? 'Making the music…' : 'Playing: slow, then fast, then the drop.');
+  if (!$('panel').hidden) put('music-status', prefs.style === 'off' || !prefs.loud ? 'No music.' : !sound.tune || sound.tune.loading ? 'Making the music…' : `Playing: ${sound.tune.title}`);
   put('time', game.time.toFixed(2));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);
