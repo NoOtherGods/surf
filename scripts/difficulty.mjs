@@ -26,12 +26,12 @@ async function measure({ id, from, to, hard, base }) {
     const run = playHalls(map, {
       hand: HUMAN, seed, limit: LIMIT,
       log: (event, _, game) => {
-        if (event === 'checkpoint') spots.push(game.lost ?? 0);
+        if (event === 'checkpoint') spots.push(game.missed ?? 0);
         // The ramp being ridden or flown to when it went wrong.
         if (event === 'fall' || event === 'rescue') {
           let k = Math.max(0, map.nearest(game.pos).piece);
           if (map.pieces[k].type === 'gap') k++;
-          game.lost = k;
+          game.missed = k;
         }
       },
     });

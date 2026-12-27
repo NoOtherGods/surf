@@ -12,6 +12,9 @@ const CRASH_WINDOW = 30; // ticks those impacts may be spread over
 const CRASH_WAIT = 80; // ticks to recover by yourself
 const STALL_SPEED = 250;
 const STALL_WAIT = 100;
+// Wedged at the bottom of a tunnel there is no ground to hit and no way out.
+const WEDGED_WAIT = 200; // ticks
+const WEDGED_REACH = 120; // units, within which a player counts as not moving
 const SAVE_AFTER = 25; // ticks on a ramp before it is worth respawning on
 const SAVE_EVERY = 300; // ticks
 export const GHOST_EVERY = 5; // ticks between ghost samples
@@ -51,6 +54,9 @@ export class Game {
     this.hopping = false; // bouncing over blocks, until the next ramp
     this.saves = []; // recent good moments, on maps without fixed respawns
     this.riding = 0;
+    this.lost = false; // fallen below the course, but not down yet
+    this.lostAt = 0;
+    this.still = null; // where and since when the player has not got away from
     this.retries = 0;
     this.respawnedAt = -Infinity;
     this.crash = null;
@@ -100,11 +106,13 @@ export class Game {
 
   /**
    * Back to the last good moment. Falling again soon after comes back faster
-   * each time, since some gaps need speed, and every second time further back.
+   * each time, since some gaps need speed, and every second time further back,
+   * by more and more.
    */
   loadSave() {
-    this.retries = this.ticks - this.respawnedAt < 800 ? this.retries + 1 : 0;
-    if (this.retries % 2 === 1 && this.saves.length > 1) this.saves.pop();
+    const since = (this.lost ? this.lostAt : this.ticks) - this.respawnedAt;
+    this.retries = since < 1200 ? this.retries + 1 : 0;
+    if (this.retries % 2 === 1) for (let n = 1 + (this.retries >> 2); n > 0 && this.saves.length > 1; n--) this.saves.pop();
     const save = this.saves.at(-1);
     if (!save) {
       this.restart();
@@ -122,6 +130,8 @@ export class Game {
   }
 
   respawned() {
+    this.lost = false;
+    this.still = null;
     this.crash = null;
     this.slow = 0;
     this.falls++;
@@ -188,17 +198,33 @@ export class Game {
       }
     }
     if (this.state !== 'running') return;
-    if (this.rescue && this.isStuck(wasFast)) {
+    // Asked every tick: no moment after a crash is worth going back to.
+    const stuck = this.isStuck(wasFast);
+    if (this.rescue && stuck) {
       this.onEvent('rescue');
       this.checkpoint();
       return;
     }
+    if (this.isWedged()) {
+      this.fall();
+      return;
+    }
     if (!this.map.ramps) {
-      this.follow(block);
+      this.follow(block, contacts);
       return;
     }
 
+    // Only the sea ends a fall. Until then any ramp in reach may still be caught,
+    // but not one that a fall would skip others to get to.
+    const { ramps } = this.map;
+    if (this.pos[1] < (this.stage < 0 ? ramps[0].bottomStart - 250 : ramps[this.stage].killY)) this.lose();
     const hit = contacts.find((c) => c.brush.kind === 'ramp');
+    const reached = hit ? hit.brush.index : onGround?.brush.kind === 'finish' ? ramps.length : null;
+    if (this.pos[1] < this.map.sea || (this.lost && reached > this.stage + 1)) {
+      this.fall();
+      return;
+    }
+    if (reached != null) this.lost = false;
     if (hit && hit.brush.index > this.stage) {
       this.stage = hit.brush.index;
       this.entrySpeed = this.speed;
@@ -206,13 +232,18 @@ export class Game {
     }
     if (onGround?.brush.kind === 'finish') {
       this.finish();
-      return;
     }
-    const killY = this.stage < 0 ? this.map.ramps[0].bottomStart - 250 : this.map.ramps[this.stage].killY;
-    if (this.pos[1] < killY) {
-      this.onEvent('fall');
-      this.checkpoint();
-    }
+  }
+
+  /** Below the course now. How long the way down is should not matter to loadSave. */
+  lose() {
+    if (!this.lost) this.lostAt = this.ticks;
+    this.lost = true;
+  }
+
+  fall() {
+    this.onEvent('fall');
+    this.checkpoint();
   }
 
   /** One tick of physics. A moving ramp is ridden in its own frame, where it stands still. */
@@ -229,6 +260,13 @@ export class Game {
     this.pos = add(this.pos, to);
     this.vel = add(this.vel, drift);
     return contacts;
+  }
+
+  /** Has the player come to a dead stop? Converted maps have places to stand. */
+  isWedged() {
+    if (!this.map.ramps && !this.map.tooLow) return false;
+    if (!this.still || Math.hypot(...add(this.pos, this.still.pos, -1)) > WEDGED_REACH) this.still = { pos: this.pos, ticks: this.ticks };
+    return this.ticks - this.still.ticks >= WEDGED_WAIT;
   }
 
   /** Has the player crashed or run out of speed, with a ramp to go back to? */
@@ -256,21 +294,27 @@ export class Game {
   }
 
   /** Progress, falls and the finish on maps that mark them with volumes. */
-  follow(hopped = false) {
+  follow(hopped = false, contacts = []) {
     const { map } = this;
     for (const push of map.pushes) {
       const room = push.speed - dot(this.vel, push.dir);
       if (room > 0 && inside(push, this.pos)) this.vel = add(this.vel, push.dir, Math.min(room, push.rate ?? room));
     }
-    if (map.ends.some((t) => inside(t, this.pos))) {
+    if (map.tooLow?.(this.pos)) this.lose();
+    if ((!this.lost || this.stage >= map.sections - 1) && map.ends.some((t) => inside(t, this.pos))) {
       this.finish();
       return;
     }
-    if ((map.tooLow ? map.tooLow(this.pos) : this.pos[1] < -9000) || map.fails.some((t) => inside(t, this.pos))) {
-      this.onEvent('fall');
-      this.checkpoint();
+    // Only the ground ends a fall. Until then any ramp in reach may still be
+    // caught, but not one that a fall would skip others to get to.
+    const down = map.tooLow ? contacts.some((c) => c.brush.kind === 'floor') || map.underground(this.pos) : this.pos[1] < -9000;
+    const caught = this.lost && (hopped || this.rampNormal);
+    if (down || (caught && map.reached(this.pos) > this.stage + 1) || map.fails.some((t) => inside(t, this.pos))) {
+      this.fall();
       return;
     }
+    if (caught) this.lost = false;
+    if (this.lost) return;
     const section = map.sectionAt(this.pos);
     if (section > this.stage) {
       this.stage = section;

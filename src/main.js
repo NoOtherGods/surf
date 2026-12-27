@@ -40,7 +40,7 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'synthwave', wear: {}, ghost: true, hands: true, size: 80, rescue: true, way: null, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'synthwave', wear: {}, ghost: true, hands: true, size: 80, putBack: false, way: null, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
 prefs.player ||= 'p' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
 if (prefs.music === false) prefs.style = 'off'; // from when music was only on or off
@@ -50,6 +50,7 @@ if (prefs.sound === false) prefs.sfx = 0;
 if (prefs.guide === false) prefs.way = false;
 delete prefs.guide;
 if (!['synthwave', 'trance', 'off'].includes(prefs.style)) prefs.style = 'synthwave';
+delete prefs.rescue; // was on for everyone; now nothing but the ground resets a run
 delete prefs.music;
 delete prefs.sound;
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
@@ -207,6 +208,20 @@ function hint(text, title) {
   $('hint').append(s);
   // Long enough to read once, then out of the way.
   hintTimer = Math.min(2.8, 1 + `${title ?? ''} ${text}`.split(/\s+/).length * 0.15);
+}
+// Nothing but the ground resets a run, so on a long fall say how to go back sooner.
+let falling = 0;
+function helpBack(dt) {
+  if (game.state !== 'running' || !game.lost || game.vel[1] > 0) {
+    falling = 0;
+    return;
+  }
+  const before = falling;
+  falling += dt;
+  if (before < 1.2 && falling >= 1.2) {
+    if (!matchMedia('(pointer: coarse)').matches) hint('Press E to go back.');
+    else if (prefs.mode === 'one') hint('Tap with a second finger to go back.');
+  }
 }
 const teach = (text) => hint(prefs.learned || map.id !== 'sunset' ? '' : text);
 
@@ -570,7 +585,7 @@ function applyPrefs() {
   $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
   $('ghost').checked = prefs.ghost;
   $('hands').checked = view.showHands = prefs.hands;
-  $('rescue').checked = game.wantRescue = prefs.rescue; // from the next run
+  $('rescue').checked = game.wantRescue = prefs.putBack; // from the next run
   showWay();
   $('fps').checked = prefs.fps;
   $('meter').hidden = !prefs.fps;
@@ -789,7 +804,7 @@ for (const k of ['sfx', 'loud']) {
 $('sfx').addEventListener('change', () => sound.land(0.8, 0)); // hear what it changed
 for (const k of ['ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
-    prefs[k === 'guide' ? 'way' : k] = e.target.checked;
+    prefs[{ guide: 'way', rescue: 'putBack' }[k] ?? k] = e.target.checked;
     applyPrefs();
     sound.unlock();
   });
@@ -852,6 +867,8 @@ function frame(now) {
       }
     }
   }
+
+  helpBack(paused ? 0 : dt);
 
   if (game.teleported) previous = game.pos;
   const a = bank / TICK;

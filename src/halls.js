@@ -358,7 +358,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
       }
     }
     const slab = (s) => [at(s, -HALL, -FLOOR), at(s, HALL, -FLOOR), at(s, HALL, -FLOOR - 60), at(s, -HALL, -FLOOR - 60)];
-    solid(slab(a), slab(b), key, null);
+    collide(slab(a), slab(b)).kind = 'floor';
     out.add(key, 0, [at(a, -HALL, -FLOOR), at(a, HALL, -FLOOR), at(b, HALL, -FLOOR), at(b, -HALL, -FLOOR)], DEEP, [0, 1, 0]);
     if (i % 4 === 0 && !canyon) {
       const f = forwardOf(b.yaw);
@@ -398,6 +398,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     m.shift = (ticks) => m.right.map((c) => c * m.far * Math.sin((ticks * TICK * 2 * Math.PI) / m.period));
   }
 
+  const sea = look.walls === 'open' ? Math.min(...path.map((s) => s.p[1])) - 1500 : null;
   const ramps = pieces.map((p, i) => (p.name ? i : -1)).filter((i) => i >= 0);
   // Asked several times every tick, so it looks around the last answer first and
   // skips every stretch of the path that is further away than that.
@@ -437,7 +438,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     id,
     theme,
     sky: look.sky,
-    sea: look.walls === 'open' ? Math.min(...path.map((s) => s.p[1])) - 1500 : null,
+    sea,
     start: { pos: at(first, -470, 1).map((c, i) => c - f0[i] * 160), yaw: 0 },
     run: 600,
     respawnSpeed,
@@ -459,10 +460,17 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     },
     pieces,
     nearest,
-    /** Under the ramps there is only floor. */
+    /** Below here only the ground is left to land on, or a ramp further down. */
     tooLow: (pos) => {
       const s = nearest(pos);
       return pos[1] < s.p[1] - (pieces[s.piece]?.type === 'hops' ? 480 : FLOOR - 330);
+    },
+    /** In the sea, or somehow under the floor. */
+    underground: (pos) => (look.walls === 'open' ? pos[1] < sea : pos[1] < nearest(pos).p[1] - FLOOR - 500),
+    /** The last section that starts at or before this point. */
+    reached: (pos) => {
+      const { piece } = nearest(pos);
+      return ramps.filter((r) => r <= piece).length - 1;
     },
     sections: ramps.length,
     sectionAt: (pos) => ramps.indexOf(nearest(pos).piece),

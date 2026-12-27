@@ -74,7 +74,7 @@ function linesOf(piece) {
  * climbs before the end, works out where its flight comes down and steers there.
  * enough: gives up after this many falls. picky: prefers one side when both are about as good, so that seeds differ.
  */
-export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = true, watch, enough = Infinity } = {}) {
+export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = false, watch, enough = Infinity } = {}) {
   const { path, pieces } = map;
   const game = new Game(map, (e, d) => log?.(e, d, game));
   game.wantRescue = rescue;

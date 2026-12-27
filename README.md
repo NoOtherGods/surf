@@ -8,7 +8,7 @@ and a ghost of your best run.
 |---|---|---|
 | Turn | drag anywhere | drag on the right half |
 | Strafe | automatic | hold A or D on the left |
-| Back to checkpoint | tap with a second finger | fall |
+| Back to checkpoint | tap with a second finger, or hit the ground | hit the ground |
 
 With a mouse and keyboard: click to capture the mouse, `R` restarts, `E` returns
 to the checkpoint, and `A`/`D` strafe in pro mode. Each mode keeps its own best time.

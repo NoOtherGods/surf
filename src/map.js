@@ -69,6 +69,8 @@ const COURSES = {
   tutorial: { specs: TUTORIAL, height: 400 }
 };
 
+export const SEA_Y = -3900;
+
 export function buildMap(id = 'sunset') {
   const { specs, height } = COURSES[id];
   const start = { pos: [0, height + 1, 0], yaw: 0 };
@@ -128,5 +130,5 @@ export function buildMap(id = 'sunset') {
     const next = ramps[i + 1];
     r.killY = Math.min(r.bottomEnd, next ? next.bottomStart : centre[1]) - 250;
   });
-  return { id, start, brushes, ramps, finish, sections: ramps.length };
+  return { id, start, brushes, ramps, finish, sea: SEA_Y, sections: ramps.length };
 }

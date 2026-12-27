@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { add, dot, cross, normalize, rightOf, HULL_HALF, HULL_HEIGHT, EYE } from './physics.js';
 import { Hands } from './hands.js';
 import { Effects } from './effects.js';
+import { SEA_Y } from './map.js';
 import { Route, routeFor } from './route.js';
 import { AutoPitch, predictLanding } from './camera.js';
 
-const SEA_Y = -3900;
 const HAZE = '#f9a878';
 const SKY = { low: '#f9a878', mid: '#f06b66', high: '#3b6b85', glow: '#ffdb99', sun: '#fff2cc', at: [-0.16, 0.13, -1] };
 /** A colour as the screen shows it, for shaders that write straight to it. */

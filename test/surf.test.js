@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
+import { TICK, airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game, HOP_SPEED } from '../src/game.js';
 import { buildHalls } from '../src/halls.js';
@@ -722,6 +722,98 @@ test('blocks bounce a rider on by themselves, without costing speed', () => {
   assert.ok(events.filter((e) => e === 'hop').length >= 4, `${events}`);
   assert.ok(!events.includes('ramp') && !events.includes('rescue'));
   assert.ok(least > 1799, `down to ${least}`);
+});
+
+test('only the ground ends a fall, in halls, at sea and on the first courses', () => {
+  for (const id of ['w1-1', 'w3-1', 'w4-1', 'w2-1', 'w2-9', 'sunset', 'tutorial']) {
+    const map = buildLevel(id) ?? buildMap(id);
+    for (const at of [0.3, 0.6]) {
+      let falls = 0;
+      let before;
+      const game = new Game(map, (e) => {
+        if (e === 'fall') falls++;
+        assert.notEqual(e, 'rescue');
+      });
+      game.launch();
+      const [r, s] = map.ramps ? [map.ramps[2], null] : [null, map.path[Math.floor(map.path.length * at)]];
+      game.stage = map.ramps ? 2 : map.reached(s.p);
+      game.saves = [{ pos: [...map.start.pos], vel: [0, 0, -600], yaw: 0, ticks: 0 }];
+      game.pos = r ? [r.entry[0] + 9000, r.entry[1], r.entry[2]] : add(s.p, [0, -900, 0]);
+      for (let i = 0; i < 1500 && !falls; i++) {
+        before = { pos: game.pos, vel: game.vel };
+        game.tick({ dyaw: 0, touching: false });
+      }
+      assert.equal(falls, 1, id);
+      const next = before.pos[1] + before.vel[1] * TICK * 2;
+      // Give or take the slope of the floor. Falls used to end 330 above it.
+      const floor = map.sea ?? map.nearest(before.pos).p[1] - 1250;
+      assert.ok(next < floor + 200, `${id} ${next | 0} over ${floor | 0}`);
+    }
+  }
+});
+
+test('a ramp can be caught again from far below, but a fall skips nothing', () => {
+  const map = buildLevel('w2-7');
+  const k = map.pieces.findIndex((p, i) => p.type === 'ridge' && i > 8);
+  const some = map.path.filter((q) => q.piece === k);
+  const s = some[some.length >> 1];
+  const section = map.reached(s.p);
+  // Lost since the given section, and coming down on the side of a later ridge.
+  const from = (stage) => {
+    const events = [];
+    const game = new Game(map, (e) => events.push(e));
+    game.launch();
+    game.stage = stage;
+    game.lost = true;
+    game.saves = [{ pos: [...map.start.pos], vel: [0, 0, -600], yaw: 0, ticks: 0 }];
+    game.pos = add(add(s.p, [Math.cos(s.yaw), 0, -Math.sin(s.yaw)], (map.pieces[k].off ?? 0) + 120), [0, 250, 0]);
+    game.yaw = s.yaw;
+    game.vel = [-Math.sin(s.yaw) * 300, -400, -Math.cos(s.yaw) * 300];
+    for (let i = 0; i < 200 && game.lost; i++) game.tick();
+    return { events, stage: game.stage };
+  };
+  const caught = from(section - 1);
+  assert.ok(caught.events.includes('ramp') && !caught.events.includes('fall'), `${caught.events}`);
+  assert.equal(caught.stage, section);
+  assert.ok(from(section - 3).events.includes('fall'));
+});
+
+test('a player wedged at the bottom of a tunnel is not stranded', () => {
+  const map = buildLevel('w3-1');
+  const k = map.pieces.findIndex((p) => p.type === 'valley');
+  const some = map.path.filter((q) => q.piece === k);
+  const s = some[some.length >> 1];
+  let fell = null;
+  const game = new Game(map, (e) => (fell ??= e === 'fall' ? game.ticks : null));
+  game.launch();
+  game.stage = map.reached(s.p);
+  game.saves = [{ pos: [...map.start.pos], vel: [0, 0, -600], yaw: 0, ticks: 0 }];
+  game.pos = add(s.p, [0, -100, 0]);
+  game.vel = [0, 0, 0];
+  const spots = [];
+  for (let i = 0; i < 3000 && !fell; i++) {
+    spots.push(game.pos);
+    game.vel = [game.vel[0] * 0.5, game.vel[1], game.vel[2] * 0.5]; // nothing carries them out
+    game.tick();
+  }
+  assert.ok(fell, 'put back');
+  // Only after two seconds in one place.
+  const last = spots.at(-1);
+  assert.ok(spots.slice(-199).every((p) => Math.hypot(...add(p, last, -1)) < 240));
+  assert.ok(spots.length >= 199);
+});
+
+test('a long way down still counts as falling again soon after', () => {
+  const game = new Game(buildLevel('w2-7'));
+  game.launch();
+  game.saves = [1, 2, 3].map((x) => ({ pos: [x, 0, 0], vel: [0, 0, -1500], yaw: 0, ticks: 0 }));
+  game.checkpoint();
+  game.ticks += 300;
+  game.lose();
+  game.ticks += 900;
+  game.checkpoint();
+  assert.equal(game.retries, 1);
+  assert.ok(game.speed > 1500);
 });
 
 test('missing a block is a fall', () => {
