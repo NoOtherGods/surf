@@ -1,5 +1,5 @@
 // How hard is each level for a person? A bot with a human's delays and slips
-// (HUMAN in test/bot.js) rides each one many times and its falls are counted.
+// (HUMAN in src/bot.js) rides each one many times and its falls are counted.
 // It was matched to real recorded runs: on the levels they were played on, it
 // takes about as long, falls about as often and holds its line about as well.
 //   node scripts/difficulty.mjs                  all levels, 40 runs each
@@ -12,7 +12,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { HUMAN, playHalls } from '../test/bot.js';
+import { HUMAN, playHalls } from '../src/bot.js';
 
 const LIMIT = 500; // seconds before a run counts as given up
 

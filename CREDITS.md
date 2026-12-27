@@ -33,9 +33,9 @@ in `src/levels.js` and `src/halls.js` and contain nothing from surf_utopia.
 
 three.js, MIT license, in `vendor/`.
 
-## Graphics mockup (`mock/`)
+## Hands and pictures of the worlds (`src/looks/`)
 
-The hand in `mock/hand.bin` is reworked from the generic hand model of
+The hand in `src/looks/hand.bin` is reworked from the generic hand model of
 `@webxr-input-profiles/assets`, MIT License, Copyright (c) 2019 Amazon:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -56,6 +56,6 @@ The hand in `mock/hand.bin` is reworked from the generic hand model of
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-Photo textures and skies in `mock/tex/` are from Poly Haven (polyhaven.com), CC0:
+Photo textures and skies in `src/looks/tex/` are from Poly Haven (polyhaven.com), CC0:
 marble_cliff_01, aerial_rocks_02, aerial_grass_rock, large_sandstone_blocks_01,
 concrete_wall_008, kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky.

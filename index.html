@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Thumb surf</title>
-<meta name="claude:search" content="A one-thumb version of Counter-Strike surf maps for phones. Drag to turn, ride steep ramps, race the clock and a ghost of your best run through 36 levels in four worlds. Every finished level opens a case with a knife or gloves. Also has a two-thumb pro mode and mouse support. 3D browser game, movement game, time trial.">
+<meta name="claude:search" content="A one-thumb version of Counter-Strike surf maps for phones. Drag to turn, ride steep ramps, race the clock and a ghost of your best run through 228 levels in 16 worlds, from minimal to painterly to realistic, with long marathon courses. Every finished level opens a case with a knife or gloves. Also has a two-thumb pro mode and mouse support. 3D browser game, movement game, time trial.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -57,9 +57,9 @@
 <section id="levels" role="dialog" aria-label="Levels" hidden>
   <h2>Levels</h2>
   <p id="tally"></p>
-  <h3>Training</h3>
-  <button class="course" id="map-tutorial"><b>Tutorial</b><span>Ten ramps, each a little harder.</span></button>
-  <button class="course" id="map-sunset"><b>Sunset</b><span>Five ramps over the sea.</span></button>
+  <div class="start"><button class="course" id="map-tutorial"><b>Tutorial</b><span>Learn it in ten ramps</span></button>
+  <button class="course" id="map-sunset"><b>Sunset</b><span>Five easy ramps</span></button></div>
+  <div id="suits" role="group" aria-label="Styles"></div>
   <div id="worlds"></div>
     <div id="utopia" hidden><button class="course" id="map-utopia"><b>surf_utopia</b><span>By Panzerhandschuh. Private copy, only on your devices.</span></button>
     <p id="map-status" aria-live="polite"></p>
@@ -96,6 +96,11 @@
   <input type="range" id="sens" min="0.08" max="0.5" step="0.02">
   <label class="row" for="flick"><span>Flick boost for fast swipes</span><output id="flick-out"></output></label>
   <input type="range" id="flick" min="1" max="4" step="0.25">
+  <fieldset><legend>Graphics</legend><div class="tabs">
+    <label><input type="radio" name="quality" id="quality-smooth" value="smooth"><span>Smooth</span></label>
+    <label><input type="radio" name="quality" id="quality-balanced" value="balanced"><span>Balanced</span></label>
+    <label><input type="radio" name="quality" id="quality-max" value="max"><span>Max</span></label>
+  </div><p class="fine">For the Minimal, Painterly and Realistic worlds.</p></fieldset>
   <fieldset><legend>Music</legend><div class="tabs">
     <label><input type="radio" name="style" id="style-synthwave" value="synthwave"><span>Synthwave</span></label>
     <label><input type="radio" name="style" id="style-trance" value="trance"><span>Trance</span></label>

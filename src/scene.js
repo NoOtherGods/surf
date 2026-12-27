@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { add, dot, cross, normalize, rightOf, HULL_HALF, HULL_HEIGHT, EYE } from './physics.js';
+import { add, dot, cross, normalize, rightOf, EYE } from './physics.js';
 import { Hands } from './hands.js';
 import { Effects } from './effects.js';
 import { SEA_Y } from './map.js';
 import { Route, routeFor } from './route.js';
-import { AutoPitch, predictLanding } from './camera.js';
+import { AutoPitch } from './camera.js';
+import { Markers, landingFor } from './markers.js';
+import { gloveUp } from './looks/hand.js';
 
 const HAZE = '#f9a878';
 const SKY = { low: '#f9a878', mid: '#f06b66', high: '#3b6b85', glow: '#ffdb99', sun: '#fff2cc', at: [-0.16, 0.13, -1] };
 /** A colour as the screen shows it, for shaders that write straight to it. */
 const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
-const GUIDE = '#12e6d2';
 const PAINT = [
   ['#fff3e2', '#e8354a'],
   ['#fff3e2', '#0c8c94'],
@@ -125,8 +126,8 @@ export class View {
     this.world = new THREE.Group();
     this.scene.add(this.world);
     this.addCourse();
-    this.addMarkers();
-    this.route = new Route(...routeFor(map.id));
+    this.marks = new Markers(this.scene, '#3a1230');
+    this.marks.route = new Route(...routeFor(map.id));
     this.setLook();
     this.hands = new Hands(this.calm);
     this.effects = new Effects(this.calm);
@@ -135,6 +136,25 @@ export class View {
     new ResizeObserver(() => (this.stale = true)).observe(canvas);
     this.resize();
     this.warmUp();
+  }
+
+  /** Puts the detailed gloves on, once they are here. */
+  async ready() {
+    await gloveUp(this.hands);
+    this.lightHands();
+    this.renderer.compile(this.hands.scene, this.hands.camera);
+  }
+
+  /** The hands catch the light of the sky they are under. */
+  lightHands() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const dome = new THREE.Scene();
+    dome.add(this.sky.clone());
+    this.light?.dispose();
+    this.light = pmrem.fromScene(dome, 0.02, 10, 60000);
+    this.hands.scene.environment = this.light.texture;
+    this.hands.scene.environmentIntensity = 0.7;
+    pmrem.dispose();
   }
 
   /** Compile shaders and upload textures now, not mid-run. */
@@ -315,38 +335,25 @@ export class View {
     this.sea.position.set(0, sea ?? SEA_Y, -12000);
   }
 
-  setMap(map) {
+  /** Takes the course down, to make room for another view. */
+  leave() {
     this.world.traverse((o) => o.geometry?.dispose());
     this.world.clear();
     this.movers = [];
-    this.map = map;
-    this.route = new Route(...routeFor(map.id));
-    this.setLook();
-    this.addCourse();
-    this.warmUp();
   }
 
-  addMarkers() {
-    this.ghost = new THREE.Mesh(
-      new THREE.CapsuleGeometry(HULL_HALF, HULL_HEIGHT - 2 * HULL_HALF, 4, 12),
-      new THREE.MeshBasicMaterial({ color: '#fff3e2', transparent: true, opacity: 0.65 }),
-    );
-    this.ghost.visible = false;
-    this.landing = new THREE.Mesh(
-      new THREE.RingGeometry(26, 36, 32),
-      new THREE.MeshBasicMaterial({ color: '#3a1230', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }),
-    );
-    this.landing.visible = false;
-    // The guide: darts along a good line, and a cross where a landing would crash.
-    const dart = new THREE.ConeGeometry(30, 110, 4).rotateY(Math.PI / 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2);
-    this.darts = new THREE.InstancedMesh(dart, new THREE.MeshBasicMaterial({ color: GUIDE }), 14);
-    this.darts.frustumCulled = false;
-    this.darts.visible = false;
-    const bars = [1, -1].map((s) => new THREE.PlaneGeometry(130, 20).rotateZ((s * Math.PI) / 4));
-    this.danger = new THREE.Mesh(merge(bars), new THREE.MeshBasicMaterial({ color: '#ff2036', side: THREE.DoubleSide, depthTest: false, transparent: true }));
-    this.danger.renderOrder = 5; // over everything, or the course covers it
-    this.danger.visible = false;
-    this.scene.add(this.ghost, this.landing, this.darts, this.danger);
+  setMap(map) {
+    this.leave();
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    this.stale = true;
+    this.window = [];
+    this.map = map;
+    this.marks.route = new Route(...routeFor(map.id));
+    this.setLook();
+    this.addCourse();
+    if (this.light) this.lightHands();
+    this.warmUp();
   }
 
   resize() {
@@ -366,7 +373,7 @@ export class View {
     const speed = game.speed;
     const flying = game.state === 'running' && !game.rampNormal;
     const ticks = game.state === 'ready' ? 0 : game.ticks;
-    const land = flying ? this.landingFor(pos, game.vel, ticks) : null;
+    const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
     for (const { mover, group } of this.movers) group.position.set(...mover.shift(ticks));
     this.effects.update(game, pos, dt);
 
@@ -390,15 +397,7 @@ export class View {
       this.sea.position.z = Math.round(pos[2] / tile) * tile;
     }
 
-    this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;
-    this.guide(pos, land);
-    if (this.landing.visible) {
-      const n = new THREE.Vector3(...land.normal);
-      this.landing.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
-      this.landing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-    }
-    this.ghost.visible = !!ghostPos && Math.hypot(...add(ghostPos, pos, -1)) > 90;
-    if (ghostPos) this.ghost.position.set(ghostPos[0], ghostPos[1] + HULL_HEIGHT / 2, ghostPos[2]);
+    this.marks.update(pos, land, ghostPos, !!this.showGuide);
 
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
@@ -407,49 +406,6 @@ export class View {
       this.renderer.clearDepth(); // hands never poke into the world
       this.renderer.render(this.hands.scene, this.hands.camera);
     }
-  }
-
-  /** Where a flight ends, counting a moving ramp as staying where it is now. */
-  landingFor(pos, vel, ticks) {
-    const still = predictLanding(this.map.brushes, pos, vel);
-    const mover = this.movers.length && this.map.moverAt(pos, 3000);
-    if (!mover) return still;
-    const shift = mover.shift(ticks);
-    const land = predictLanding(mover.brushes, add(pos, shift, -1), vel);
-    if (!land || (still && still.time < land.time)) return still;
-    return { ...land, point: add(land.point, shift) };
-  }
-
-  guide(pos, land) {
-    const on = !!this.showGuide;
-    const crash = on && this.landing.visible && land.lost > 0.35;
-    this.landing.material.color.set(on ? GUIDE : '#3a1230');
-    this.danger.visible = crash;
-    if (crash) {
-      const n = new THREE.Vector3(...land.normal);
-      this.danger.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
-      this.danger.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-      this.danger.scale.setScalar(Math.max(1, Math.hypot(...add(land.point, pos, -1)) / 700));
-      this.landing.visible = false;
-    }
-    this.darts.visible = on;
-    if (!on) return;
-    const line = this.route.ahead(pos, this.darts.count);
-    const m = new THREE.Object3D();
-    for (let i = 0; i < this.darts.count; i++) {
-      const p = line[i];
-      const next = line[i + 1];
-      const far = p && Math.hypot(...add(p, pos, -1));
-      // Shrink away before they reach the camera; grow a little with distance.
-      m.scale.setScalar(next ? Math.min(1, Math.max(0, (far - 250) / 350)) * Math.max(1, far / 1400) : 0);
-      if (next) {
-        m.position.set(p[0], p[1] + 14, p[2]);
-        m.lookAt(p[0] * 2 - next[0], p[1] * 2 - next[1] + 14, p[2] * 2 - next[2]);
-      }
-      m.updateMatrix();
-      this.darts.setMatrixAt(i, m.matrix);
-    }
-    this.darts.instanceMatrix.needsUpdate = true;
   }
 
   /** Trade sharpness for frame rate, but only while that actually helps. */

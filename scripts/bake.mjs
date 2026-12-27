@@ -8,20 +8,8 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { baked } from '../src/baked.js';
 import { LEVELS, buildLevel, levelOf } from '../src/levels.js';
-import { STEADY, playHalls } from '../test/bot.js';
+import { EVERY, FASTER, LINES, RIDERS, ride } from '../src/bot.js';
 
-const EVERY = 20; // ticks between points of the guide line
-const LIMIT = 200; // seconds
-// Riders with other habits: which side they lean to, and how high they leave.
-const RIDERS = [
-  { picky: 0, hand: STEADY },
-  { picky: 200, hand: STEADY },
-  { picky: -200, hand: { ...STEADY, climb: 0.15 } },
-];
-// The best line of a few more sets the time to beat.
-const FASTER = [0, 200, -200].flatMap((picky) => [0.05, 0.1, 0.18].flatMap((climb) => [0.3, 0.42].map((look) => ({ picky, look, hand: { ...STEADY, climb } }))));
-
-export const LINES = [...RIDERS, ...FASTER];
 
 /** Does the course run into itself anywhere? */
 export function overlaps({ path, theme }) {
@@ -35,32 +23,6 @@ export function overlaps({ path, theme }) {
   return false;
 }
 
-/** Rides a map and notes where the rider was and how fast each ramp was left. */
-export function ride(map, rider, limit = LIMIT) {
-  const steps = [];
-  const v = [];
-  let on = 0; // the move being ridden
-  const lost = []; // the moves that were being flown to at each fall
-  const run = playHalls(map, {
-    log: (event, _, game) => {
-      if (event !== 'fall') return;
-      lost.push(on + 1);
-    },
-    ...rider,
-    limit,
-    enough: 8,
-    watch: (game) => {
-      steps.push(game.pos);
-      if (game.rampNormal || game.hopping) on = map.pieces[map.nearest(game.pos).piece]?.move ?? on;
-      // The speed on reaching the gap before each move.
-      const piece = map.pieces[map.nearest(game.pos).piece];
-      const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
-      const flowing = game.ticks - game.respawnedAt > 500; // not just put back on a ramp
-      if (move != null && !v[move] && flowing) v[move] = Math.round(game.speed);
-    },
-  });
-  return { ...run, rider, clean: run.finished && !run.falls, steps, v, lost };
-}
 
 /** The best tuning for a level, at its own difficulty or another. */
 export function tuneLevel(id, hard, { limit, flips = Infinity, drops = [0, -50, 50, -90, 100], shares = [0.87, 0.93, 0.8] } = {}) {

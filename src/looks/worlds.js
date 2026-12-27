@@ -1,4 +1,4 @@
-// The five places of the mock. Each has a look (light, air, ramps) and a
+// Three of the worlds. Each has a look (light, air, ramps) and a
 // build(kit) that puts up its scenery along the course.
 import * as THREE from 'three';
 import { Soup, air, clamp, dice, dress, fbm, mix, painted, rgb, smooth, v, AIR } from './kit.js';
@@ -158,7 +158,6 @@ export function parade(way, { from, to, side, off, step, radius, up = 0, high = 
 const PALE = '#fbf3ea';
 const arcadia = {
   level: 'w1-1', name: 'Arcadia', style: 'Minimal', about: 'White ruins above the clouds',
-  css: ['#bfe3e6', '#ff7a5c'],
   sky: { high: '#5fb4cf', mid: '#a8d8dc', sunSize: 0.045, sun: '#fff4dc', stars: 0, bands: '#ffffff' },
   sunAt: [-0.5, 0.52, -0.62], sunColour: '#fff0da', sunLight: 2.5, hemi: ['#e6f2ff', '#ffc9b8', 1.75],
   near: '#ffeeda', far: '#c6e4e6', mist: '#eef3ef', dens: 0.000021, floor: [-2000, 1300],
@@ -282,7 +281,6 @@ const arcadia = {
 // --- Nightline: a quiet city at night --------------------------------------------
 const nightline = {
   level: 'w3-2', name: 'Nightline', style: 'Minimal', about: 'A city that wakes with the music',
-  css: ['#2a1f63', '#ff6fc4'],
   sky: { high: '#0b0d33', mid: '#241c5e', sunSize: 0.12, sun: '#fbeee6', stars: 1, bands: '#5a3f96' },
   sunAt: [0.34, 0.36, -0.87], sunColour: '#c9c2ff', sunLight: 1.7, hemi: ['#6a64d8', '#7a2f86', 1.5],
   near: '#8a5cc0', far: '#3b2a7c', mist: '#6a3f9a', dens: 0.00004, floor: [-2100, 1700],
@@ -390,7 +388,6 @@ const nightline = {
 // --- Ember: a burning canyon in a dream -------------------------------------------
 const ember = {
   level: 'w3-3', name: 'Ember', style: 'Minimal', about: 'A canyon under a cracked moon',
-  css: ['#c2453a', '#ffb45a'],
   sky: { high: '#3a1a4a', mid: '#c2453f', sunSize: 0, sun: '#ffd9a0', stars: 0.5, bands: '#ff9a5a' },
   sunAt: [-0.42, 0.3, -0.86], sunColour: '#ffc98a', sunLight: 2.7, hemi: ['#ff9a8a', '#6a2350', 1.35],
   near: '#ffbe6e', far: '#d8584a', mist: '#ff9a58', dens: 0.000042, floor: [-2600, 1300],

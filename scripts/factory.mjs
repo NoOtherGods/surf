@@ -9,15 +9,13 @@
 import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { THEMES } from '../src/halls.js';
 import { addLevels, buildLevel } from '../src/levels.js';
 import { PLACES, SHORT, LONG } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
 import { made } from '../src/suitlevels.js';
-import { HUMAN, playHalls } from '../test/bot.js';
-import { LINES, ride, tuneLevel } from './bake.mjs';
+import { HUMAN, LINES, playHalls, ride } from '../src/bot.js';
+import { tuneLevel } from './bake.mjs';
 
-for (const t of Object.values(THEMES)) t.walls = 'open'; // suits have scenery in place of halls
 
 function dice(seed) {
   let s = (seed * 48271 + 11) % 2147483647;

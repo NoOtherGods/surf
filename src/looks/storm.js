@@ -171,7 +171,7 @@ function truck(G, paint, material) {
 }
 
 export const storm = {
-  name: 'Storm Plains', css: ['#3c4c54', '#d9a441'],
+  name: 'Storm Plains',
   sunAt: elevated(-62, 17), sunColour: '#ffd08a', sunLight: 4.4, hemi: ['#8fa4b4', '#8a6a35', 0.75], environment: 0.65,
   near: '#e8b878', far: '#6f7d80', mist: '#8a8468', dens: 0.0000135, floor: [-9000, 100, 0],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.05,

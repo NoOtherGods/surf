@@ -39,6 +39,21 @@ export class Sound {
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
+  /** How hard the kick is hitting right now, 0 to 1. */
+  beat() {
+    if (!this.stage || !this.loud) return 0;
+    if (!this.ear) {
+      this.ear = new AnalyserNode(this.ctx, { fftSize: 512, smoothingTimeConstant: 0.3 });
+      this.stage.connect(this.ear);
+      this.bins = new Uint8Array(this.ear.frequencyBinCount);
+      this.low = 0;
+    }
+    this.ear.getByteFrequencyData(this.bins);
+    const now = (this.bins[0] + this.bins[1]) / 510;
+    this.low += (now - this.low) * 0.03;
+    return clamp((now - this.low) * 5);
+  }
+
   /** Sets both volumes. Squared, so the sliders feel even. */
   mix() {
     if (!this.ctx) return;

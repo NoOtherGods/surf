@@ -1,4 +1,4 @@
-// Makes mock/hand.bin: node scripts/bake-hand.mjs right.glb
+// Makes src/looks/hand.bin: node scripts/bake-hand.mjs right.glb
 // right.glb: generic-hand from @webxr-input-profiles/assets. Needs three and three-subdivide installed.
 import fs from 'fs';import * as THREE from 'three';import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';import { LoopSubdivision } from 'three-subdivide';
 import { WRIST, FINGERS } from '../src/skeleton.js';
@@ -30,4 +30,4 @@ for(let i=0;i<n;i++){const q=[];for(let k=0;k<17;k++)q.push([A['w'+((k/3)|0)].ar
 const q16=(x,s)=>Int16Array.from(x,y=>Math.max(-32767,Math.min(32767,Math.round(y*s)))),bufs={rest:q16(A.position.array,2e5),stretch:q16(A.stretch.array,1e5),nail:q16(A.nail.array,3000),normal:Int8Array.from(A.normal.array,x=>Math.round(x*127)),bones:idx,weights:wt,index:Uint16Array.from(I)};
 const head={count:n,inverses:C.map(x=>x.elements),parts:{}};let off=0;const B=[];for(const k in bufs){const x=Buffer.from(bufs[k].buffer);const pad=(4-off%4)%4;B.push(Buffer.alloc(pad));off+=pad;head.parts[k]=[off,bufs[k].length];B.push(x);off+=x.length}
 let h=Buffer.from(JSON.stringify(head));h=Buffer.concat([h,Buffer.alloc((4-h.length%4)%4,32)]);const L=Buffer.alloc(4);L.writeUInt32LE(h.length);
-fs.writeFileSync(new URL('../mock/hand.bin',import.meta.url),Buffer.concat([L,h,...B]));console.log(n,I.length/3,off,Math.max(...A.stretch.array.map(Math.abs)),Math.max(...A.position.array.map(Math.abs)));
+fs.writeFileSync(new URL('../src/looks/hand.bin',import.meta.url),Buffer.concat([L,h,...B]));console.log(n,I.length/3,off,Math.max(...A.stretch.array.map(Math.abs)),Math.max(...A.position.array.map(Math.abs)));

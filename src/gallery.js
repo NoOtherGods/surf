@@ -1,6 +1,7 @@
 // Small pictures of knives and gloves, for the locker and for cases.
 import * as THREE from 'three';
 import { Hands } from './hands.js';
+import { putOn } from './looks/hand.js';
 import { buildKnife, finish, paints } from './knives.js';
 
 const W = 240;
@@ -60,12 +61,15 @@ function draw(items) {
     hands.update({ rampNormal: null, vel: [0, 0, 0], state: 'ready' }, 0, 0.01);
     // Frame the hand alone, not the whole arm.
     let hand;
-    hands.left.traverse((o) => (hand ??= o.isSkinnedMesh ? o : undefined));
+    const arm = new THREE.Group();
+    if (putOn(hands)) arm.add((hand = hands.gloves[1]));
+    else hands.left.traverse((o) => (hand ??= o.isSkinnedMesh ? o : undefined));
+    arm.add(hands.left);
     for (const item of gloves) {
       hands.wear(item);
-      shoot(hands.left, item.id, hand);
+      shoot(arm, item.id, hand);
     }
-    hands.scene.add(hands.left);
+    hands.scene.add(arm);
     hands.scene.traverse((o) => o.geometry?.dispose());
   }
   renderer.dispose();

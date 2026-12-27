@@ -399,6 +399,8 @@ export class Hands {
     paint.glove.trim.value.set(trim);
     paint.sleeve.trim.value.set(trim);
     paint.sleeve.color.set(sleeve);
+    this.dressed = { glove, trim, sleeve };
+    this.dress?.(this.dressed); // the detailed gloves, once they are on
     if (this.knife?.id !== model) {
       this.knife?.group.traverse((o) => o.geometry?.dispose());
       this.knife?.group.removeFromParent();

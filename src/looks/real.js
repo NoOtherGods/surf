@@ -8,7 +8,7 @@ import { gallery } from './life.js';
 
 const loader = new THREE.TextureLoader();
 async function image(name, { colour = true, repeat = true, r }) {
-  const t = await loader.loadAsync(new URL(`./tex/${name}.jpg`, import.meta.url).href);
+  const t = await loader.loadAsync(new URL(`./tex/${name}.webp`, import.meta.url).href);
   t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   if (repeat) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -264,7 +264,6 @@ export const elevated = (azimuth, elevation) => {
 // --- Saltwind: a limestone coast at midday ---------------------------------------
 export const saltwind = {
   level: 'w2-1', name: 'Saltwind', style: 'Realistic', about: 'Limestone cliffs over a blue sea',
-  css: ['#3f83b5', '#e9e2d0'],
   photo: { u: 0.5918 }, sunAt: elevated(26, 38), sunColour: '#fff1da', sunLight: 3.9, hemi: ['#bcd8ff', '#8a7d62', 0.35], environment: 0.75,
   near: '#dfe6ea', far: '#a9bccf', mist: '#8fa6b8', dens: 0.0000125, floor: [-6000, 100, 0],
   tone: THREE.ACESFilmicToneMapping, exposure: 0.92,
@@ -339,7 +338,6 @@ export const saltwind = {
 // --- Arcadia at dusk: the ruins as they would really stand --------------------------
 export const ruins = {
   level: 'w1-2', name: 'Old Arcadia', style: 'Realistic', about: 'Sandstone ruins as the sun goes down',
-  css: ['#6b6a86', '#e8b56a'],
   photo: { u: 0.6426 }, sunAt: elevated(-14, 9.5), sunColour: '#ffb067', sunLight: 5.2, hemi: ['#8f97c8', '#7a5a48', 0.75], environment: 0.95,
   near: '#ffd9a0', far: '#7f7a92', mist: '#a58f94', dens: 0.0000215, floor: [-2050, 1000, 0.85],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.18,

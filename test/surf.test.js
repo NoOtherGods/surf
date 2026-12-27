@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK, airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
@@ -10,17 +11,18 @@ import worker from '../worker/index.js';
 import { tidyName } from '../worker/names.js';
 import { boardOf } from '../src/boards.js';
 import { squeeze } from '../src/upload.js';
+import { packTrack, unpackTrack } from '../src/ghost.js';
 import { d1 } from './d1.js';
 import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
-import { HUMAN, playRun, playHalls } from './bot.js';
-import { LINES } from '../scripts/bake.mjs';
+import { HUMAN, LINES, playRun, playHalls } from '../src/bot.js';
 import { buildLevel } from '../src/levels.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
+import { putOn, read } from '../src/looks/hand.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, reel, worn } from '../src/unlocks.js';
 import { RATE, SETS, STEMS, TAIL, loudness, render, score, sections, timing } from '../src/synth.js';
 import { Music } from '../src/music.js';
@@ -238,7 +240,7 @@ test('a recorded run replays exactly, falls and manual resets included', () => {
 });
 
 /** A run by the bot, recorded the way the game does it. */
-function recorded(id, choice = 0) {
+function recorded(id, choice = 0, options = {}) {
   const map = buildLevel(id);
   const recorder = new Recorder();
   let packed = null;
@@ -256,7 +258,7 @@ function recorded(id, choice = 0) {
     inputs.push(input);
     tick.call(this, input);
   };
-  playHalls(map, { seed: choice + 1 });
+  playHalls(map, { seed: choice + 1, ...options });
   Game.prototype.tick = tick;
   game.launch();
   for (const input of inputs) {
@@ -316,6 +318,37 @@ test('everyone can send runs, and finished ones are ranked', async () => {
   assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player = ?').get(ann).n, 0);
 });
 
+test('a run through a whole marathon can be sent and ranked', async () => {
+  const { call } = site();
+  const run = recorded('arc-m0', 0, { ...LINES[0], limit: 450 });
+  // A thumb that never rests, on a fast screen.
+  run.thumb = Array.from({ length: 60000 }, (_, i) => (i % 3 ? Math.round(i * 7.3 * 10) / 10 : 0));
+  const sent = await call('POST', '/api/runs', { player: PLAYERS[0], body: await squeeze(JSON.stringify(run)) });
+  assert.equal(sent.status, 200);
+  assert.equal((await sent.json()).rank, 1);
+});
+
+test('the bigger files of the worlds come out of the database whole', async () => {
+  const { env, call } = site();
+  const add = env.DB.db.prepare('INSERT INTO assets VALUES (?, ?, ?, ?)');
+  const text = shape.toString('base64');
+  for (const n of [1, 0]) add.run('/src/looks/hand.bin', n, 'x', text.slice(n * 700000, (n + 1) * 700000));
+  const r = await call('GET', '/src/looks/hand.bin');
+  assert.equal(r.status, 200);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), shape);
+  assert.equal((await call('GET', '/src/looks/tex/none.webp')).status, 404);
+});
+
+test('a saved ghost follows the run it came from', () => {
+  const track = Array.from({ length: 900 }, (_, i) => Math.round(Math.sin(i / 50) * 9000 - i * (i % 3 === 1 ? 4 : 9)));
+  const packed = packTrack(track);
+  const { track: back, every } = unpackTrack(packed);
+  assert.equal(every, 0.1);
+  for (let i = 0; i < back.length / 3; i++) assert.deepEqual(back.slice(i * 3, i * 3 + 3), track.slice(i * 6, i * 6 + 3));
+  assert.ok(packed.length < JSON.stringify(track).length / 2);
+  assert.deepEqual(unpackTrack(track), { track, every: 0.05 }); // from before
+});
+
 test('the site turns away what it should not store', async () => {
   const { env, call } = site();
   const [player] = PLAYERS;
@@ -326,7 +359,7 @@ test('the site turns away what it should not store', async () => {
   assert.equal(await send('{', { player }), 400);
   assert.equal(await send('gz:AAAA', { player }), 400);
   assert.equal(await send('{"id":"x"}', { player }), 400);
-  assert.equal(await send('x'.repeat(1_000_001), { player }), 413);
+  assert.equal(await send('x'.repeat(1_900_001), { player }), 413);
   // surf_utopia needs the code.
   assert.equal(await send(good('utopia', 'utopia'), { player }), 400);
   assert.equal(await send(good('utopia', 'utopia'), { player, code: 'abc124' }), 400);
@@ -910,14 +943,18 @@ test('a case is gold one time in ten, never repeats and runs dry', () => {
   assert.equal(worn('knife', 'prism/gold', START).id, START[0]);
 });
 
-for (const { id: model } of MODELS) {
-  test(`the ${model} never cuts through the hand`, () => {
+const shape = readFileSync(new URL('../src/looks/hand.bin', import.meta.url));
+const detailed = read(shape.buffer.slice(shape.byteOffset, shape.byteOffset + shape.length));
+for (const [model, gloved] of MODELS.flatMap(({ id }) => [[id, false], [id, true]])) {
+  test(`the ${model} never cuts through the ${gloved ? 'detailed' : 'simple'} hand`, () => {
     const hands = new Hands(false);
+    if (gloved) putOn(hands, detailed);
     hands.resize(0.6);
     hands.wear({ model });
     hands.random = () => 0;
     let glove;
-    hands.right.traverse((o) => (glove = o.isSkinnedMesh ? o : glove));
+    if (gloved) glove = hands.gloves[0];
+    else hands.right.traverse((o) => (glove = o.isSkinnedMesh ? o : glove));
     const p = new THREE.Vector3();
     const inverse = new THREE.Matrix4();
     const { group, flips, bite, floats, trick } = hands.knife;
@@ -931,7 +968,7 @@ for (const { id: model } of MODELS) {
         for (const [part, [x, y, z]] of parts) {
           inverse.copy(part.matrixWorld).invert();
           let deep = 0;
-          for (let i = 0; i < glove.geometry.attributes.position.count; i += 3) {
+          for (let i = 0; i < glove.geometry.attributes.position.count; i += gloved ? 7 : 3) {
             glove.getVertexPosition(i, p).applyMatrix4(glove.matrixWorld).applyMatrix4(inverse);
             deep = Math.max(deep, Math.min(p.x - x[0], x[1] - p.x, p.y - y[0], y[1] - p.y, z - Math.abs(p.z)));
           }

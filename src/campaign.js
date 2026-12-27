@@ -1,12 +1,31 @@
 // Which levels are open, and what each result is worth. Results are kept as
 // { done, time, goals: [two booleans] } under the level's id.
-import { LEVELS } from './levels.js';
+import { LEVELS, levelOf } from './levels.js';
 import { baked } from './baked.js';
+import { PLACES, SHORT, SUIT_LEVELS } from './suits.js';
 import { layoutOf } from './boards.js';
 
 const OPEN = 2; // unfinished levels on offer at once, so one hard level never blocks the way
 
-/** done(id) says whether a level has been finished. */
+/** Every level that counts: the worlds of the suits, then the classics. */
+export const ALL = [...SUIT_LEVELS, ...LEVELS];
+const inside = new Map(PLACES.map((p) => [p.key, SUIT_LEVELS.filter((l) => l.place === p.key)]));
+/** A world's levels in order, marathons last. */
+export const levelsIn = (place) => inside.get(place);
+
+/**
+ * The open levels of a world. The first always is, and finishing one opens the
+ * next two. A marathon opens halfway, and the other one after the finale.
+ */
+export function openIn(place, done) {
+  const all = levelsIn(place);
+  const short = all.filter((l) => !l.marathon);
+  const open = short.filter((l, i) => !i || [i - 1, i - 2].some((k) => k >= 0 && done(short[k].id)));
+  const long = all.filter((l) => l.marathon).filter((l, i) => done(short[i ? SHORT - 1 : SHORT / 2 - 1].id));
+  return new Set([...open, ...long, ...all.filter((l) => done(l.id))].map((l) => l.id));
+}
+
+/** The classics on offer. done(id) says whether a level has been finished. */
 export function openLevels(done) {
   let left = OPEN;
   return new Set(LEVELS.filter((l) => done(l.id) || left-- > 0).map((l) => l.id));
@@ -16,9 +35,12 @@ const MEDALS = [['gold', 1.12, 3], ['silver', 1.35, 2], ['bronze', Infinity, 1]]
 
 const medalFor = (par, time) => MEDALS.find(([, limit]) => time <= par * limit)[0];
 
+/** The time and top speed of a steady bot's best run. */
+const best = (id) => baked[id] ?? levelOf(id);
+
 export function medal(id, time) {
-  if (time == null || !baked[id]) return null;
-  return medalFor(baked[id].par, time);
+  if (time == null || !best(id)) return null;
+  return medalFor(best(id).par, time);
 }
 
 /** The next medal up and the time it takes, or null at gold. */
@@ -26,18 +48,35 @@ export function nextMedal(id, time) {
   const at = MEDALS.findIndex(([name]) => name === medal(id, time));
   if (at < 1) return null;
   const [name, limit] = MEDALS[at - 1];
-  return { name, time: Math.floor(baked[id].par * limit * 100) / 100 };
+  return { name, time: Math.floor(best(id).par * limit * 100) / 100 };
 }
 
 /** The level to offer after this one: the next in line, or the first that is open and unfinished. */
 export function nextLevel(id, done) {
+  const { place } = levelOf(id) ?? {};
+  if (place) {
+    const all = levelsIn(place);
+    const open = openIn(place, done);
+    const next = all[all.findIndex((l) => l.id === id) + 1];
+    if (next && open.has(next.id)) return next;
+    const left = all.find((l) => open.has(l.id) && !done(l.id) && l.id !== id);
+    if (left) return left;
+    // This world is done: on to the first one after it with something left.
+    const at = PLACES.findIndex((p) => p.key === place);
+    for (const p of [...PLACES.slice(at + 1), ...PLACES.slice(0, at)]) {
+      const unfinished = levelsIn(p.key).find((l) => !done(l.id));
+      if (unfinished) return unfinished;
+    }
+    return undefined;
+  }
+  if (!LEVELS.some((l) => l.id === id)) return SUIT_LEVELS.find((l) => !done(l.id)); // from the tutorial
   const open = openLevels(done);
   const next = LEVELS[LEVELS.findIndex((l) => l.id === id) + 1];
   return next && open.has(next.id) ? next : LEVELS.find((l) => open.has(l.id) && !done(l.id) && l.id !== id);
 }
 
 /** The speed a level asks for. */
-export const targetOf = (id) => Math.floor((baked[id].top * 0.96) / 50) * 50;
+export const targetOf = (id) => Math.floor((best(id).top * 0.96) / 50) * 50;
 
 /** Two things to try in a level besides a fast time. */
 export function goalsOf(id) {
@@ -55,8 +94,8 @@ export function addRun(id, old, run) {
 }
 
 const worth = (r, won) => (won ? MEDALS.find(([name]) => name === won)[2] : 0) + (r?.goals ?? []).slice(0, 2).filter(Boolean).length;
-export const starsOf = (results) => LEVELS.reduce((s, l) => s + worth(results[l.id], medal(l.id, results[l.id]?.time)), 0);
-export const ALL_STARS = LEVELS.length * 5;
+export const starsOf = (results) => ALL.reduce((s, l) => s + worth(results[l.id], medal(l.id, results[l.id]?.time)), 0);
+export const ALL_STARS = ALL.length * 5;
 
 // The par times that levels had in their earlier shapes, by layout number.
 const PARS = {

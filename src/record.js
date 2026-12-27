@@ -41,7 +41,8 @@ export class Recorder {
 
   /** kind: 1 down, 0 move, -1 up. */
   thumb(kind, ms, x) {
-    this.run?.thumb.push(kind, Math.round(ms), Math.round(x * 10) / 10);
+    // Enough for some minutes. After that the turns alone tell the story.
+    if (this.run?.thumb.length < 60000) this.run.thumb.push(kind, Math.round(ms), Math.round(x * 10) / 10);
   }
 
   frame(ms) {

@@ -1,10 +1,12 @@
-// Draws a course in one of the new looks. Same camera and hands as the game.
+// Draws the levels of the suits, each in the look of its world. src/scene.js
+// draws everything else. Both use the same canvas, one at a time.
 import * as THREE from 'three';
-import { add, dot, rightOf, HULL_HALF, EYE } from '../src/physics.js';
-import { Hands } from '../src/hands.js';
-import { Effects } from '../src/effects.js';
-import { AutoPitch, predictLanding } from '../src/camera.js';
-import { AIR, Way, air, layRamps, paintedRamps, painted, rgb, v } from './kit.js';
+import { dot, rightOf, EYE } from '../physics.js';
+import { Hands } from '../hands.js';
+import { Effects } from '../effects.js';
+import { AutoPitch } from '../camera.js';
+import { Markers, landingFor } from '../markers.js';
+import { AIR, Way, air, layRamps, paintedRamps, rgb, v } from './kit.js';
 import { specks } from './worlds.js';
 import { horizon } from './depth.js';
 import { gloveUp } from './hand.js';
@@ -16,11 +18,10 @@ export const QUALITY = {
 };
 
 export class View {
-  constructor(canvas) {
-    this.canvas = canvas;
+  constructor(r) {
+    this.renderer = r;
+    this.canvas = r.domElement;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.autoClear = false;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
@@ -39,12 +40,10 @@ export class View {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(80000, 48, 32));
     this.sky.renderOrder = 2;
     this.sky.frustumCulled = false;
-    this.landing = new THREE.Mesh(new THREE.RingGeometry(27, 35, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }));
-    this.landing.renderOrder = 6;
     this.effects = new Effects(this.calm);
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.world, this.sky, this.landing, this.effects.lines);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.world, this.sky, this.effects.lines);
+    this.marks = new Markers(this.scene, '#ffffff', 1600);
     this.hands = new Hands(this.calm);
-    this.hands.size = 0.8;
     this.hands.scene.children.filter((o) => o.isLight).forEach((o) => this.hands.scene.remove(o));
     this.handSun = new THREE.DirectionalLight();
     this.handBack = new THREE.DirectionalLight();
@@ -53,12 +52,12 @@ export class View {
     this.handSun.position.set(-3, 6, 3);
     this.handBack.position.set(-10, 8, -30);
     this.pmrem = new THREE.PMREMGenerator(r);
-    new ResizeObserver(() => (this.stale = true)).observe(canvas);
+    new ResizeObserver(() => (this.stale = true)).observe(this.canvas);
     this.setQuality('balanced');
   }
 
   async ready() {
-    await gloveUp(this.hands, air);
+    await gloveUp(this.hands);
   }
 
   setQuality(name) {
@@ -66,9 +65,7 @@ export class View {
     this.quality = name;
     // Photo surfaces cost far more per pixel, and past this nobody sees the difference.
     this.ratio = Math.min(devicePixelRatio || 1, this.look?.heavy ? Math.min(q.ratio, 2.1) : q.ratio);
-    this.window = [];
-    this.before = null;
-    this.capped = false;
+    this.fresh();
     this.sun.castShadow = !!q.shadow;
     const shadow = this.look?.heavy ? Math.min(q.shadow, 2048) : q.shadow;
     if (shadow) this.sun.shadow.mapSize.set(shadow, shadow);
@@ -77,8 +74,17 @@ export class View {
     this.stale = true;
   }
 
-  /** Puts up a world's scenery round a course. */
-  async show(world, map) {
+  /** Forgets how fast the last course ran. */
+  fresh() {
+    this.window = [];
+    this.before = null;
+    this.capped = false;
+    this.slow = 0;
+    this.stale = true;
+  }
+
+  /** Takes the world down and gives back its memory. */
+  leave() {
     this.world.traverse((o) => {
       o.geometry?.dispose();
       o.material?.dispose?.();
@@ -88,12 +94,21 @@ export class View {
     this.assets?.all.forEach((t) => t.dispose());
     this.assets = null;
     delete this.world.userData.isles;
+    this.ground = null;
+    this.ticks = [];
+    this.movers = [];
+  }
+
+  /** Puts up a world's scenery round a course. */
+  async show(world, map) {
+    this.leave();
     this.map = map;
+    this.marks.route = null;
     const heavy = !!this.look?.heavy !== !!world.heavy;
     this.look = world;
     if (heavy) this.setQuality(this.quality);
+    else this.fresh();
     this.way = new Way(map);
-    this.ticks = [];
     this.floorAt = null;
     this.tour = null;
     const { renderer: r } = this;
@@ -121,7 +136,6 @@ export class View {
     this.ground = land?.height;
     if (world.horizon) this.world.add(horizon(this.way, world.horizon));
     if (world.specks && !this.calm) this.world.add(specks(world.specks));
-    this.effects.setColours(world.streaks ?? ['#ffffff']);
 
     // Light for the hands, taken from the same sky.
     const dome = new THREE.Scene();
@@ -185,14 +199,14 @@ export class View {
     this.hands.resize(this.camera.aspect);
   }
 
-  render(game, pos, yaw, dt, beat = 0) {
-    this.adapt(dt);
+  render(game, pos, yaw, ghostPos, dt, beat = 0) {
+    this.adapt(dt, game.state === 'running');
     if (this.stale) this.resize();
     this.time += dt;
     const { speed } = game;
     const flying = game.state === 'running' && !game.rampNormal;
     const ticks = game.state === 'ready' ? 0 : game.ticks;
-    const land = flying ? this.landingFor(pos, game.vel, ticks) : null;
+    const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
     for (const { mover, mesh } of this.movers) mesh.position.set(...mover.shift(ticks));
     this.effects.update(game, pos, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
@@ -242,34 +256,18 @@ export class View {
       this.sun.position.copy(aim).addScaledVector(this.sunAt, 12000);
     } else this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunAt, 1000);
 
-    this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;
-    if (this.landing.visible) {
-      const n = v(...land.normal);
-      this.landing.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
-      this.landing.quaternion.setFromUnitVectors(v(0, 0, 1), n);
-      this.landing.scale.setScalar(Math.max(1, Math.hypot(...add(land.point, pos, -1)) / 1600));
-    }
+    this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
     this.renderer.clear();
     this.renderer.render(this.scene, camera);
-    if (game.state === 'running') {
+    if (this.showHands && game.state === 'running') {
       this.hands.update(game, yaw, dt);
       this.renderer.clearDepth();
       this.renderer.render(this.hands.scene, this.hands.camera);
     }
   }
 
-  landingFor(pos, vel, ticks) {
-    const still = predictLanding(this.map.brushes, pos, vel);
-    const mover = this.movers.length && this.map.moverAt(pos, 3000);
-    if (!mover) return still;
-    const shift = mover.shift(ticks);
-    const land = predictLanding(mover.brushes, add(pos, shift, -1), vel);
-    if (!land || (still && still.time < land.time)) return still;
-    return { ...land, point: add(land.point, shift) };
-  }
-
   /** Trade sharpness for frame rate, but only while that actually helps. */
-  adapt(dt) {
+  adapt(dt, riding) {
     this.window.push(dt);
     if (this.window.length < 30) return;
     const typical = this.window.sort((a, b) => a - b)[15];
@@ -286,7 +284,15 @@ export class View {
       this.before = { typical, ratio: this.ratio };
       this.ratio = Math.max(1, this.ratio * 0.8);
       this.stale = true;
+    } else if (riding) {
+      // Half-seconds of riding below 50 frames a second, less the good ones.
+      this.slow = Math.max(0, this.slow + (typical > 0.0195 ? 1 : -1));
     }
+  }
+
+  /** Fewer pixels were not enough: this phone wants simpler graphics. */
+  get struggling() {
+    return this.slow >= 6;
   }
 }
 

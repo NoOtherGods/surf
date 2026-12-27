@@ -8,8 +8,13 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h
 float fb(vec3 p){return .5*n3(p)+.25*n3(p*2.03+17.)+.125*n3(p*4.1+31.);}`;
 
 let data;
-async function load() {
-  const b = await (await fetch(new URL('./hand.bin', import.meta.url))).arrayBuffer();
+const load = async () => {
+  const r = await fetch(new URL('./hand.bin', import.meta.url));
+  if (!r.ok) throw new Error(`no gloves (${r.status})`);
+  return read(await r.arrayBuffer());
+};
+/** The shape of the hand, as scripts/bake-hand.mjs packed it. */
+export function read(b) {
   const size = new DataView(b).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size)));
   const start = 4 + size;
@@ -61,12 +66,12 @@ function joints(inverses) {
   return list.map(([i]) => new THREE.Vector3().applyMatrix4(inverses[i].clone().invert()).multiplyScalar(100));
 }
 
-export const COLOURS = { knit: '#30353e', pads: '#d8352f', shell: '#c9ced6', thread: '#e6dfcf', lamp: '#7ff0ff', sleeve: '#23262d', cuff: '#15171b' };
+const PLAIN = { piping: '#c9ced6', thread: '#e6dfcf', cuff: '#15171b' };
 
-export function gloveMaterial(inverses, c, uniforms) {
+function gloveMaterial(inverses) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.7 });
   const col = (x) => ({ value: new THREE.Color(x) });
-  m.look = { J: { value: joints(inverses) }, g1: col(c.knit), g2: col(c.pads), g3: col(c.shell), g4: col(c.thread), g5: col(c.lamp), uBeat: uniforms.uBeat };
+  m.look = { J: { value: joints(inverses) }, g1: col('#30353e'), g2: col('#d8352f'), g3: col(PLAIN.piping), g4: col(PLAIN.thread) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.look);
     s.vertexShader = s.vertexShader
@@ -84,7 +89,7 @@ export function gloveMaterial(inverses, c, uniforms) {
       .replace('#include <project_vertex>', 'transformed+=normalize(objectNormal)*lift;\n#include <project_vertex>');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vF;varying vec3 vR,vRN;uniform vec3 J[14],g1,g2,g3,g4,g5;uniform float uBeat;${NOISE}
+        varying float vF;varying vec3 vR,vRN;uniform vec3 J[14],g1,g2,g3,g4;${NOISE}
         float line(float d,float w){float f=max(fwidth(d),.012);return 1.-smoothstep(w,w+f,abs(d));}
         float pad(vec3 p,int i){return length((p-J[i*3]-vec3(.8,.35,0.))*vec3(.6,1.,1.05));}
         float hgt(vec3 p,float f){vec2 k=vec2(p.y,p.z)*7.;float knit=.02*sin(k.x*3.14)*sin(k.y*3.14+k.x);
@@ -137,11 +142,12 @@ export function gloveMaterial(inverses, c, uniforms) {
   return m;
 }
 
-export function sleeveMaterial(c) {
+function sleeveMaterial() {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, envMapIntensity: 0.7, side: THREE.DoubleSide });
   const col = (x) => ({ value: new THREE.Color(x) });
+  m.look = { c1: col('#23262d'), c2: col(PLAIN.cuff), c3: col('#d8352f') };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { c1: col(c.sleeve), c2: col(c.cuff), c3: col(c.pads) });
+    Object.assign(s.uniforms, m.look);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=position;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vR;uniform vec3 c1,c2,c3;${NOISE}
@@ -157,23 +163,39 @@ export function sleeveMaterial(c) {
   return m;
 }
 
-/** Swaps the hands of the game's Hands object for these. */
-export async function gloveUp(hands, uniforms, colours = COLOURS) {
+/** Swaps the hands of a Hands object for these, in whatever colours it wears. */
+export async function gloveUp(hands) {
   data ??= await load();
-  const glove = gloveMaterial(data.inverses, colours, uniforms);
-  const sleeve = sleeveMaterial(colours);
-  for (const { mesh } of [hands.fingers, hands.spread]) {
+  putOn(hands, data);
+}
+
+/** The same without waiting: false if they are not here yet. */
+export function putOn(hands, shape = data) {
+  if (!shape) return false;
+  const glove = gloveMaterial(shape.inverses);
+  const sleeve = sleeveMaterial();
+  hands.scene.updateMatrixWorld(true);
+  hands.gloves = [hands.fingers, hands.spread].map(({ mesh }) => {
     mesh.visible = false;
     // A mirrored hand turns its triangles inside out: that one gets them reversed.
-    hands.scene.updateMatrixWorld(true);
-    const own = new THREE.SkinnedMesh(mesh.skeleton.bones[1].matrixWorld.determinant() < 0 ? data.mirrored : data.g, glove);
+    const own = new THREE.SkinnedMesh(mesh.skeleton.bones[1].matrixWorld.determinant() < 0 ? shape.mirrored : shape.g, glove);
     own.frustumCulled = false;
     own.bindMode = THREE.DetachedBindMode;
-    own.bind(new THREE.Skeleton(mesh.skeleton.bones, data.inverses), new THREE.Matrix4());
+    own.bind(new THREE.Skeleton(mesh.skeleton.bones, shape.inverses), new THREE.Matrix4());
     // The bones place it by themselves, wherever this hangs.
     hands.scene.add(own);
-  }
+    return own;
+  });
   hands.scene.traverse((o) => {
     if (o.isMesh && o.geometry === hands.shapes[1]) o.material = sleeve;
   });
+  hands.dress = (look) => {
+    glove.look.g1.value.set(look.glove);
+    glove.look.g2.value.set(look.trim);
+    sleeve.look.c1.value.set(look.sleeve);
+    sleeve.look.c2.value.set(look.sleeve).multiplyScalar(0.45);
+    sleeve.look.c3.value.set(look.trim);
+  };
+  hands.dress(hands.dressed);
+  return true;
 }

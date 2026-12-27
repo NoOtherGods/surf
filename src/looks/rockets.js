@@ -86,7 +86,7 @@ function smoke(count, { lean, pull, hold, low }) {
 }
 
 export const rockets = {
-  name: 'Rocket Coast', css: ['#46a7ad', '#ffb21f'],
+  name: 'Rocket Coast',
   sky: { high: '#3f9fb4', mid: '#9ddad2', sunSize: 0.06, sun: '#fffdf0', stars: 0, bands: '#fff6e2' },
   sunAt: [0.40, 0.46, -0.79], sunColour: '#fff3d8', sunLight: 2.5, hemi: ['#f4f2ea', '#b08a84', 1.8],
   near: '#fff0cd', far: '#b9e2da', mist: '#d9f0e6', dens: 0.0000125, floor: [-9000, 2500, 0.35],

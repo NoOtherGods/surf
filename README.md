@@ -1,8 +1,8 @@
 # Thumb surf
 
 Counter-Strike surfing, playable with one thumb. Drag to turn; the game presses
-A and D for you. A ten-stage tutorial, a five-ramp course, a campaign of 36 levels, a clock, instant restart
-and a ghost of your best run.
+A and D for you. A ten-stage tutorial, twelve worlds of 16 levels in three
+art styles, 36 classic levels, a clock, instant restart and a ghost of your best run.
 
 | | One thumb | Pro |
 |---|---|---|
@@ -55,9 +55,28 @@ To convert your own copy of a Source map (BSP version 19 to 21):
     python3 -I scripts/import_bsp.py surf_utopia_v3.bsp utopia.bin --above -8400
     node scripts/upload_map.mjs utopia utopia.bin
 
+## The worlds
+
+`src/suits.js` lists the suits (Minimal, Painterly, Realistic) and their worlds. Each
+world has 14 levels and two marathons. The first level of every world is open, finishing
+one opens the next two, and the marathons open after levels 7 and 14. The levels are in
+`src/suitlevels.js`, which `scripts/factory.mjs` writes: it makes recipes round the ideas
+in `src/ideas.js` and keeps the ones that a steady bot can ride cleanly.
+
+How a world looks is in `src/looks/`, one part per world, and is only fetched when somebody
+goes there. `src/looks/index.js` names them all. In some worlds a fall ends on the ground, which
+only the browser knows, so replays of runs with falls there can drift from what the player saw.
+
+Graphics start on Balanced. If a phone stays below 50 frames a second, the next run starts on
+Smooth, unless the player picked a setting. A world that takes the page down with it
+does so once: the next visit starts on Sunset, on Smooth.
+
+The gloves and pictures (`.bin` and `.webp` in `src/looks/`) are too big to travel inside the
+worker, so `scripts/deploy.mjs` puts them in the database and the worker serves them from there.
+
 ## Levels and how hard they are
 
-Each level is a one-line recipe and a number for how hard it is, in `src/levels.js`.
+Each classic level is a one-line recipe and a number for how hard it is, in `src/levels.js`.
 The top of that file explains the letters. After changing one:
 
     node scripts/difficulty.mjs w2-3     # how often a person would fall in it
@@ -82,8 +101,11 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/physics.js`: Source-style movement at 100 tick (air acceleration 150, 30 u/s air cap, swept-hull collision)
 - `src/autostrafe.js`: decides A or D from thumb movement. Its constants at the top set the feel.
 - `src/flick.js`: the boost for fast swipes
-- `src/route.js`: the line the optional guide shows
-- `src/levels.js`: the campaign, 36 levels in four worlds, each a one-line recipe
+- `src/route.js`: the line the optional guide shows; `src/wayworker.js` finds one for levels of the worlds
+- `src/markers.js`: the landing ring, guide and ghost; `src/ghost.js`: how a best run is saved
+- `src/suits.js`, `src/ideas.js`, `src/suitlevels.js`: the worlds, what their levels are about, and the levels
+- `src/looks/`: how each world looks; `view.js` draws them, `kit.js` has the shared tools, `hand.js` is the detailed glove
+- `src/levels.js`: the 36 classic levels in four worlds, each a one-line recipe
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world
 - `src/campaign.js`: which levels are open, medals, goals and stars
 - `src/unlocks.js`: what cases hold and how likely it is, and the streaks stars buy
@@ -103,5 +125,5 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/bsp.js`, `src/utopia.js`: loading a converted map, and how surf_utopia is played
 - `src/game.js`: run state, checkpoints, timing
 - `src/input.js`, `src/scene.js`, `src/sound.js`, `src/main.js`: the browser side
-- `test/bot.js`: players that can only turn: a steady one to prove a course can be beaten, and one as clumsy as a person
+- `src/bot.js`: players that can only turn: a steady one to prove a course can be beaten, and one as clumsy as a person
 - `scripts/play.cjs`: plays the real page in a phone-sized browser and takes screenshots (needs Playwright)

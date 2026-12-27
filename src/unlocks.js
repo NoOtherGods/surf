@@ -35,7 +35,7 @@ export const FINISHES = [
 ];
 
 const GLOVES = [
-  { id: 'plum', name: 'Plum', tier: 0, glove: '#33203f', trim: '#e8354a', sleeve: '#0c8c94' },
+  { id: 'plum', name: 'Field', tier: 0, glove: '#30353e', trim: '#d8352f', sleeve: '#23262d' },
   { id: 'mono', name: 'Mono', tier: 0, glove: '#24262d', trim: '#f2f2ee', sleeve: '#5b6070' },
   { id: 'surf', name: 'Wax', tier: 1, glove: '#f3e4c4', trim: '#2a78c0', sleeve: '#ffb23e' },
   { id: 'moss', name: 'Moss', tier: 1, glove: '#3b4a2c', trim: '#e6d58a', sleeve: '#6a5a3a' },

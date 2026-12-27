@@ -55,7 +55,7 @@ const onion = new THREE.LatheGeometry([[0.001, 1.9], [0.05, 1.5], [0.16, 1.18], 
 const bead = new THREE.SphereGeometry(1, 7, 4);
 
 export const kingdom = {
-  name: 'Sunken Kingdom', css: ['#0f5f86', '#ff9a86'],
+  name: 'Sunken Kingdom',
   sunAt: [0.26, 0.74, -0.62], sunColour: '#f4fff0', sunLight: 2.5, hemi: ['#a8dcd8', '#6a5f9a', 1.7],
   near: '#a6f2dc', far: '#1b6f98', mist: '#14527a', dens: 0.0000335, floor: [-5200, 2600, 0.5],
   ramp: { face: '#ff6f78', face2: '#ff9a86', edge: '#fff3d0', keel: '#8a3f6a', seam: '#d85f72', boost: '#fff0a0', hop: '#2f7f9a', hop2: '#58b4b8', seamAmount: 0.4, self: 0.42, glow: 0.2 },

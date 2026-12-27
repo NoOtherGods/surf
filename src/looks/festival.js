@@ -52,7 +52,7 @@ const river = () => new THREE.ShaderMaterial({
 });
 
 export const festival = {
-  name: 'Lantern Festival', css: ['#2a2560', '#ff9a45'],
+  name: 'Lantern Festival',
   sky: { high: '#14143f', mid: '#3b2f74', light: '#c98a9a', shade: '#33285f', orb: '#ffe9bd', orbSize: 0.07, halo: 0.5, stars: 1, cover: [0.68, 0.84] },
   sunAt: [0.34, 0.42, -0.84], sunColour: '#ffd0a0', sunLight: 1.9, hemi: ['#7a74c8', '#c8644a', 1.55],
   near: '#ffae6a', far: '#4a3a80', mist: '#a85a68', dens: 0.0000195, floor: [-3650, 1500, 0.55],

@@ -1,8 +1,8 @@
 // Plays the map the way a thumb would: it only turns, at a limited rate, with
 // optional reaction delay and wobble. It never sees A or D.
-import { TICK, yawOf, wrap, add } from '../src/physics.js';
-import { Game } from '../src/game.js';
-import { dipOf } from '../src/halls.js';
+import { TICK, yawOf, wrap, add } from './physics.js';
+import { Game } from './game.js';
+import { dipOf } from './halls.js';
 
 export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90, manual = false, seed = 1, log } = {}) {
   let done = null;
@@ -268,4 +268,44 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
     watch?.(game);
   }
   return { finished: game.state === 'finished', time: game.time, falls: game.falls + restarts, top: game.top, stage: game.stage, game };
+}
+
+export const EVERY = 20; // ticks between points of the guide line
+const LIMIT = 200; // seconds
+// Riders with other habits: which side they lean to, and how high they leave.
+export const RIDERS = [
+  { picky: 0, hand: STEADY },
+  { picky: 200, hand: STEADY },
+  { picky: -200, hand: { ...STEADY, climb: 0.15 } },
+];
+// The best line of a few more sets the time to beat.
+export const FASTER = [0, 200, -200].flatMap((picky) => [0.05, 0.1, 0.18].flatMap((climb) => [0.3, 0.42].map((look) => ({ picky, look, hand: { ...STEADY, climb } }))));
+
+export const LINES = [...RIDERS, ...FASTER];
+
+/** Rides a map and notes where the rider was and how fast each ramp was left. */
+export function ride(map, rider, limit = LIMIT) {
+  const steps = [];
+  const v = [];
+  let on = 0; // the move being ridden
+  const lost = []; // the moves that were being flown to at each fall
+  const run = playHalls(map, {
+    log: (event, _, game) => {
+      if (event !== 'fall') return;
+      lost.push(on + 1);
+    },
+    ...rider,
+    limit,
+    enough: 8,
+    watch: (game) => {
+      steps.push(game.pos);
+      if (game.rampNormal || game.hopping) on = map.pieces[map.nearest(game.pos).piece]?.move ?? on;
+      // The speed on reaching the gap before each move.
+      const piece = map.pieces[map.nearest(game.pos).piece];
+      const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
+      const flowing = game.ticks - game.respawnedAt > 500; // not just put back on a ramp
+      if (move != null && !v[move] && flowing) v[move] = Math.round(game.speed);
+    },
+  });
+  return { ...run, rider, clean: run.finished && !run.falls, steps, v, lost };
 }

@@ -3,3 +3,4 @@ dist/
 *.bsp
 *.bin
 *.bin.gz
+!src/looks/hand.bin

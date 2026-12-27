@@ -7,8 +7,8 @@ import build from './build.js';
 import boards from './boards.js';
 import { tidyName } from './names.js';
 
-const MAX_BODY = 1_000_000;
-const MAX_UNPACKED = 4_000_000;
+const MAX_BODY = 1_900_000; // a long marathon; a database row holds 2 MB
+const MAX_UNPACKED = 8_000_000;
 const KEEP = 3000; // whole runs, besides every record and every run sent with the code
 const PER_DAY = 600; // runs from one connection
 const TOP = 50; // places on show
@@ -185,11 +185,26 @@ async function api(request, env, path) {
   return reply(404);
 }
 
+const KINDS = { webp: 'image/webp', bin: 'application/octet-stream' };
+
+/** The bigger files of the worlds, which are kept in the database. */
+async function asset(env, path, type) {
+  const { results } = await env.DB.prepare('SELECT part FROM assets WHERE path = ?1 ORDER BY n').bind(path).all();
+  if (!results.length) return reply(404, 'Not found');
+  return new Response(bytesOf(results.map((r) => r.part).join('')), {
+    headers: { 'content-type': type, 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' },
+  });
+}
+
 export default {
   async fetch(request, env) {
     let path = new URL(request.url).pathname;
     if (path.startsWith('/api/')) return api(request, env, path);
     if (path === '/') path = '/index.html';
+    if (path.startsWith('/src/looks/')) {
+      const kind = KINDS[path.split('.').pop()];
+      if (kind) return asset(env, path, kind);
+    }
     if (!Object.hasOwn(files, path)) return reply(404, 'Not found');
     const [type, text, encoding] = files[path];
     const body = encoding === 'base64' ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0)) : text;

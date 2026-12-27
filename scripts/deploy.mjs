@@ -3,6 +3,7 @@
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/deploy.mjs
 // Add TRACK_CODE=... to set or change the private code, which opens surf_utopia.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { boards } from '../src/boards.js';
 import { COLUMNS, INDEXES, TABLES } from '../worker/schema.js';
@@ -58,6 +59,26 @@ for (const sql of TABLES) await query(sql);
 const has = new Set((await query("SELECT name FROM pragma_table_info('runs')")).map((c) => c.name));
 for (const [name, type] of Object.entries(COLUMNS)) if (!has.has(name)) await query(`ALTER TABLE runs ADD COLUMN ${name} ${type}`);
 for (const sql of INDEXES) await query(sql);
+
+// The pictures of the worlds are too big for the worker, so they go in the
+// database too. Only those that changed are sent. Browsers keep
+// them for a week, so give a file that changes a new name.
+const PART = 700000; // a row holds at most 2 MB
+const stored = new Map((await query('SELECT path, hash FROM assets WHERE n = 0')).map((r) => [r.path, r.hash]));
+for (const f of readdirSync(new URL('src/looks/', root), { recursive: true }).filter((f) => /\.(webp|bin)$/.test(f))) {
+  const path = '/src/looks/' + f;
+  const bytes = readFileSync(new URL(path.slice(1), root));
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (stored.get(path) === hash) continue;
+  const text = bytes.toString('base64');
+  const send = (sql, params) => api(`${cloud}/d1/database/${database.uuid}/query`, json('POST', { sql, params }));
+  await send('DELETE FROM assets WHERE path = ?1', [path]);
+  // The first part goes last: it says that the file is complete.
+  for (let n = Math.ceil(text.length / PART) - 1; n >= 0; n--) {
+    await send('INSERT INTO assets (path, n, hash, part) VALUES (?1, ?2, ?3, ?4)', [path, n, hash, text.slice(n * PART, (n + 1) * PART)]);
+  }
+  console.log(`Stored ${path}`);
+}
 const production = { d1_databases: { DB: { id: database.uuid } } };
 if (process.env.TRACK_CODE) production.env_vars = { TRACK_CODE: { type: 'secret_text', value: process.env.TRACK_CODE } };
 await api(`${base}/${PROJECT}`, json('PATCH', { deployment_configs: { production } }));

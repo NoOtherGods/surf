@@ -249,7 +249,6 @@ const pick = (list, r) => list[(r() * list.length) | 0];
 // --- Golden Isles ----------------------------------------------------------------------
 export const isles = {
   level: 'w1-1', name: 'Golden Isles', style: 'Painterly', about: 'Floating meadows in the last warm light',
-  css: ['#5b86c9', '#ffb765'],
   sky: { high: '#3f6fc0', mid: '#86a9d8', light: '#fff3d2', shade: '#a78fb8', orb: '#fff6d6', orbSize: 0.05, halo: 0.75, cover: [0.62, 0.74] },
   sunAt: [-0.42, 0.30, -0.86], sunColour: '#ffd08a', sunLight: 3.3, hemi: ['#a9b8f0', '#c98f8a', 1.5],
   near: '#ffd79a', far: '#c3b4d6', mist: '#e9cfc4', dens: 0.0000185, floor: [-2500, 1500, 0.9],
@@ -394,7 +393,6 @@ export const isles = {
 // --- Moonwood -----------------------------------------------------------------------------
 export const moonwood = {
   level: 'w3-3', name: 'Moonwood', style: 'Painterly', about: 'Giant trees and lanterns under a huge moon',
-  css: ['#1e3a63', '#ffc46b'],
   sky: { high: '#0f1f4a', mid: '#23477c', light: '#7fa6c9', shade: '#243b68', orb: '#fff3cf', orbSize: 0.17, halo: 0.42, stars: 1, cover: [0.70, 0.86] },
   sunAt: [0.22, 0.36, -0.9], sunColour: '#b9d2ff', sunLight: 2.3, hemi: ['#5a83c8', '#2c5a62', 1.55],
   near: '#8fc0d6', far: '#2a4a78', mist: '#3f7f8f', dens: 0.0000285, floor: [-2100, 1500, 0.95],

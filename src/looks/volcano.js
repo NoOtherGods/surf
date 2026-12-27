@@ -231,7 +231,7 @@ export function helicopter(material) {
 }
 
 export const volcano = {
-  name: 'Volcano Night', css: ['#1d1c26', '#ff5a1c'],
+  name: 'Volcano Night',
   sunAt: [-0.5, 0.75, 0.45], sunColour: '#8fa4d8', sunLight: 1.5, hemi: ['#4a5478', '#c2481c', 0.95], environment: 0.8,
   near: '#a8462a', far: '#2c2832', mist: '#5c2418', dens: 0.0000145, floor: [-2450, 1400, 0.42],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.12,

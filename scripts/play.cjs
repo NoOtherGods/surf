@@ -28,7 +28,7 @@ const server = http.createServer((q, r) => {
   await shot('0-ready');
   await page.touchscreen.tap(200, 300);
   await page.evaluate(() => {
-    // The bot from test/bot.js, but its only output is pointermove events.
+    // The bot from src/bot.js, but its only output is pointermove events.
     const { game, map, input } = window.surf;
     const el = document.getElementById('view');
     const fire = (type, x) => el.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', clientX: x, clientY: 400 }));
