@@ -370,6 +370,7 @@ function finish({ time, falls, top }) {
   loot.shut++;
   keep('loot', loot);
   offerCase();
+  if (canRecord && prefs.share && !named()) askName(true);
 }
 
 let stopCase = null;
@@ -933,22 +934,51 @@ $('open-board').addEventListener('click', () => showBoard(true, 'all', 'top'));
 $('see-board').addEventListener('click', () => showBoard(true, map.id, 'time'));
 $('board-close').addEventListener('click', () => showBoard(false));
 for (const id of ['board-level', 'kind-top', 'kind-time']) $(id).addEventListener('change', () => showBoard(true));
+/** Saves a name for the leaderboard and says how that went: 'saved', 'refused' or 'offline'. */
+async function rename(field, status) {
+  field.blur();
+  status.textContent = 'Saving…';
+  try {
+    const name = await uploader.rename(field.value);
+    status.textContent = name ? 'Saved' : 'Pick another name, 2 to 16 letters or numbers.';
+    if (!name) return 'refused';
+    Object.assign(prefs, { name, named: true });
+    save('prefs', prefs);
+    return 'saved';
+  } catch {
+    status.textContent = 'Could not reach the site. Try again.';
+    return 'offline';
+  }
+}
 $('name-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  $('name').blur();
-  $('name-status').textContent = 'Saving…';
-  try {
-    const name = await uploader.rename($('name').value);
-    $('name-status').textContent = name ? 'Saved' : 'Pick another name, 2 to 16 letters or numbers.';
-    if (!name) return;
-    prefs.name = name;
-    save('prefs', prefs);
-    if (installable()) showInstall(true);
-    else showBoard(true);
-  } catch {
-    $('name-status').textContent = 'Could not reach the site. Try again.';
-  }
+  if ((await rename($('name'), $('name-status'))) !== 'saved') return;
+  if (installable()) showInstall(true);
+  else showBoard(true);
 });
+
+// Everyone on the leaderboard picks a name once: after the tutorial, or after
+// the first level they finish without one. Until then the server calls them
+// Surfer and a number, which does not count as picked.
+const named = () => prefs.named || (prefs.name && !/^Surfer \d+$/.test(prefs.name));
+function askName(open) {
+  paused = open;
+  input.clear();
+  $('naming').hidden = !open;
+  $('naming-skip').hidden = true;
+  $('naming-status').textContent = '';
+}
+$('naming-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('naming-save').disabled = true;
+  const how = await rename($('naming-name'), $('naming-status'));
+  $('naming-save').disabled = false;
+  $('naming-skip').hidden = how !== 'offline'; // nobody is stuck here without a connection
+  if (how !== 'saved') return;
+  askName(false);
+  if (installable()) showInstall(true);
+});
+$('naming-skip').addEventListener('click', () => askName(false));
 
 // --- The app on the home screen ---------------------------------------------
 
@@ -1071,7 +1101,7 @@ for (const k of ['ghost', 'hands', 'rescue', 'guide', 'fps']) {
 }
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'Escape' && paused) !$('levels').hidden ? showLevels(false) : !$('locker').hidden ? showLocker(false) : !$('board').hidden ? showBoard(false) : !$('install').hidden ? showInstall(false) : openPanel(false);
+  if (e.code === 'Escape' && paused && $('naming').hidden) !$('levels').hidden ? showLevels(false) : !$('locker').hidden ? showLocker(false) : !$('board').hidden ? showBoard(false) : !$('install').hidden ? showInstall(false) : openPanel(false);
   if (paused || e.target.closest?.('button,input,select')) return;
   if (e.code === 'KeyR') restart();
   if (e.code === 'KeyE') game.checkpoint();

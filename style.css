@@ -32,7 +32,7 @@ section{position:absolute}
 #intro p:empty{display:none}
 #intro #best{font-size:17px;font-weight:500}
 body:not([data-state=ready]):not([data-state=loading]) #intro,[data-state=ready] #speedo,[data-state=ready] #clock,[data-state=loading] #hud,[data-state=loading] #speedo,[data-state=finished] #speedo,[data-state=finished] #meter,[data-state=finished] #clock{visibility:hidden}
-#result,#panel,#levels,#locker,#board,#install{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;background:var(--paper);color:var(--ink);border-radius:20px;padding:24px;touch-action:pan-y}
+#result,#panel,#levels,#locker,#board,#install,#naming{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;background:var(--paper);color:var(--ink);border-radius:20px;padding:24px;touch-action:pan-y}
 #result{text-align:center}
 #result p{margin:0}
 #verdict{font-weight:700;font-size:20px}
@@ -71,7 +71,7 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 #menu button{pointer-events:auto;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-size:19px;font-weight:700;cursor:pointer}
 .plain{min-height:44px;margin-top:6px;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 #next:not([hidden])+#again{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);margin-top:10px}
-#levels h2,#locker h2,#board h2,#install h2{font-size:28px;line-height:1.1;margin:0}
+#levels h2,#locker h2,#board h2,#install h2,#naming h2{font-size:28px;line-height:1.1;margin:0}
 #levels h3,#locker h3{font-size:20px;margin:20px 0 2px}
 #levels p,#locker p,#board p{margin:0 0 8px;font-size:16px}
 .course{display:block;width:100%;min-height:52px;margin-top:8px;padding:8px 14px;border:0;border-radius:12px;background:#3a123014;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -161,7 +161,7 @@ fieldset .tabs+p{min-height:20px}
 }
 
 /* One card at a time */
-#result:has(~:is(#levels,#locker,#board,#panel,#install):not([hidden])){visibility:hidden}
+#result:has(~:is(#levels,#locker,#board,#panel,#install,#naming):not([hidden])){visibility:hidden}
 /* The worlds of the suits */
 [data-loading=world],[data-theme=suit]{background:var(--world)}
 #view{transition:opacity .35s}
@@ -206,3 +206,13 @@ fieldset .tabs+p{min-height:20px}
 .steps small{display:block;font-size:15px}
 .steps svg{display:inline-block;width:22px;height:22px;vertical-align:-4px;margin-left:2px;color:var(--sea)}
 #install-close{display:block;width:100%}
+
+/* Picking a name. It sits high, clear of the keyboard, and nothing else can be tapped. */
+#naming{top:calc(var(--t) + 24px);transform:translateX(-50%)}
+#naming p{margin:8px 0 14px}
+#naming .field{width:100%;height:52px;font-size:19px}
+#naming #naming-status{margin:8px 0 0}
+#naming-status:empty{display:none}
+#naming .main{margin-top:14px}
+#naming .plain{display:block;width:100%}
+body:has(#naming:not([hidden])) #hud{visibility:hidden}

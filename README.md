@@ -71,7 +71,8 @@ Graphics start on Balanced. If a phone stays below 50 frames a second, the next 
 Smooth, unless the player picked a setting. Max always stays at full sharpness. A world that takes the page down with it
 does so once: the next visit starts on Sunset, on Smooth.
 
-After picking a name, phones are shown how to put the game on the home screen. An iPhone's home
+Everyone who shares runs picks a name after the tutorial, or after the first level they finish
+without one. After that, phones are shown how to put the game on the home screen. An iPhone's home
 screen app does not share Safari's memory, so while those steps are up the address holds the
 player's progress after its `#` (`src/carry.js`), and the app reads it the first time it opens.
 

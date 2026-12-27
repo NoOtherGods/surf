@@ -87,6 +87,15 @@
   <button id="board-close" class="main">Close</button>
 </section>
 
+<section id="naming" role="dialog" aria-label="Pick your name" hidden>
+  <h2>Nice run! Pick your name</h2>
+  <p>It goes next to your times on the leaderboard. You can change it there later.</p>
+  <form id="naming-form"><input type="text" id="naming-name" class="field" aria-label="Your name on the leaderboard" maxlength="16" placeholder="2 to 16 letters or numbers" autocomplete="off" spellcheck="false" enterkeyhint="done">
+  <p id="naming-status" aria-live="polite"></p>
+  <button id="naming-save" class="main">Save and continue</button></form>
+  <button id="naming-skip" class="plain" hidden>Continue without a connection</button>
+</section>
+
 <section id="install" role="dialog" aria-label="Add to Home Screen" hidden>
   <h2>Get the full experience</h2>
   <p><b>We highly recommend playing from your Home Screen.</b> You get the whole screen with no browser bars, and it opens like any other app.</p>
