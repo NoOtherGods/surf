@@ -186,9 +186,9 @@ async function api(request, env, path) {
   return reply(404);
 }
 
-const KINDS = { webp: 'image/webp', bin: 'application/octet-stream' };
+const KINDS = { webp: 'image/webp', bin: 'application/octet-stream', mp3: 'audio/mpeg' };
 
-/** The bigger files of the worlds, which are kept in the database. */
+/** The music and the bigger files of the worlds, which are kept in the database. */
 async function asset(env, path, type) {
   const { results } = await env.DB.prepare('SELECT part FROM assets WHERE path = ?1 ORDER BY n').bind(path).all();
   if (!results.length) return reply(404, 'Not found');
@@ -202,7 +202,7 @@ export default {
     let path = new URL(request.url).pathname;
     if (path.startsWith('/api/')) return api(request, env, path);
     if (path === '/') path = '/index.html';
-    if (path.startsWith('/src/looks/')) {
+    if (/^\/src\/(looks|music)\//.test(path)) {
       const kind = KINDS[path.split('.').pop()];
       if (kind) return asset(env, path, kind);
     }

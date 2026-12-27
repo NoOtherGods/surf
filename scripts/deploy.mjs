@@ -60,13 +60,13 @@ const has = new Set((await query("SELECT name FROM pragma_table_info('runs')")).
 for (const [name, type] of Object.entries(COLUMNS)) if (!has.has(name)) await query(`ALTER TABLE runs ADD COLUMN ${name} ${type}`);
 for (const sql of INDEXES) await query(sql);
 
-// The pictures of the worlds are too big for the worker, so they go in the
+// The music and the pictures of the worlds are too big for the worker, so they go in the
 // database too. Only those that changed are sent. Browsers keep
 // them for a week, so give a file that changes a new name.
 const PART = 700000; // a row holds at most 2 MB
 const stored = new Map((await query('SELECT path, hash FROM assets WHERE n = 0')).map((r) => [r.path, r.hash]));
-for (const f of readdirSync(new URL('src/looks/', root), { recursive: true }).filter((f) => /\.(webp|bin)$/.test(f))) {
-  const path = '/src/looks/' + f;
+for (const f of readdirSync(new URL('src/', root), { recursive: true }).filter((f) => /^(looks|music)\/.*\.(webp|bin|mp3)$/.test(f))) {
+  const path = '/src/' + f;
   const bytes = readFileSync(new URL(path.slice(1), root));
   const hash = createHash('sha256').update(bytes).digest('hex');
   if (stored.get(path) === hash) continue;

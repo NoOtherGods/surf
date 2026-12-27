@@ -2,7 +2,7 @@ import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
 import { PLACES, PRACTICE, SHORT, SUITS, placeOf } from './suits.js';
 import { TIERS as TIER } from './maps.js';
-import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, starsBefore, starsOf, targetOf } from './campaign.js';
+import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, starsBefore, starsOf } from './campaign.js';
 import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, trailOf, worn } from './unlocks.js';
 import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
@@ -13,6 +13,7 @@ import { Route } from './route.js';
 import { TICK } from './physics.js';
 import { Input } from './input.js';
 import { Sound } from './sound.js';
+import { TRACKS } from './tracks.js';
 import { Recorder } from './record.js';
 import { Uploader } from './upload.js';
 import { View } from './scene.js';
@@ -70,7 +71,8 @@ if (carried && !load('prefs', null)) {
 }
 if (CARRIED.test(location.hash)) history.replaceState(null, '', location.pathname);
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'synthwave', wear: {}, ghost: true, hands: true, size: 80, putBack: false, way: null, fps: false, quality: 'balanced', picked: false, seen: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
+const STYLES = ['mix', ...TRACKS.map((t) => t.id), 'off'];
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'mix', wear: {}, ghost: true, hands: true, size: 80, putBack: false, way: null, fps: false, quality: 'balanced', picked: false, seen: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
 prefs.player ||= 'p' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
 if (prefs.music === false) prefs.style = 'off'; // from when music was only on or off
@@ -79,7 +81,7 @@ if (prefs.sound === false) prefs.sfx = 0;
 // turned it off. It used to be on for everyone who had not.
 if (prefs.guide === false) prefs.way = false;
 delete prefs.guide;
-if (!['synthwave', 'trance', 'off'].includes(prefs.style)) prefs.style = 'synthwave';
+if (!STYLES.includes(prefs.style)) prefs.style = 'mix';
 delete prefs.rescue; // was on for everyone; now nothing but the ground resets a run
 delete prefs.music;
 delete prefs.sound;
@@ -934,8 +936,6 @@ function showCourse() {
   dots = [...$('dots').children];
   document.body.dataset.map = map.id;
   document.body.dataset.theme = view === worlds ? 'suit' : map.theme ?? '';
-  sound.theme = view === worlds ? worlds.look.theme : map.theme ?? '';
-  sound.target = levelOf(map.id) ? targetOf(map.id) : map.id === 'utopia' ? 2800 : 1500;
 }
 
 let loaded = null; // the converted utopia, once fetched
@@ -1264,7 +1264,7 @@ for (const q of ['smooth', 'balanced', 'max']) {
     applyPrefs();
   });
 }
-for (const style of ['synthwave', 'trance', 'off']) {
+for (const style of STYLES) {
   $('style-' + style).addEventListener('change', () => {
     prefs.style = style;
     applyPrefs();
@@ -1365,7 +1365,7 @@ function frame(now) {
   $('padD').classList.toggle('on', input.keys === 1);
   if (++frames % 4) return; // the rest is readable at 15 Hz
   sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running');
-  if (!$('panel').hidden) put('music-status', prefs.style === 'off' || !prefs.loud ? 'No music.' : !sound.tune || sound.tune.loading ? 'Making the music…' : `Playing: ${sound.tune.title}`);
+  if (!$('panel').hidden) put('music-status', prefs.style === 'off' || !prefs.loud ? 'No music.' : !sound.tune || sound.tune.loading ? 'Loading the music…' : `Playing: ${sound.tune.title}`);
   put('time', clock(game.time));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);

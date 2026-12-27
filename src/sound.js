@@ -7,9 +7,7 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 export class Sound {
   effects = 0.7; // volumes, 0 to 1
   loud = 0.8;
-  style = 'synthwave';
-  target = Infinity; // the speed at which the music lifts
-  theme = '';
+  style = 'mix';
   heat = 0.15; // 0 to 1, follows the speed slowly
 
   /** Must be called from a user gesture. */
@@ -34,7 +32,7 @@ export class Sound {
       this.wind = this.channel('lowpass', 300, 0.6);
       this.rush = this.channel('bandpass', 2600, 0.8);
       this.scrape = this.channel('bandpass', 900, 2.5);
-      this.tune = new Music(ctx, this.stage, this);
+      this.tune = new Music(ctx, this.stage);
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
@@ -87,32 +85,11 @@ export class Sound {
   /** The music follows the speed, and plays on through menus, falls and finishes. */
   play(speed, playing) {
     const { tune } = this;
-    tune.choose(this.loud > 0 ? this.style : 'off', this.theme || 'nightline');
-    if (playing && !this.was) this.lifted = false;
-    this.was = playing;
+    tune.choose(this.loud > 0 ? this.style : 'off');
     const heat = playing ? clamp((speed - 400) / 2000) : 0.15;
     // Slowly, so the music swells and settles rather than flickers.
     this.heat += (heat - this.heat) * (heat > this.heat ? 0.03 : 0.012);
     tune.update(this.heat);
-    if (playing && speed >= this.target && !this.lifted) {
-      this.lifted = true;
-      tune.lift();
-    }
-  }
-
-  /** Noise that climbs until `end`. */
-  rise(to, t, end) {
-    const src = new AudioBufferSourceNode(this.ctx, { buffer: this.noise, loop: true });
-    const filter = new BiquadFilterNode(this.ctx, { type: 'bandpass', frequency: 500, Q: 1.2 });
-    const gain = new GainNode(this.ctx, { gain: 0 });
-    filter.frequency.setValueAtTime(500, t);
-    filter.frequency.exponentialRampToValueAtTime(7000, end);
-    gain.gain.setValueAtTime(0.02, t);
-    gain.gain.exponentialRampToValueAtTime(0.4, end - 0.03);
-    gain.gain.linearRampToValueAtTime(0, end);
-    src.connect(filter).connect(gain).connect(to);
-    src.start(t);
-    src.stop(end + 0.05);
   }
 
   note(to, type, note, t, long, loud, cutoff, attack) {

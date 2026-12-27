@@ -24,8 +24,8 @@ import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, reel, worn } from '../src/unlocks.js';
-import { RATE, SETS, STEMS, TAIL, loudness, render, score, sections, timing } from '../src/synth.js';
-import { Music } from '../src/music.js';
+import { Music, leadIn, openness, trackOf } from '../src/music.js';
+import { DELAY, LAST, RATE, SPARE, TRACKS } from '../src/tracks.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
 import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, rebuilt, starsBefore, starsOf } from '../src/campaign.js';
@@ -986,161 +986,135 @@ for (const [model, gloved] of MODELS.flatMap(({ id }) => [[id, false], [id, true
   });
 }
 
-const WORLDS = ['nightline', 'arcadia', 'saltwind', 'ember'];
-
-test('both sets are over ten minutes long, and every section fits every world', () => {
-  assert.deepEqual(Object.keys(SETS), ['synthwave', 'trance']);
-  for (const [style, set] of Object.entries(SETS)) {
-    const list = sections(style);
-    assert.ok(timing(style).set > 600, style);
-    // Room for two sections at a time on a phone: seven channels of four-byte samples each.
-    assert.ok((timing(style).section + TAIL) * RATE * 4 * 7 * 2 < 45e6, style);
-    for (const part of Object.values(set.parts)) for (const bars of Object.entries(part)) if ('kscghoriumlpx'.includes(bars[0])) for (const line of bars[1]) assert.match(line, /^([.1-9]{16})?$/);
-    const keys = list.map((r) => `${r.chords} ${r.shift} ${r.parts}`);
-    assert.equal(new Set(keys).size, list.length, `${style} has the same section twice`);
-    for (const world of WORLDS) list.forEach((row, index) => {
-      const at = `${style} ${index} ${world}`;
-      for (const [name] of row.parts) assert.ok(set.parts[name], `${at} ${name}`);
-      const s = score(style, index, world);
-      for (const { notes } of s.tunes) {
-        let end = 0;
-        for (const t of notes) {
-          assert.ok(t.i >= end && t.i + t.n <= s.steps + 4, `${at} notes overlap at ${t.i}`);
-          end = t.i + t.n;
-          assert.ok(t.note >= 50 && t.note <= 91, `${at} ${t.note}`);
-        }
-      }
-      const chords = s.lay([0, 2, 4, 6, 8]);
-      chords.forEach((v, c) => {
-        v.forEach((n, j) => assert.ok(!j || n - v[j - 1] > 1, `${at} chord ${c}`));
-        const { i, n } = s.spans[c];
-        for (const t of s.tunes.flatMap((x) => x.notes)) if (t.strong && t.i >= i && t.i < i + n) assert.ok(!v.some((x) => [1, 11].includes((((t.note - x) % 12) + 12) % 12)), `${at} rubs at ${t.i}`);
-      });
-      for (const x of s.lift) assert.ok(x.notes[0] >= 69 && x.notes[0] <= 81, at);
-    });
+test('every track is about ten minutes, in parts a phone can hold', () => {
+  assert.equal(TRACKS.length, 4);
+  for (const { id, parts, seconds, whole, wholeLast } of TRACKS) {
+    assert.ok(parts * seconds >= 570 && parts * seconds <= 660, id);
+    // Two at a time, two channels of four-byte samples each.
+    assert.ok((seconds * 2 + LAST + SPARE * 3) * RATE * 4 * 2 < 24e6, id);
+    assert.ok(seconds > LAST * 2, id);
+    // The files hold what they should, whether the browser cuts the silence off or not.
+    for (const [w, more] of [[whole, SPARE], [wholeLast, LAST]]) {
+      const want = Math.round((SPARE + seconds + more) * RATE);
+      assert.ok(w - want >= DELAY && w - want < DELAY + 2400, `${id} ${w - want}`);
+      assert.equal(leadIn(want / RATE, w), 0);
+      assert.equal(leadIn(w / RATE, w), DELAY / RATE);
+    }
   }
+  assert.ok(openness(0).cut > 4000 && openness(1).cut > 16000 && openness(0).gain > 0.8);
 });
 
-for (const [style, index, world] of [['synthwave', 7, 'ember'], ['trance', 25, 'saltwind']]) {
-  test(`a section of ${style} rings out into the next and never clips`, () => {
-    const stems = render(style, index, world);
-    const size = Math.round(timing(style).section * RATE) + Math.round(TAIL * RATE);
-    const full = [new Float32Array(size), new Float32Array(size)];
-    for (const name of STEMS) for (const j of [0, 1]) {
-      const c = stems[name][j] ?? stems[name][0];
-      assert.ok(Math.abs(c.length - size) <= 1);
-      assert.ok(Math.abs(c.at(-1)) < 1e-3 && Math.abs(c[0]) < 0.05, name);
-      for (let i = 0; i < size - 1; i++) full[j][i] += c[i];
-    }
-    for (const mix of [full, stems.base]) for (const c of mix) assert.ok(c.reduce((a, x) => Math.max(a, Math.abs(x)), 0) < 0.97);
-    const loud = loudness(full);
-    assert.ok(loud > -16 && loud < -9, `${loud}`);
-  });
-}
-
-/** Music on a pretend audio clock, with a pretend worker that takes `slow` seconds. */
-function session(slow) {
-  const ctx = { currentTime: 0, createBuffer: () => ({ copyToChannel() {} }) };
+/** Music on a pretend audio clock, over a pretend network that takes `session.slow` seconds, or fails at Infinity. */
+function session(slow, places = {}) {
+  const ctx = { currentTime: 0, decodeAudioData: (b, done) => done(b) };
   const jobs = [];
   const sources = [];
   const node = () => ({ connect: (to) => to, disconnect() {} });
-  const param = () => ({ setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
+  /** Keeps what was booked, to tell how loud it is at any time. */
+  const param = (value) => {
+    let list = [{ t: -1, v: value }];
+    const add = (t, v, ramp) => { list.push({ t, v, ramp }); list.sort((a, b) => a.t - b.t); };
+    return {
+      setValueAtTime: (v, t) => add(t, v), linearRampToValueAtTime: (v, t) => add(t, v, true), setTargetAtTime: (v, t) => add(t, v),
+      cancelScheduledValues: (t) => (list = list.filter((e) => e.t < t)),
+      at(t) {
+        const i = list.findLastIndex((e) => e.t <= t);
+        const [a, b] = [list[i], list[i + 1]];
+        return b?.ramp ? a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t) : a.v;
+      },
+    };
+  };
   const fakes = {
-    GainNode: class { gain = param(); constructor() { Object.assign(this, node()); } },
-    BiquadFilterNode: class { frequency = param(); constructor() { Object.assign(this, node()); } },
+    GainNode: class { constructor(_, o) { Object.assign(this, node()); this.gain = param(o.gain); } },
+    BiquadFilterNode: class { frequency = param(1); constructor() { Object.assign(this, node()); } },
     AudioBufferSourceNode: class {
-      constructor(_, o) { Object.assign(this, node(), o); sources.push(this); }
-      start(t) { this.from = t; this.to = this.loop ? Infinity : t + music.length + TAIL; }
+      constructor(_, o) { Object.assign(this, node(), o, { connect: (to) => (this.fade = to) }); sources.push(this); }
+      start(t, from) { this.from = t; this.to = this.loop ? Infinity : t + this.buffer.duration - from; }
       stop(t) { this.to = Math.max(t, ctx.currentTime); }
     },
-    Worker: class {
-      postMessage(job) { jobs.push({ job, worker: this, at: Math.max(ctx.currentTime, ...jobs.map((j) => j.at)) + session.slow }); }
-      terminate() { this.dead = true; }
-    },
+    fetch: (url) => new Promise((done, fail) => jobs.push({ url, done, fail, at: ctx.currentTime + (session.slow === Infinity ? 1 : session.slow), lost: session.slow === Infinity })),
     setInterval: () => 0,
-    localStorage: { getItem: () => JSON.stringify({ synthwave: 36 }), setItem: (_, v) => (music.saved = JSON.parse(v)) },
+    localStorage: { getItem: () => JSON.stringify(places), setItem: (_, v) => (music.saved = JSON.parse(v)) },
   };
   const real = Object.fromEntries(Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   for (const k in fakes) Object.defineProperty(globalThis, k, { value: fakes[k], configurable: true, writable: true });
   session.slow = slow;
-  const music = new Music(ctx, node(), { rise() {}, hiss() {} });
+  const music = new Music(ctx, node());
   const heard = [];
   let most = 0;
   /** Lets time pass; hidden: the page itself is asleep, though its sound plays. */
-  const pass = (seconds, hidden = false) => {
+  const pass = async (seconds, hidden = false) => {
     for (const end = ctx.currentTime + seconds; ctx.currentTime < end; ) {
       ctx.currentTime += 0.05;
       const t = ctx.currentTime;
       while (!hidden && jobs[0]?.at <= t) {
-        const { job, worker, at } = jobs.shift();
-        if (!worker.dead) worker.onmessage({ data: { id: job.id, took: session.slow, stems: Object.fromEntries(STEMS.map((k) => [k, [new Float32Array(1)]])) } });
+        const { url, done, fail, lost } = jobs.shift();
+        const [, id, n] = url.match(/music\/(\w+)-(\d+)\./);
+        const { seconds: long, parts } = trackOf(id);
+        assert.ok(Number(n) < parts, url);
+        if (lost) fail(new Error('no signal'));
+        else done({ ok: true, arrayBuffer: async () => ({ duration: SPARE + long + (Number(n) === parts - 1 ? LAST : SPARE) }) });
+        for (let i = 0; i < 8; i++) await null;
       }
       if (!hidden) for (const s of sources) if (s.to <= t && !s.done) (s.done = true), s.onended?.();
       if (!hidden) music.update(0.5);
-      const on = sources.filter((s) => s.from <= t && s.to > t).length;
-      if (t > slow + 1) assert.ok(on >= STEMS.length, `silence at ${t.toFixed(2)}`);
-      most = Math.max(most, new Set([music.now, music.next].filter((x) => x?.buffers)).size);
-      if (music.now && heard.at(-1)?.section !== music.now) heard.push({ section: music.now, t: music.now.start });
+      const sum = sources.reduce((a, s) => a + (s.from <= t && s.to > t ? s.fade.gain.at(t) : 0), 0);
+      if (t > session.from) assert.ok(sum > 0.65 && sum < 2.01, `${sum.toFixed(2)} at ${t.toFixed(2)}`);
+      most = Math.max(most, new Set([music.now, music.next].filter((x) => x?.buffer)).size);
+      if (music.now && heard.at(-1)?.part !== music.now) heard.push({ part: music.now, t: music.now.start });
     }
     return { heard, most };
   };
-  const { play } = music;
-  music.play = (section, ...rest) => {
-    music.length = section.seconds;
-    play.call(music, section, ...rest);
-  };
+  session.from = slow + 3;
   return { music, pass, ctx, done: () => Object.entries(real).forEach(([k, d]) => (d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k])) };
 }
 
-test('the music plays for twelve minutes without a gap, on past the end of its set', () => {
-  const s = session(4);
-  try {
-    s.music.choose('synthwave', 'nightline');
-    const { heard, most } = s.pass(760);
-    assert.ok(most <= 2);
-    assert.deepEqual(heard.slice(0, 6).map((h) => h.section.index), [36, 37, 38, 39, 0, 1]);
-    // Each begins exactly where the one before ends.
-    for (let i = 1; i < heard.length; i++) assert.ok(Math.abs(heard[i].t - heard[i - 1].t - timing('synthwave').section) < 1e-6, `section ${i}`);
-    assert.equal(s.music.saved.synthwave, heard.at(-1).section.index);
-  } finally {
-    s.done();
+test('the music plays on without a gap, round one track or through them all', async () => {
+  for (const style of ['mix', 'undertow']) {
+    const s = session(2, { at: 'undertow', undertow: 30 });
+    try {
+      s.music.choose(style);
+      assert.ok(s.music.loading);
+      const { heard, most } = await s.pass(120);
+      assert.ok(most <= 2 && !s.music.loading);
+      assert.deepEqual(heard.slice(0, 4).map((h) => `${h.part.id} ${h.part.index}`), ['undertow 30', 'undertow 31', ...(style === 'mix' ? ['lowtide 0', 'lowtide 1'] : ['undertow 0', 'undertow 1'])]);
+      // Each begins exactly where the one before ends.
+      for (let i = 1; i < heard.length; i++) assert.ok(Math.abs(heard[i].t - heard[i - 1].t - heard[i - 1].part.seconds) < 1e-6, `part ${i}`);
+      assert.deepEqual([s.music.saved.at, s.music.saved[s.music.now.id]], [s.music.now.id, s.music.now.index]);
+    } finally {
+      s.done();
+    }
   }
 });
 
-test('a slow phone, a hidden tab, new worlds and a new set never silence the music', () => {
-  const s = session(4);
+test('a slow network, no network, a hidden tab and a new choice never silence the music', async () => {
+  const s = session(2);
   try {
     const { music, pass, ctx } = s;
-    music.choose('trance', 'nightline');
-    pass(40);
-    music.choose('trance', 'ember');
-    const { heard } = pass(40);
-    assert.equal(heard.at(-1).section.world, 'ember');
-    const { length } = heard;
-    session.slow = 25; // longer to make than to play: each is heard again until the next is there
-    pass(120);
-    assert.ok(heard.length > length + 2);
+    music.choose('mix');
+    const { heard } = await pass(60);
+    assert.equal(heard[0].part.id, TRACKS[0].id);
+    for (const slow of [40, Infinity, 1]) {
+      session.slow = slow; // longer to come than to play: each is heard again until the next is there
+      await pass(130);
+    }
     for (let i = 1; i < heard.length; i++) {
-      const turns = (heard[i].t - heard[i - 1].t) / 15;
-      assert.ok(turns > 0 && Math.abs(turns - Math.round(turns)) < 1e-6);
+      const turns = (heard[i].t - heard[i - 1].t) / heard[i - 1].part.seconds;
+      assert.ok(turns > 0.5 && Math.abs(turns - Math.round(turns)) < 1e-6, `${turns}`);
     }
-    session.slow = 4;
-    pass(100, true);
-    pass(60);
+    assert.ok(heard.length > 8);
+    await pass(100, true);
+    await pass(60);
     for (let i = 0; i < 12; i++) {
-      music.choose('trance', WORLDS[i % 4]);
-      pass(1.3);
+      music.choose(TRACKS[i % 4].id);
+      await pass(0.6);
     }
-    music.choose('synthwave', 'arcadia');
-    pass(60);
-    assert.equal(music.now.style, 'synthwave');
-    const before = ctx.currentTime;
-    music.lift();
-    assert.ok(music.liftFrom > before && music.liftFrom < before + 11);
-    const bars = (music.liftFrom + 0.4 - music.now.start) / timing('synthwave').bar;
-    assert.ok(Math.abs(bars / 2 - Math.round(bars / 2)) < 1e-6);
-    pass(60);
-    music.choose('off', 'arcadia');
+    session.from = ctx.currentTime + 4;
+    music.choose('orbit');
+    await pass(60);
+    assert.equal(music.now.id, 'orbit');
+    assert.equal(music.title, 'Slow orbit');
+    music.choose('off');
     assert.equal(music.now, null);
   } finally {
     s.done();
