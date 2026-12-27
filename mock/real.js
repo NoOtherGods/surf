@@ -404,10 +404,13 @@ export const ruins = {
     };
     const first = way.at(0);
     const far = way.landmark(first, 26000, -1500, -9000, 7200, -3000, 15500);
-    colossus(far.setY(land.height(far.x, far.z) - 900), 0.12, 560);
+    // It stands on the ground, however far down that is, so look again from there.
+    const stand = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7].map((k) => far.clone().addScaledVector(first.right, k * 3000)).map((p) => p.setY(land.height(p.x, p.z) - 900)).find((p) => way.clear(p, 6000, p.y, p.y + 16000, 700));
+    if (stand) colossus(stand, 0.12, 560);
     const end = way.at(way.length);
-    const goal = end.p.clone().addScaledVector(end.ahead, 6500);
-    colossus(goal.setY(end.p.y - 3000), end.yaw, 300);
+    // Where the course winds down over its own end, further out.
+    const goal = [6500, 9000, 12000, 15000, 18000, 22000].map((d) => end.p.clone().addScaledVector(end.ahead, d).setY(end.p.y - 3000)).find((p) => way.clear(p, 3150, p.y, p.y + 8600, 700));
+    if (goal) colossus(goal, end.yaw, 300);
     group.add(gallery(way, soup, { unit: G.unit, deck: STONE, trim: DARK, coats: ['#a03a2a', '#d9a24a', '#e8dcc4', '#4a5a7a'], flags: ['#a03a2a', '#d9a24a'], ground: land.height }));
     soup.build(stoneMaterial(kit, 'blocks', { scale: 760, moss: 0.75 }), group);
     group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#b9a894', green: '#71803f', scale: 700, line: 0.8 }), Math.round(120 * way.size), 7));

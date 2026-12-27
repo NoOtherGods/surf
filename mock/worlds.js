@@ -136,7 +136,7 @@ export function clouds(way, colour, r, { count = 90, near = 2600, far = 15000, u
   for (let i = 0; i < count * 6 && n < count; i++) {
     const s = 500 + r() ** 2 * 1700;
     const at = way.beside(r() * way.length, (r() < 0.5 ? -1 : 1) * mix(near + s * 1.6, far, r() ** 1.4), up + r() * 700);
-    if (!way.clear(at.p, s * 1.8, at.p.y - s, at.p.y + s)) continue;
+    if (!way.clear(at.p, s * 2.7, at.p.y - s, at.p.y + s)) continue;
     m.compose(at.p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), at.yaw + (r() - 0.5)), v(s * 1.3, s, s));
     mesh.setMatrixAt(n++, m);
   }

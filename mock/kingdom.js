@@ -284,13 +284,13 @@ export const kingdom = {
         // The arm leans over towards the course, and must not reach into it.
         const base = v(s.p.x, y, s.p.z);
         const close = way.around(s.p.x, s.p.z, size * 0.5 + 900);
-        const reaches = [0, 2, 4, 6].some((T) => {
-          const q = base.clone();
+        const reaches = [[0, 1], [2, 1], [4, 1], [6, 1], [1, 0.7], [4, 0.7], [1, 0.4], [4, 0.4]].some(([T, up]) => {
+          const q = base.clone().add(v(0, -(1 - up) * 1.05 * size, 0));
           for (let j = 0; j < 24; j++) {
             const t = (j + 0.5) / 24;
-            const a = 0.62 * (2.1 * t * t + 0.55 * Math.sin(T - t * 5) * t + 3.6 * smooth(0.72, 1, t));
+            const a = 0.62 * ((9 - 6.9 * up) * t * t + 0.55 * Math.sin(T - t * 5) * t + 3.6 * smooth(0.72, 1, t));
             q.addScaledVector(s.right, (-side * Math.sin(a) * size) / 24).add(v(0, (Math.cos(a) * size) / 24, 0));
-            if (close.some(({ p }) => Math.hypot(p[0] - q.x, p[1] - q.y, p[2] - q.z) < 1000 + size * 0.05)) return true;
+            if (close.some(({ p }) => Math.hypot(p[0] - q.x, p[1] - q.y, p[2] - q.z) < 1250 + size * 0.06)) return true;
           }
           return false;
         });
