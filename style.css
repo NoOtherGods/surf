@@ -109,6 +109,7 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 .pair{display:flex;justify-content:center;gap:20px}
 select.field{width:100%;flex:none;margin:6px 0 10px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+fieldset .tabs{grid-template-columns:repeat(3,1fr)}
 .tabs label{position:relative;display:block;margin:0;padding:0}
 .tabs input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 .tabs span{display:flex;text-align:center;line-height:1.15;padding:4px 6px;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:#3a123014;font-weight:700}
