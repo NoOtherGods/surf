@@ -12,7 +12,7 @@ import { Sound } from './sound.js';
 import { Recorder } from './record.js';
 import { Uploader } from './upload.js';
 import { View } from './scene.js';
-import { LAYOUT, boardOf } from './boards.js';
+import { LAYOUT, boardOf, layoutOf } from './boards.js';
 import { pictures } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@ const levelOf = (id) => LEVELS.find((l) => l.id === id);
 let map = course(prefs.course) ?? course('sunset');
 // Times are kept per course and per control mode.
 // The campaign's levels have been rebuilt, so their older ghosts no longer fit.
-const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? `.${LAYOUT}.` : '.')) + prefs.mode;
+const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? `.${layoutOf(map.id)}.` : '.')) + prefs.mode;
 const bests = {};
 const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
 // What has been achieved in every level, in either control mode.

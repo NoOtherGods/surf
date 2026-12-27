@@ -20,6 +20,7 @@
 import { HOP_SPEED } from './game.js';
 import { buildHalls } from './halls.js';
 import { baked } from './baked.js';
+import { OLDER, readOlder } from './older.js';
 
 // key: names the levels in saved times, so it stays when worlds move.
 export const WORLDS = [
@@ -214,6 +215,7 @@ export const LEVELS = WORLDS.flatMap((w, world) =>
 export function buildLevel(id, tune = baked[id]?.tune, hard) {
   const found = LEVELS.find((l) => l.id === id);
   if (!found) return undefined;
+  if (OLDER[id]) return buildHalls({ id, theme: found.theme, pieces: readOlder(OLDER[id], tune) });
   const level = { ...found, hard: hard ?? found.hard };
   return buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
 }
