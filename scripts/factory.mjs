@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { THEMES } from '../src/halls.js';
 import { addLevels, buildLevel } from '../src/levels.js';
 import { PLACES, SHORT, LONG } from '../src/suits.js';
+import { IDEAS, planOf } from '../src/ideas.js';
+import { made } from '../src/suitlevels.js';
 import { HUMAN, playHalls } from '../test/bot.js';
 import { LINES, ride, tuneLevel } from './bake.mjs';
 
@@ -23,52 +25,69 @@ function dice(seed) {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
-/** One recipe. taste: how often a world uses each kind of ramp. */
-export function write(taste, moves, hardAt, r) {
+/** One recipe round one idea: shown plainly, then in ever harder forms, with a breather now and then. */
+export function write(idea, plan, moves, hardAt, r) {
   const out = ['P', 'N'];
+  const chapters = idea === 'finale' || !idea ? plan.slice(0, -1) : [idea];
   let heading = 0;
-  let side = r() < 0.5 ? 'l' : 'r';
-  let last = 'N';
-  let before = 'P';
-  let boosts = 0;
-  const bag = Object.entries(taste);
+  let last = -1;
+  let n = 0;
+  // A mirror image is as good as the cell itself.
+  const mirror = { '<': '>', '>': '<', '(': ')', ')': '(', '[': ']', ']': '[', l: 'r', r: 'l' };
+  const flip = (cell) => cell.replace(/[<>()[\]lr]/g, (c) => mirror[c]);
+  const bend = (cell) => [...cell.matchAll(/(^| )([<>])(\d+)/g)].reduce((s, [, , way, by]) => s + (way === '<' ? 1 : -1) * by, 0);
+  let left = [...chapters];
   while (out.length < moves - 2) {
-    const hard = hardAt(out.length / moves);
-    // What needs skill comes in as levels get harder.
-    const from = { H: 0.12, W: 0.3, M: 0.35, D: 0.3, S: 0.25, F: 0.15, '[': 0.3, '(': 0.25 };
-    const open = bag.map(([k, w]) => [k, (k === last && 'HDFM(BT'.includes(k)) || (k === last && k === before) || hard < (from[k] ?? 0) ? 0 : w * (k === last ? 0.3 : k === before ? 0.7 : 1)]);
-    let at = r() * open.reduce((s, [, w]) => s + w, 0);
-    const [kind] = open.find(([, w]) => (at -= w) <= 0) ?? ['N'];
-    if (last === 'H' && 'HS('.includes(kind)) continue;
-    const other = side === 'l' ? 'r' : 'l';
-    const aside = r() < 0.2 + hard * 0.7 ? other : '';
-    if (kind === '<') {
-      // Never turns back on itself for long.
-      const way = Math.abs(heading) > 60 ? -Math.sign(heading) : r() < 0.5 ? 1 : -1;
-      const by = Math.round((50 + r() * 70) / 10) * 10;
-      heading += way * by;
-      out.push(`${way > 0 ? '<' : '>'}${by}`);
-    } else if (kind === '(') out.push(r() < 0.5 ? '(360' : ')360');
-    else if (kind === '[') {
-      out.push(side === 'l' ? ']' : '[');
-      side = other;
-    } else if (kind === 'H') out.push(`H${3 + Math.floor(r() * (1.4 + hard * 1.8))}`);
-    else if (kind === 'S') {
-      out.push('hS', `${aside}S`);
-      if (aside) side = other;
-    } else if (kind === 'B') {
-      if (boosts++ > moves / 7) continue;
-      out.push('B');
-    } else {
-      const far = hard > 0.6 && 'NW'.includes(kind) && r() < 0.18 ? 'f' : '';
-      const bent = hard > 0.45 && kind === 'N' && r() < 0.25 ? `${r() < 0.5 ? '<' : '>'}${15 + Math.round(r() * 2) * 5}` : '';
-      out.push(`${far || (kind === 'V' ? '' : aside)}${kind}${bent}`);
-      if (aside && !far && kind !== 'V') side = other;
-    }
-    [before, last] = [last, kind];
+    const u = out.length / moves;
+    if (!left.length) left = [...chapters];
+    // The finale skips about, a marathon goes through the chapters in order.
+    const key = idea === 'finale' ? left.splice(Math.floor(r() * left.length), 1)[0] : chapters[Math.min(chapters.length - 1, Math.floor(u * chapters.length))];
+    const cells = IDEAS[key][1];
+    let k = Math.min(cells.length - 1, Math.floor((idea && idea !== 'finale' ? u * 1.15 : hardAt(u)) * cells.length + r() * 0.8));
+    if (k === last && chapters.length === 1) k = (k + 1) % cells.length;
+    last = k;
+    let cell = cells[k];
+    const by = bend(cell);
+    if (by ? Math.abs(heading + by) > Math.abs(heading - by) : r() < 0.5) cell = flip(cell);
+    heading += bend(cell);
+    // Never the same block row, spiral or slide twice without a way out of it.
+    if ('H('.includes(out.at(-1).replace(')', '(').replace('m', '')[0]) || (n && n % 3 === 0 && key !== 'norest') || (out.at(-1)[0] === 'B' && cell[0] === 'B')) out.push(key === 'norest' ? 'V' : r() < 0.6 ? 'N' : 'V');
+    out.push(...cell.split(' '));
+    n++;
   }
   return out.concat('N', 'N').join(' ');
 }
+
+const mirrored = { '<': '>', '>': '<', '(': ')', ')': '(', '[': ']', ']': '[', l: 'r', r: 'l' };
+/** A finale or a marathon: stretches of the world's own levels, which are known to work, joined up. */
+function stitch(levels, finale, moves, r) {
+  let pick = [...levels];
+  if (finale) {
+    while (pick.length > 7) pick.splice(Math.floor(r() * pick.length), 1);
+    pick.sort(() => r() - 0.5);
+  }
+  const out = ['P', 'N'];
+  let heading = 0;
+  for (const [i, l] of pick.entries()) {
+    const list = l.recipe.split(' ').slice(2, -2);
+    const size = Math.max(2, Math.round((moves - out.length) / (pick.length - i)) - 1);
+    // From one breather to another.
+    const starts = list.map((m, k) => k).filter((k) => list[k] !== 'N' && list[k] !== 'V' && (!k || list[k - 1] === 'N' || list[k - 1] === 'V') && k + 2 <= list.length);
+    const from = starts.filter((k) => k + size <= list.length + 1);
+    const at = (from.length ? from : [starts[0] ?? 0])[Math.floor(r() * (from.length || 1))];
+    let end = Math.min(list.length, at + size);
+    while (end < list.length && list[end] !== 'N' && list[end] !== 'V' && end < at + size + 3) end++;
+    let part = list.slice(at, end);
+    const by = part.reduce((sum, m) => sum + [...m.matchAll(/([<>])(\d+)/g)].reduce((q, [, way, d]) => q + (way === '<' ? 1 : -1) * d, 0), 0);
+    if (by && Math.abs(heading + by) > Math.abs(heading - by)) part = part.map((m) => m.replace(/[<>()[\]lr]/g, (c) => mirrored[c]));
+    heading += Math.abs(heading + by) > Math.abs(heading - by) ? -by : by;
+    out.push(...part, 'N');
+  }
+  return out.concat('N').join(' ');
+}
+
+/** Falls a minute that a level should cost, from the first to the last. */
+const target = ([low, high], t) => 0.15 + (low + (high - low) * t) ** 1.7 * 4.6;
 
 const ease = (map, seeds, limit) => {
   let [falls, time] = [0, 0];
@@ -80,30 +99,41 @@ const ease = (map, seeds, limit) => {
   return Math.round((falls / time) * 6000) / 100; // falls a minute
 };
 
-function make({ place, slot, seed }) {
+function make({ place, slot, seed, fails = 0 }) {
   const world = PLACES[place];
   const long = slot[0] === 'm';
   const n = Number(slot.slice(1));
   const r = dice(seed * 1009 + place * 101 + n * 7 + (long ? 5000 : 0));
   const [low, high] = world.hard;
+  const plan = planOf(world.key);
+  const idea = long ? null : plan[n];
   let hard;
   let moves;
   if (long) {
-    const top = low + (high - low) * ((n + 1) / LONG);
+    const top = Math.max(0.2, low + (high - low) * (0.5 + 0.25 * n) - fails * 0.05);
     hard = [Math.round(Math.max(0, top - 0.4) * 100) / 100, Math.round(top * 100) / 100];
-    moves = 62 + n * 14;
+    moves = 62 + n * 6;
   } else {
-    hard = Math.round((low + (high - low) * (n / (SHORT - 1)) ** 0.85) * 100) / 100;
-    moves = 13 + Math.round((n / SHORT) * 9 + r() * 3);
+    hard = Math.round((low + (high - low) * (n / (SHORT - 1)) ** 0.85 + (r() - 0.5) * 0.24) * 100) / 100;
+    // Where nobody gets through, a little easier every time.
+    hard = Math.round(Math.max(0, Math.min(1, hard - (idea === 'finale' ? 0.12 : 0) - fails * 0.035)) * 100) / 100;
+    moves = (idea === 'finale' ? 21 : 13) + Math.round((n / SHORT) * 7 + r() * 2);
   }
-  let recipe = write(world.taste, moves, (t) => (long ? hard[0] + (hard[1] - hard[0]) * t : hard), r);
+  const known = plan.slice(0, -1).map((k, i) => made[world.key]?.[`s${i}`]).filter((l, i) => l?.idea === plan[i]);
+  // The second marathon goes its own way through the world, and leaves out what nobody gets through.
+  if (long && n) {
+    known.sort((a, b) => a.ease - b.ease);
+    known.length -= Math.min(4, 1 + fails);
+    known.sort((a, b) => a.ease - b.ease + (r() - 0.5) * 1.6);
+  }
+  let recipe = known.length > 7 && (long || idea === 'finale') ? stitch(known, !long, moves, r) : write(idea, plan, moves, (t) => (long ? hard[0] + (hard[1] - hard[0]) * t : hard), r);
   const id = `try-${seed}`;
   const limit = long ? 420 : 120;
   let map;
   let tune;
   let clean;
   // Where riders fall, an easier ramp takes the place of the one they missed.
-  for (let mend = 0; mend < (long ? 24 : 5); mend++) {
+  for (let mend = 0; mend < (long ? 24 : idea === 'finale' ? 9 : 6); mend++) {
     addLevels([{ id, recipe, hard, theme: 'saltwind', place: world.key }]);
     let best;
     try {
@@ -133,7 +163,10 @@ function make({ place, slot, seed }) {
     recipe = list.join(' ');
   }
   if (!clean.length || (long && clean[0].time < 100)) return null;
-  return { recipe, hard, tune: { ...tune, v: tune.v.map(Math.round) }, par: Math.round(clean[0].time * 100) / 100, top: Math.round(clean[0].game.top), ease: ease(map, long ? 3 : 6, limit * 1.5) };
+  // An idea that had to be mended away is no idea any more.
+  const own = idea && idea !== 'finale' && IDEAS[idea][1].join(' ').match(/[A-Z<>()[\]](?=\d|\s|$|[<>])/g)?.filter((c) => c !== 'N');
+  if (own?.length && recipe.split(' ').filter((m) => own.some((c) => m.includes(c) || ('<>()[]'.includes(c) && /[<>()[\]]/.test(m)))).length < 2) return null;
+  return { idea: idea ?? 'chapters', recipe, hard, tune: { ...tune, v: tune.v.map(Math.round) }, par: Math.round(clean[0].time * 100) / 100, top: Math.round(clean[0].game.top), ease: ease(map, long ? 3 : 6, limit * 1.5) };
 }
 
 if (process.argv[2] === '--worker') process.on('message', (job) => {
@@ -146,14 +179,15 @@ if (process.argv[2] === '--worker') process.on('message', (job) => {
 else {
   const args = process.argv.slice(2);
   const option = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : null);
-  const { made } = await import('../src/suitlevels.js');
   const until = Date.now() + Number(option('--time') ?? 1e6) * 1000;
   const jobs = [];
   PLACES.forEach((w, place) => {
     if (option('--only') && w.key !== option('--only')) return;
     made[w.key] ??= {};
-    for (const slot of [...Array.from({ length: SHORT }, (_, i) => `s${i}`), ...Array.from({ length: LONG }, (_, i) => `m${i}`)]) if (!made[w.key][slot]) jobs.push({ place, slot, seed: 1 + Math.floor(Math.random() * 1e5) });
+    for (const k of Object.keys(made[w.key])) if (Number(k.slice(1)) >= (k[0] === 's' ? SHORT : LONG)) delete made[w.key][k];
+    for (const slot of [...Array.from({ length: SHORT }, (_, i) => `s${i}`), ...Array.from({ length: LONG }, (_, i) => `m${i}`)]) if (!made[w.key][slot] || made[w.key][slot].idea !== (slot[0] === 'm' ? 'chapters' : planOf(w.key)[slot.slice(1)])) jobs.push({ place, slot, seed: 1 + Math.floor(Math.random() * 1e5) });
   });
+  if (option('--slot')) jobs.splice(0, jobs.length, ...jobs.filter((j) => option('--slot').split(',').includes(j.slot)));
   if (option('--kind')) jobs.splice(0, jobs.length, ...jobs.filter((j) => j.slot[0] === option('--kind')));
   jobs.sort((a, b) => (a.slot[0] === 'm') - (b.slot[0] === 'm') || Number(a.slot.slice(1)) - Number(b.slot.slice(1)));
   let [tries, got] = [0, 0];
@@ -168,14 +202,26 @@ else {
       if (job) worker.send(job);
       else done(worker.kill());
     };
-    worker.on('message', ({ job, made: level }) => {
+    worker.on('message', ({ job, made: found }) => {
+      let level = found;
       tries++;
+      // Short levels get a few tries, to come as near as they can to how hard they should be.
+      const place = PLACES[job.place];
+      const wanted = target(place.hard, Number(job.slot.slice(1)) / (SHORT - 1));
+      const off = (l) => Math.abs(Math.log((l.ease + 0.3) / (wanted + 0.3)));
+      if (level && job.best && off(job.best) < off(level)) level = job.best;
+      const tried = (job.tried ?? 0) + 1;
+      if (job.slot[0] === 's' && (level ?? job.best) && off(level ?? job.best) > 0.22 && tried < 7) {
+        jobs.unshift({ ...job, tried, best: level ?? job.best, seed: job.seed + 1 });
+        return next();
+      }
+      level ??= job.best;
       if (level) {
-        made[PLACES[job.place].key][job.slot] = level;
+        made[place.key][job.slot] = level;
         got++;
-        console.log(PLACES[job.place].key, job.slot, `${level.par}s`, 'falls a minute', level.ease);
+        console.log(place.key, job.slot, level.idea, `${level.par}s`, 'falls a minute', level.ease, 'wanted', wanted.toFixed(1), 'tries', tried);
         save();
-      } else jobs.push({ ...job, seed: job.seed + 1 });
+      } else jobs.push({ ...job, seed: job.seed + 1, fails: (job.fails ?? 0) + 1 }), console.log('  not', place.key, job.slot, `(${(job.fails ?? 0) + 1})`);
       next();
     });
     setTimeout(() => done(worker.kill()), until - Date.now() + 4000).unref();

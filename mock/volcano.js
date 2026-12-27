@@ -7,7 +7,7 @@ import { terrain } from './land.js';
 import { BEND, TRI, legs, load, rampMaterial, stoneMaterial } from './real.js';
 import { shapes, specks } from './worlds.js';
 
-const heat = { uHeat: { value: 0.4 }, uFlash: { value: 0 }, uPeak: { value: v(0, 1, -1) } };
+export const heat = { uHeat: { value: 0.4 }, uFlash: { value: 0 }, uPeak: { value: v(0, 1, -1) } };
 
 /** Night, lit from below: ash over the whole sky, glowing where the mountain is. */
 const ashSky = (linear) => new THREE.ShaderMaterial({
@@ -130,7 +130,7 @@ function plume(at, k, power) {
 }
 
 /** Forks of lightning in the ash. Each is a jagged line that flares up now and then. */
-function bolts(at, k) {
+export function bolts(at, k) {
   const r = dice(77);
   const p = [];
   const id = [];
@@ -165,7 +165,7 @@ function bolts(at, k) {
 }
 
 /** Where mountains stand in view the most, each next one for the stretches that see none yet. */
-function inSight(way, k, count) {
+export function inSight(way, k, count, matters = () => 1) {
   const looks = Array.from({ length: Math.ceil(way.length / 1500) }, (_, i) => way.at(i * 1500));
   const seen = looks.map(() => 0);
   const out = [];
@@ -183,7 +183,7 @@ function inSight(way, k, count) {
         const d = Math.hypot(x, z);
         return clamp(1.6 - Math.acos(clamp((x * s.ahead.x + z * s.ahead.z) / d, -1, 1)) / 0.36) * clamp(1.5 - d / 160000, 0.15, 1);
       });
-      const sum = sees.reduce((t, x, i) => t + Math.max(0, x - seen[i]), 0);
+      const sum = sees.reduce((t, x, i) => t + Math.max(0, x - seen[i]) * matters(i / looks.length), 0);
       if (sum > most) [best, most, by] = [at, sum, sees];
     }
     if (!best) break;
@@ -193,7 +193,7 @@ function inSight(way, k, count) {
   return out.length ? out : [way.at(way.length).p.clone().addScaledVector(way.at(way.length).ahead, 60000)];
 }
 
-function helicopter(material) {
+export function helicopter(material) {
   const G = shapes();
   const soup = new Soup(1e9);
   const [HULL, DARK] = ['#d8dce0', '#30343a'];

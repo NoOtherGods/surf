@@ -61,12 +61,12 @@ vec3 laid(vec3 c,vec3 b,float k){ // warm paint in the light strokes, cool in th
   float l=(b.r-.5)*2.,h=(b.g-.5)*2.;c*=1.+l*k;c=mix(c,c*vec3(1.16,1.,.80),clamp(h*k*1.6,0.,1.));return mix(c,c*vec3(.80,.94,1.24),clamp(-h*k*1.6,0.,1.));}`;
 
 /** Paint over a colour per vertex. tint.a as in kit.js: above 0.9 it shines; 0.2 is masonry. */
-export function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, ...rest } = {}) {
+export function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, head = '', more = '', ...rest } = {}) {
   return dress(new THREE.MeshLambertMaterial(rest), {
     key: `${key}${size}${amount}${rim}`,
     vertex: 'attribute vec4 tint;varying vec4 vT;',
     move: 'vT=tint;',
-    head: `varying vec4 vT;${BRUSH}vec3 bs;`,
+    head: `varying vec4 vT;${BRUSH}${head}vec3 bs;`,
     uniforms: { tB: { value: strokes() } },
     body: `vec3 bn=normalize(vWN);bs=brushAt(vW,bn,${size.toFixed(1)});
       float leafy=step(.35,vT.a)*step(vT.a,.5);if(leafy>.5){ // leaves: dabs of paint, thinning out at the edge
@@ -78,7 +78,7 @@ export function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5,
         vec2 f=abs(fract(q)-.5);float px=max(fwidth(q.x),fwidth(q.y));float j=max(smoothstep(.465,.49,f.x),smoothstep(.43,.48,f.y))*(1.-smoothstep(.1,.35,px));
         c*=(.86+.28*hash1(floor(q)))*(1.-.42*j);}
       c=laid(laid(c,big,${(amount * 0.8).toFixed(2)}),bs,${amount.toFixed(2)}+.45*leafy);
-      light+=c*shine*1.25;diffuseColor.rgb=c*(1.-shine);`,
+      ${more}light+=c*shine*1.25;diffuseColor.rgb=c*(1.-shine);`,
     normal: `normal=normalize(normal+(viewMatrix*vec4((bs.rbg-.5)*(.55+1.3*leafy),0.)).xyz);`,
     glow: `float edge=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.5);float to=pow(max(0.,dot(normalize(vW-cameraPosition),uSun)),2.);outgoingLight+=pow(uNear,vec3(2.2))*edge*(.12+to)*${rim.toFixed(2)}*(1.-step(.9,vT.a));`,
   });
@@ -129,9 +129,9 @@ export const paintedSky = (w) => {
   });
 };
 
-export const brushRamps = (look) => paintedRamps(look, 640, {
-  key: 'brush', head: BRUSH, uniforms: { tB: { value: strokes() } },
-  body: `if(q<1.5){vec2 bu=hop>.5?vW.xz/520.:vec2(vR.x/980.,vR.y*1.1);vec3 b=texture2D(tB,bu).rgb,b1=texture2D(tB,bu*.27+.4).rgb;c=laid(laid(c,b1,.30),b,.34);light*=.75+.5*b.r;}else c=laid(c,brushAt(vW,normalize(vWN),700.),.4);`,
+export const brushRamps = (look, more = { head: '', body: '' }) => paintedRamps(look, 640, {
+  key: `brush${more.key ?? ''}`, head: BRUSH + more.head, uniforms: { tB: { value: strokes() } },
+  body: `if(q<1.5){vec2 bu=hop>.5?vW.xz/520.:vec2(vR.x/980.,vR.y*1.1);vec3 b=texture2D(tB,bu).rgb,b1=texture2D(tB,bu*.27+.4).rgb;c=laid(laid(c,b1,.30),b,.34);light*=.75+.5*b.r;}else c=laid(c,brushAt(vW,normalize(vWN),700.),.4);${more.body}`,
 });
 
 // --- Shapes ------------------------------------------------------------------------

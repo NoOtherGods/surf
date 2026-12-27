@@ -9,12 +9,14 @@ import { View } from './view.js';
 import { minimal } from './worlds.js';
 import { ruins, saltwind } from './real.js';
 import { isles, moonwood } from './paint.js';
-import { whales } from './whales.js';
 import { festival } from './festival.js';
+import { rockets } from './rockets.js';
+import { kingdom } from './kingdom.js';
+import { storm } from './storm.js';
 import { volcano } from './volcano.js';
 import { PLACES, SUITS, SUIT_LEVELS } from '../src/suits.js';
 
-const LOOKS = { ...minimal, saltwind, ruins, isles, moonwood, whales, festival, volcano };
+const LOOKS = { ...minimal, saltwind, ruins, isles, moonwood, festival, volcano, rockets, kingdom, storm };
 const LEVELS = SUIT_LEVELS;
 const byId = new Map(LEVELS.map((l) => [l.id, l]));
 
@@ -121,7 +123,7 @@ function menu() {
   // Every world opens where you left it: at the first level you haven't finished.
   const enter = (key) => choose((inside(key).find((l) => !best[l.id]) ?? inside(key)[0])?.id);
   $('name').textContent = level.name;
-  $('about').textContent = `${level.marathon ? 'Marathon' : `Level ${level.n}`}, about ${long(level.par)}${best[level.id] ? `. Your best is ${clock(best[level.id])}` : ''}`;
+  $('about').textContent = `${level.about}\n${level.marathon ? 'Marathon' : `Level ${level.n}`}, about ${long(level.par)}${best[level.id] ? `. Your best is ${clock(best[level.id])}` : ''}`;
   $('suits').replaceChildren(...SUITS.map((s) => button(s.name, s === suit, () => s !== suit && enter(s.places[0].key))));
   $('worlds').replaceChildren(...suit.places.map((p) => {
     const all = inside(p.key);

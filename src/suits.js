@@ -1,53 +1,59 @@
 // The suits: one for every art style, each with its own worlds. Every world has
 // short levels, easiest first, and marathons that get harder on the way.
 import { addLevels } from './levels.js';
+import { IDEAS } from './ideas.js';
 import { made } from './suitlevels.js';
 
-export const SHORT = 24; // levels in a world
-export const LONG = 3; // and marathons
+export const SHORT = 14; // levels in a world
+export const LONG = 2; // and marathons
 
-// key: names saved times. hard: from its first level to its last. taste: how
-// often each kind of ramp comes up (see levels.js).
+// key: names saved times. hard: from its first level to its last. What the
+// levels are about is in ideas.js.
 export const SUITS = [
   { key: 'minimal', name: 'Minimal', about: 'Clean shapes, strong colour', places: [
-    { key: 'arc', name: 'Arcadia', look: 'arcadia', hard: [0, 0.75], taste: { N: 6, V: 2, '<': 3, T: 1, '[': 2, H: 1, S: 1, W: 1 },
-      words: ['First steps', 'White noon', 'Long shadow', 'Open door', 'Paper birds', 'Blue hour', 'Stairwell', 'Half arch', 'Clear air', 'Cornice', 'Drift', 'Cloud line', 'Plumb', 'Quiet hall', 'High window', 'Two circles', 'Keystone', 'Leap year', 'Empty plinth', 'Tall order', 'Broken ring', 'Thin air', 'Vertigo', 'Last light'], long: ['The long walk', 'Above it all', 'Arcadia, whole'] },
-    { key: 'neo', name: 'Nightline', look: 'nightline', hard: [0.08, 0.85], taste: { N: 5, B: 3, V: 1.5, '<': 3, T: 1.5, F: 1.5, H: 1, M: 1 },
-      words: ['Warm up', 'Green wave', 'Late bus', 'Rooftop', 'Side street', 'Coin laundry', 'Neon sign', 'Skybridge', 'Fire escape', 'Payphone', 'Overtime', 'Billboard', 'Low signal', 'Night shift', 'Freight lift', 'Static', 'Toll road', 'Black ice', 'Red eye', 'No exit', 'Third rail', 'Blackout', 'Terminal', 'Dead of night'], long: ['Dusk to dawn', 'City limits', 'The whole line'] },
-    { key: 'emb', name: 'Ember', look: 'ember', hard: [0.15, 0.95], taste: { N: 5, D: 1.5, V: 2, '<': 3, W: 1.5, '[': 1.5, B: 1.5, H: 1 },
-      words: ['Tinder', 'Red dust', 'Dry river', 'Switchback', 'Hot wind', 'Mesa', 'Hoodoo', 'Rim road', 'Rattler', 'Sunstroke', 'Coal seam', 'Arroyo', 'Blister', 'Narrows', 'Firebreak', 'Slot canyon', 'Dust devil', 'Buzzard', 'Scorch', 'Flashpoint', 'Kiln', 'Magma', 'Split moon', 'Burn out'], long: ['Badlands', 'Hundred degrees', 'To the moon'] },
-    { key: 'wha', name: 'Whale Sky', look: 'whales', hard: [0.02, 0.8], taste: { N: 6, V: 1.5, '<': 4, T: 1, '[': 1, H: 1, S: 1, W: 1 },
-      words: ['First breath', 'Calf', 'Pale harbour', 'Slow song', 'Slipstream', 'Mooring', 'White back', 'Drifter', 'Blowhole', 'Deep call', 'Long tail', 'Pod', 'Plankton', 'Fluke', 'Sounding', 'Barnacle', 'Undertow', 'Crossing', 'Old bull', 'Echo', 'Leviathan', 'Breach', 'Whalefall', 'Last song'], long: ['Migration', 'Follow the pod', 'The great swim'] },
+    { key: 'arc', name: 'Arcadia', look: 'arcadia', hard: [0, 0.75],
+      words: ['First steps', 'White noon', 'Open door', 'Blue hour', 'Half arch', 'Clear air', 'Drift', 'Plumb', 'High window', 'Keystone', 'Empty plinth', 'Broken ring', 'Vertigo', 'Last light'], long: ['The long walk', 'Above it all'] },
+    { key: 'neo', name: 'Nightline', look: 'nightline', hard: [0.08, 0.85],
+      words: ['Warm up', 'Green wave', 'Rooftop', 'Coin laundry', 'Skybridge', 'Fire escape', 'Overtime', 'Low signal', 'Freight lift', 'Toll road', 'Red eye', 'Third rail', 'Terminal', 'Dead of night'], long: ['Dusk to dawn', 'City limits'] },
+    { key: 'emb', name: 'Ember', look: 'ember', hard: [0.15, 0.95],
+      words: ['Tinder', 'Red dust', 'Switchback', 'Mesa', 'Rim road', 'Rattler', 'Coal seam', 'Blister', 'Firebreak', 'Dust devil', 'Scorch', 'Kiln', 'Split moon', 'Burn out'], long: ['Badlands', 'Hundred degrees'] },
+    { key: 'roc', name: 'Rocket Coast', look: 'rockets', hard: [0.05, 0.9],
+      words: ['Fuel up', 'Gantry', 'Two towers', 'Tank farm', 'Orbit', 'Stage one', 'Umbilical', 'Main engine', 'Downrange', 'Re-entry', 'Splashdown', 'Max Q', 'Go for launch', 'Liftoff'], long: ['Countdown', 'Moonshot'] },
   ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [
-    { key: 'sky', name: 'Golden Isles', look: 'isles', hard: [0.02, 0.8], taste: { N: 6, V: 2, '<': 3.5, T: 1.5, '[': 1, H: 1.5, S: 1, B: 1 },
-      words: ['Honey', 'Morning wash', 'Kite string', 'Orchard', 'Gilded', 'Windmill', 'Tall grass', 'Cloud harbour', 'Amber', 'Loose canvas', 'Skylark', 'Terrace', 'Sun shower', 'Hanging garden', 'Old brass', 'Swallowtail', 'Thunderhead', 'Goldleaf', 'Balloonist', 'Updraft', 'Crow road', 'High summer', 'Storm glass', 'Evening gold'], long: ['A day out', 'Isle to isle', 'The golden road'] },
-    { key: 'moon', name: 'Moonwood', look: 'moonwood', hard: [0.1, 0.9], taste: { N: 5, V: 2, '<': 3, W: 1.5, F: 1, H: 2, S: 1, M: 1 },
-      words: ['Lantern', 'Blue moss', 'Hush', 'Firefly', 'Night garden', 'Owl post', 'Deep green', 'Glow worm', 'Mill pond', 'Fern gully', 'Foxglove', 'Silver birch', 'Will-o-wisp', 'Hollow oak', 'Moth', 'Toadstool', 'Nightjar', 'Briar', 'Old growth', 'Moonset', 'Black water', 'Thorn', 'Wild hunt', 'Witching hour'], long: ['Midsummer night', 'Under the leaves', 'Till morning'] },
-    { key: 'fes', name: 'Lantern Festival', look: 'festival', hard: [0.06, 0.85], taste: { N: 5, V: 2, '<': 3.5, T: 1, '[': 1.5, H: 2, S: 1.5, F: 1 },
-      words: ['Paper light', 'First drum', 'Tea house', 'River gate', 'Red bridge', 'Night market', 'Sparkler', 'Wishing tree', 'Silk road', 'Bamboo', 'Ferryman', 'Masks', 'Steamed buns', 'Pagoda', 'Gong', 'Rooftops', 'Dragon dance', 'Koi', 'Long table', 'Firecracker', 'Nine tiers', 'Stray spark', 'Crescendo', 'Grand finale'], long: ['Up the river', 'A thousand lanterns', 'Year of the dragon'] },
+    { key: 'sky', name: 'Golden Isles', look: 'isles', hard: [0.02, 0.8],
+      words: ['Honey', 'Morning wash', 'Orchard', 'Windmill', 'Cloud harbour', 'Amber', 'Skylark', 'Sun shower', 'Old brass', 'Thunderhead', 'Balloonist', 'Crow road', 'Storm glass', 'Evening gold'], long: ['A day out', 'Isle to isle'] },
+    { key: 'moon', name: 'Moonwood', look: 'moonwood', hard: [0.1, 0.9],
+      words: ['Lantern', 'Blue moss', 'Firefly', 'Owl post', 'Glow worm', 'Mill pond', 'Foxglove', 'Will-o-wisp', 'Moth', 'Nightjar', 'Old growth', 'Black water', 'Wild hunt', 'Witching hour'], long: ['Midsummer night', 'Under the leaves'] },
+    { key: 'fes', name: 'Lantern Festival', look: 'festival', hard: [0.06, 0.85],
+      words: ['Paper light', 'First drum', 'River gate', 'Night market', 'Wishing tree', 'Silk road', 'Ferryman', 'Steamed buns', 'Gong', 'Dragon dance', 'Long table', 'Nine tiers', 'Crescendo', 'Grand finale'], long: ['Up the river', 'A thousand lanterns'] },
+    { key: 'kin', name: 'Sunken Kingdom', look: 'kingdom', hard: [0.08, 0.9],
+      words: ['Shallows', 'Pearl diver', 'Coral gate', 'Bubbles', 'Turtle road', 'Drowned stairs', 'Current', 'Nautilus', 'Sea glass', 'Mermaid lane', 'Angler', 'The trench', 'Pressure', 'Throne of tides'], long: ['Down to the palace', 'The long dive'] },
   ] },
   { key: 'realistic', name: 'Realistic', about: 'Real rock, real sea, real sky', places: [
-    { key: 'sal', name: 'Saltwind', look: 'saltwind', hard: [0.05, 0.9], taste: { N: 6, W: 1, V: 1.5, '<': 3, T: 1.5, '[': 1.5, H: 1, F: 1 },
-      words: ['Calm sea', 'Shoreline', 'Slipway', 'White cliffs', 'Tide pool', 'Gannet', 'Sea wall', 'Breakwater', 'Salt spray', 'Headland', 'Kelp', 'Swell', 'Crosswind', 'Sea stack', 'Cormorant', 'Rip', 'Squall', 'Undercliff', 'Landslip', 'Full sail', 'Spring tide', 'Storm surge', 'Gale nine', 'Lands end'], long: ['Coast road', 'Lighthouse run', 'The whole shore'] },
-    { key: 'old', name: 'Old Arcadia', look: 'ruins', hard: [0.12, 0.95], taste: { N: 5, V: 1.5, '<': 3, '[': 2, H: 1.5, S: 1.5, W: 1, D: 1 },
-      words: ['Warm stone', 'Aqueduct', 'Moss', 'Cistern', 'Broken road', 'Watchtower', 'Threshold', 'Fallen column', 'Goat path', 'Cloister', 'Vesper', 'Ivy', 'Bell tower', 'Gatehouse', 'Sundial', 'Rampart', 'Crypt', 'Lintel', 'Parapet', 'Siege', 'Buttress', 'Colossus', 'Sack of the city', 'Last stand'], long: ['Pilgrimage', 'Empire road', 'Fall of Arcadia'] },
-    { key: 'vol', name: 'Volcano Night', look: 'volcano', hard: [0.15, 0.95], taste: { N: 5, D: 1.5, V: 1.5, '<': 3, W: 1.5, '[': 1.5, B: 1, H: 1 },
-      words: ['Tremor', 'Base camp', 'Ash fall', 'Black sand', 'Fumarole', 'Obsidian', 'Red river', 'Lava tube', 'Seismograph', 'Sulphur', 'Crater rim', 'Basalt', 'Heat haze', 'Evacuation', 'Cinder cone', 'Vent', 'Lightning rod', 'Caldera', 'Pumice', 'Hot zone', 'Fault line', 'Pyroclast', 'Eruption', 'Ground zero'], long: ['Ring of fire', 'Night shift at the crater', 'Out before dawn'] },
+    { key: 'sal', name: 'Saltwind', look: 'saltwind', hard: [0.05, 0.9],
+      words: ['Calm sea', 'Shoreline', 'White cliffs', 'Gannet', 'Breakwater', 'Salt spray', 'Kelp', 'Crosswind', 'Cormorant', 'Squall', 'Landslip', 'Spring tide', 'Gale nine', 'Lands end'], long: ['Coast road', 'Lighthouse run'] },
+    { key: 'old', name: 'Old Arcadia', look: 'ruins', hard: [0.12, 0.95],
+      words: ['Warm stone', 'Aqueduct', 'Cistern', 'Watchtower', 'Fallen column', 'Goat path', 'Vesper', 'Bell tower', 'Sundial', 'Crypt', 'Parapet', 'Buttress', 'Sack of the city', 'Last stand'], long: ['Pilgrimage', 'Empire road'] },
+    { key: 'vol', name: 'Volcano Night', look: 'volcano', hard: [0.15, 0.95],
+      words: ['Tremor', 'Base camp', 'Black sand', 'Obsidian', 'Lava tube', 'Seismograph', 'Crater rim', 'Heat haze', 'Cinder cone', 'Lightning rod', 'Pumice', 'Fault line', 'Eruption', 'Ground zero'], long: ['Ring of fire', 'Night shift at the crater'] },
+    { key: 'sto', name: 'Storm Plains', look: 'storm', hard: [0.12, 0.95],
+      words: ['Wind chime', 'Wheat', 'Gust front', 'Crossroads', 'Open range', 'Hail', 'Barn dance', 'Weather vane', 'Siren', 'Supercell', 'Power lines', 'Funnel', 'Debris', 'Eye of the storm'], long: ['Storm chasers', 'Tornado alley'] },
   ] },
 ];
 
 export const PLACES = SUITS.flatMap((s) => s.places);
 
-/** A world's levels: the short ones by how often a human-like rider falls, then the marathons. */
+/** A world's levels: by how often a human-like rider falls, with the finale last, then the marathons. */
 export function levelsOf(place) {
   const all = Object.entries(made[place.key] ?? {});
-  const pick = (kind) => all.filter(([slot]) => slot[0] === kind);
-  // The slot sets the plan and the measured falls correct it.
-  const short = pick('s').map(([slot, l]) => ({ ...l, slot, order: l.hard * 6 + l.ease })).sort((a, b) => a.order - b.order);
-  const long = pick('m').map(([slot, l]) => ({ ...l, slot, marathon: true })).sort((a, b) => a.hard[1] - b.hard[1]);
+  const pick = (kind) => all.filter(([slot]) => slot[0] === kind).map(([slot, l]) => ({ ...l, slot }));
+  const last = (l) => (l.idea === 'finale' ? 99 : 0);
+  const short = pick('s').sort((a, b) => a.ease + last(a) - b.ease - last(b));
+  const long = pick('m').map((l) => ({ ...l, marathon: true })).sort((a, b) => a.hard[1] - b.hard[1]);
   return [...short, ...long].map((l, i) => ({
     ...l, id: `${place.key}-${l.slot}`, place: place.key, theme: 'saltwind', n: i + 1,
+    about: l.marathon ? 'Every idea of this world, one chapter after another' : IDEAS[l.idea]?.[0],
     name: l.marathon ? place.long[i - short.length] : place.words[i],
   }));
 }

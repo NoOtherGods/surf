@@ -1,0 +1,58 @@
+// What makes each level its own: one idea, taught, repeated and then pushed.
+// about: what the menu says. cells: ways to play it, easiest first, written like
+// the recipes in levels.js.
+export const IDEAS = {
+  ridges: ['Ridges you can ride on either side', ['N', 'N V', 'N N', 'lN rN']],
+  curves: ['Long banked curves that turn for you', ['<90', '>90 N', '<110 >80', '>120 <70']],
+  tunnels: ['Valleys with a wall on both sides', ['V', 'V N V', 'V V', 'V >60 V']],
+  boost: ['Striped ramps that shove you forward', ['B N', 'B V N', 'B >80 N', 'B N B']],
+  twins: ['Two ridges side by side, pick one', ['T', 'T N', 'T T', 'lT rT']],
+  zigzag: ['Left, right, left: every ramp is off to one side', ['lN rN', 'rN lN', 'lN rN lN', 'rN lN rN lN']],
+  snake: ['Curve into curve with nothing in between', ['<60 >60', '>70 <70 >50', '<80 >90 <60', '>60 <60 >60 <60']],
+  walls: ['One-sided walls, back and forth', ['[ N ]', '[ ]', '] [', '[ ] [ ]']],
+  hops: ['Rows of blocks that jump for you, you aim', ['H3', 'H3 V', 'H4', 'H5 N']],
+  forks: ['Wide and slow, or slim and fast', ['F N', 'F V', 'lF rF', 'F N F']],
+  steps: ['Short steps that climb: leave them high', ['S hS', 'hS lS', 'S hS lS rS', 'hS rS lS']],
+  spiral: ['A full turn on one bank', ['(360 N', 'V )360', '(360 V', ')360 N']],
+  horseshoe: ['Half circles that send you back the way you came', ['<180', 'N >180', '<160 >160', '>190 N']],
+  drops: ['Big drops: leave straight, land soft', ['D N', 'D V', 'N D', 'D D']],
+  bends: ['The next ramp is round the corner: turn in the air', ['N<20 N>20', 'N>20 V N<20', 'N<25 N>25', 'N<25 N<20 N>25']],
+  needles: ['Ridges that narrow to a point', ['W N', 'lW rN', 'W V W', 'lW rW']],
+  movers: ['Ramps that slide: aim for where they will be', ['M N', 'M V M', 'lM rN', 'lM rM']],
+  hopbend: ['Blocks that go round a corner', ['H4<40', 'H4>45 N', 'H5<50', 'H4>50 V H4<50']],
+  wallbank: ['Off a wall and straight into a curve', ['[ <90 ]', '] >90 [', '[ <70 ] >70', '] <100 [']],
+  flights: ['Long flights: speed first, height second', ['fN N', 'fN V', 'fN fN', 'fN lN fN']],
+  helix: ['Down one spiral, then the other way round', ['(360 V )360', ')360 N (360']],
+  slingshot: ['Boosted straight off a cliff', ['B D N', 'B fN', 'B D V', 'B fN D']],
+  landings: ['Drop, then climb straight back up', ['D S hS', 'D hS lS', 'D S hS rS']],
+  alley: ['Twin ridges between one-sided walls', ['T [', '[ T ]', '] T [ T']],
+  eye: ['Needles on the way in and out of every curve', ['W <90 N', 'lW >100 rW', 'W <120 W']],
+  livehops: ['Blocks, and one of them moves', ['mH4', 'mH4 N mH4', 'mH5', 'mH4>40']],
+  dance: ['Sliding ramps on both sides in turn', ['lM rM', 'M<15 M', 'rM lN rM', 'lM rM lM']],
+  cliffs: ['Drops onto one-sided walls', ['D [', 'D ] V', 'D [ D ]']],
+  gulf: ['Long flights onto needles', ['fN W', 'fW N', 'fN lW rN', 'fW fN']],
+  split: ['A fork at the end of every curve', ['<90 F', '>120 lF N', '<110 rF >90 F']],
+  whirl: ['Hop, then take the spiral', ['H4 V (360', 'H4 N )360']],
+  norest: ['Not a single plain ridge', ['[ ] >80 V', 'T <90 [ ]', 'V W >100 F', 'B <90 T ]']],
+  crossfire: ['Sides, bends and slides all at once', ['lN M<15 rN', 'rW N>25 lM', 'lN N<25 rM']],
+  staircase: ['Hop, step, hop, step', ['H3 N S hS', 'H4 N hS lS', 'mH4 V hS rS']],
+  freefall: ['Drop after drop after drop', ['D V D', 'D D N', 'D lN D rN D']],
+  finale: ['Everything this world taught you, one after the other', []],
+};
+
+// Each world in its own order. The last one always takes from all the others.
+export const PLAN = {
+  arc: 'ridges curves zigzag twins walls hops steps horseshoe bends wallbank spiral alley hopbend finale',
+  neo: 'boost curves forks tunnels snake hops needles movers slingshot split hopbend dance norest finale',
+  emb: 'tunnels snake drops walls needles hops flights landings wallbank eye cliffs livehops freefall finale',
+  roc: 'boost ridges twins drops horseshoe forks hops slingshot flights helix landings gulf livehops finale',
+  sky: 'curves ridges snake zigzag hops twins forks steps spiral flights bends staircase whirl finale',
+  moon: 'tunnels zigzag curves hops walls forks movers bends horseshoe hopbend needles whirl crossfire finale',
+  fes: 'ridges boost tunnels steps snake twins hops spiral wallbank movers staircase split dance finale',
+  kin: 'curves tunnels walls hops horseshoe steps movers spiral bends alley livehops helix crossfire finale',
+  sal: 'ridges zigzag flights boost forks horseshoe needles hops bends eye gulf movers norest finale',
+  old: 'twins walls steps curves hops needles landings split alley spiral cliffs staircase crossfire finale',
+  vol: 'snake drops boost needles tunnels slingshot hops cliffs flights livehops eye freefall gulf finale',
+  sto: 'zigzag tunnels boost bends flights drops snake movers forks slingshot gulf dance norest finale',
+};
+export const planOf = (key) => PLAN[key].split(' ');
