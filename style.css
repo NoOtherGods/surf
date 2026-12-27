@@ -154,8 +154,8 @@ fieldset .tabs+p{min-height:20px}
 #result>*{grid-column:2/4}
 #result #case{grid-column:1;grid-row:1/span 11;width:min(280px,38vw);align-self:start;margin:0 8px 16px 0}
 #result .main{position:sticky;bottom:0;z-index:1;margin:8px 0 0;box-shadow:0 0 0 8px var(--paper)}
-#result #again{background:var(--paper)}
 #result #next{grid-column:2}
 #result #next:not([hidden])+#again{grid-column:3}
+#result #next:not([hidden])+#again,#result #again{background:var(--paper)}
 #result .pair{margin-bottom:12px}
 }
