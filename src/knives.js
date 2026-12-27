@@ -169,6 +169,8 @@ const MAKE = {
     safe.position.x = 0.62;
     bite.position.x = -0.62;
     g.add(flips, safe, bite);
+    // Blade and handles grow together, so that it still folds shut.
+    g.traverse((o) => o.geometry?.scale(1, 1.08, 1));
     return { edges: [edge], flips, bite, trick: 'flip', sized: true };
   },
 
@@ -187,7 +189,7 @@ const MAKE = {
     const back = along([[446, 14], [560, 26], [660, 68], [738, 142], [778, 208], [792, 256]]);
     const belly = along([[430, 162], [500, 140], [565, 130], [650, 146], [728, 192], [792, 256]]);
     const edge = solid(blade((t) => {
-      const grow = mix(1.1, 1.5, t ** 0.7);
+      const grow = mix(1.1, 1.65, t ** 0.7);
       return { spine: back(t).map((c) => c * grow), edge: belly(t).map((c) => c * grow) };
     }, { rows: 90, thick: 0.3, bevel: 0.62, swedge: 0.27, clip: 0.06, ground: 0.03, point: 0.4 }), p.steel);
     const slim = (points, fat) => points.map((q) => at(q, fat));
@@ -210,7 +212,7 @@ const MAKE = {
       return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
     }));
     g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
-    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
+    return { edges: [edge], pivot: middle, trick: 'swing', sized: true, lean: 0.5 };
   },
 
   bayonet(g, p) {
@@ -272,7 +274,7 @@ const MAKE = {
     g.add(edge, solid([slab(base, 0.66, 0, 0.12), band(-8.5, 0.9, 0.5, 0.4)], p.grip));
     const stripes = Array.from({ length: 10 }, (_, i) => band(-0.72 - i * 0.78, i % 2 ? 0.96 : 1.02, i % 2 ? 0.46 : 0.5, 0.8));
     g.add(solid(stripes.filter((_, i) => i % 2), p.cord), solid(stripes.filter((_, i) => i % 2 === 0), p.cream));
-    return { edges: [edge], trick: 'toss' };
+    return { edges: [edge], trick: 'toss', lean: 0.22 };
   },
 
   // Original: shards of light that hang in the air above the handle.
@@ -320,7 +322,7 @@ function enlarge(knife, group) {
       const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
       const k = ease01((y + 0.9) / 1.3);
       const butt = ease01((-7.2 - y) / 0.9);
-      at.setXYZ(i, x * (1 + 0.36 * k + 0.2 * butt), y > 0 ? y * 1.3 : y - 0.9 * butt, z * (1 + 0.3 * k + 0.15 * butt));
+      at.setXYZ(i, x * (1 + 0.36 * k + 0.2 * butt), y > 0 ? y * 1.46 : y - 0.9 * butt, z * (1 + 0.3 * k + 0.15 * butt));
     }
     o.geometry.computeVertexNormals();
   });
