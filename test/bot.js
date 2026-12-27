@@ -51,7 +51,7 @@ export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90,
 export const STEADY = { delay: 0, aim: 0, height: 0, timing: 0, slip: 0, misread: 0, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
 export const HUMAN = { delay: 0.2, aim: 0.02, height: 0.12, timing: 0.07, slip: 3, misread: 40, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
 
-const RIDES = ['ridge', 'lanes', 'valley', 'slab', 'curve'];
+const RIDES = ['ridge', 'lanes', 'valley', 'slab', 'curve', 'hops'];
 const SLOPE = Math.tan((52 * Math.PI) / 180);
 
 /** The lines there are along a ramp: how far to the right of the path, and which way its face rises. */
@@ -59,6 +59,11 @@ function linesOf(piece) {
   const off = piece.off ?? 0;
   const half = (t, k) => ((piece.face ?? 0) * (piece.slim === k ? 0.6 : 1) * (1 - (1 - (piece.taper ?? 1)) * t)) / SLOPE;
   if (piece.type === 'curve') return [{ x: () => 0, rises: Math.sign(piece.turn) }];
+  if (piece.type === 'hops') {
+    // The block at that place, or the next one from a gap.
+    const block = (t) => piece.blocks.find((b) => b.to >= t * piece.len) ?? piece.blocks.at(-1);
+    return [{ x: (t) => block(t).x, rises: 0, block }];
+  }
   if (piece.type === 'slab') return [{ x: () => off, rises: piece.side }];
   if (piece.type === 'valley') return [-1, 1].map((side) => ({ x: () => off + (side * half(0)) / 2, rises: side }));
   return (piece.lanes ?? [0]).flatMap((lane, k) => [-1, 1].map((side) => ({ x: (t) => off + lane + (side * half(t, k)) / 2, rises: -side })));
@@ -67,9 +72,9 @@ function linesOf(piece) {
 /**
  * The same kind of player on the campaign. It rides the middle of each ramp,
  * climbs before the end, works out where its flight comes down and steers there.
- * picky: prefers one side when both are about as good, so that seeds differ.
+ * enough: gives up after this many falls. picky: prefers one side when both are about as good, so that seeds differ.
  */
-export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = true, watch } = {}) {
+export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.42, picky = 0, log, rescue = true, watch, enough = Infinity } = {}) {
   const { path, pieces } = map;
   const game = new Game(map, (e, d) => log?.(e, d, game));
   game.wantRescue = rescue;
@@ -85,6 +90,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
     return { first, last, from: path[first - 1].at, to: path[last].at };
   });
   const lines = pieces.map((p) => (RIDES.includes(p.type) ? linesOf(p) : null));
+  const tops = pieces.map((_, k) => path[spans[k].first - 1].p[1]);
   const chosen = [];
   const right = (yaw) => [Math.cos(yaw), 0, -Math.sin(yaw)];
   /** A point of the course by distance, with the height of the middle of the face. */
@@ -118,9 +124,18 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
         const t = (d - at) / speed;
         const y = pos[1] + vel[1] * t - 400 * t * t;
         const q = along(d, i);
+        if (pieces[k].type === 'hops') {
+          const block = lines[k][0].block((d - spans[k].from) / pieces[k].len);
+          if (spans[k].from + block.from > d || y > tops[k] - block.down) continue;
+          return { k, at: d, t, i: q.i, block };
+        }
         if (last || y <= q.p[1] - 20 - dipOf(pieces[k], d - spans[k].from)) return { k, at: d, t, i: q.i };
       }
       if (last) return { k, at: spans[k].to - 200, t: 1, i };
+      // Only just too high: the top of the face near its end will do.
+      const d = spans[k].to - speed * 0.12;
+      const t = (d - at) / speed;
+      if (pieces[k].face && t > 0 && pos[1] + vel[1] * t - 400 * t * t <= along(d, i).p[1] + pieces[k].face * 0.25) return { k, at: d, t, i: along(d, i).i };
     }
   };
 
@@ -136,7 +151,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
   let falls = 0;
   game.launch();
   let restarts = 0; // falls before the first ramp, which start the run afresh
-  for (let n = 0; n < limit / TICK && game.state !== 'finished'; n++) {
+  for (let n = 0; n < limit / TICK && game.state !== 'finished' && game.falls < enough; n++) {
     if (game.state === 'ready') {
       restarts++;
       falls = -1;
@@ -157,6 +172,8 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
         vel: [vel[0] * c + vel[2] * si, vel[1] - g * late, vel[2] * c - vel[0] * si],
         pos: [pos[0] + (vel[0] * half[0] + vel[2] * half[1]) * late, pos[1] + vel[1] * late - (g * late * late) / 2, pos[2] + (vel[2] * half[0] - vel[0] * half[1]) * late],
       };
+      // Bounces come like clockwork, so nobody waits to see one.
+      if (game.hopping) [me.pos[1], me.vel[1]] = [game.pos[1], game.vel[1]];
       me.speed = Math.hypot(me.vel[0], me.vel[2]);
     }
     const near = map.nearest(me.pos);
@@ -223,7 +240,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       // Near the front of a ramp, keep a little wide of its tip.
       const wide = 80 * (line?.rises ?? 0) * Math.max(0, 1 - (land.at - spans[land.k].from) / 900);
       let target = add(q.p, right(q.yaw), miss * Math.min(1, land.t) - wide);
-      const mover = pieces[land.k].moves && map.moverAt(along(land.at, land.i).p, 500);
+      const mover = (pieces[land.k].moves || land.block?.sways) && map.moverAt(along(land.at, land.i).p, land.block ? 0 : 500);
       if (mover) target = add(target, mover.shift(game.ticks + land.t / TICK));
       const bearing = yawOf(add(target, me.pos, -1));
       // Swing round so as to come in along the ramp and a little down its face,
@@ -237,7 +254,8 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
     }
     // Looking too far from the way you fly brakes instead of turning.
     const going = yawOf(me.vel);
-    want = going + Math.max(-0.7, Math.min(0.7, wrap(want - going)));
+    const wide = me.ramp && !settled ? 0.3 : 0.7;
+    want = going + Math.max(-wide, Math.min(wide, wrap(want - going)));
     if (hand.aim) {
       drift += -drift * (TICK / 0.35) + hand.aim * Math.sqrt((2 * TICK) / 0.35) * bell();
       want += drift;

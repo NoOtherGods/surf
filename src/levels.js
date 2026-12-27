@@ -3,18 +3,21 @@
 //   T twin ridges                   B boost ridge  D big drop, then a ridge
 //   V tunnel, a valley of two banks W ridge that narrows
 //   M ridge that moves              F fork, wide and slow or slim and fast
+//   H3 three blocks to hop over: they jump for you, you aim
 //   [ slab, one wall to ride on the left           ] on the right
 //   <90 curve to the left           >90 to the right, in degrees
 //   (360 spiral down to the left    )360 to the right
 // Letters in front change where a ramp is, and numbers behind turn the flight to it:
 //   l set off to the left   r to the right   h higher up   f further away
-//   N>20 the flight before this ridge bends 20 degrees to the right
+//   m with a block that moves       N>20 the flight before this ridge bends 20
+//   degrees to the right            H4>60 the blocks themselves bend round
 // The number before each recipe is how hard it is, from 0 to 1. It sets how long
 // the flights are and how short, narrow and far to the side the ramps. It was
 // chosen by measuring: scripts/difficulty.mjs has a bot with a human's delays and
 // slips ride each level many times and counts its falls. scripts/bake.mjs then
 // sizes the ramps for the speed riders really have, checks that a steady bot can
 // finish cleanly, and writes src/baked.js with its guide line and par time.
+import { HOP_SPEED } from './game.js';
 import { buildHalls } from './halls.js';
 import { baked } from './baked.js';
 
@@ -24,56 +27,56 @@ export const WORLDS = [
     name: 'Nightline', key: 'w3', theme: 'nightline', about: 'Neon after dark. Striped ramps boost you.',
     levels: [
       ['Switch on', 0, 'P B N <70 N B V N >70 N B N V N N', 'Ride either side of a ridge. Striped ramps push you faster.'],
-      ['Express', 0.02, 'P B N >90 B V N <90 B N V >60 B N N', 'Banked curves turn for you. Hold the middle of the bank.'],
-      ['Transfer', 0.05, 'P T B N <90 T N F N >90 T B F N N', 'Forks ahead: the narrow side is riskier and faster.'],
-      ['Ring road', 0.1, 'P B N <90 V B )360 N B >90 V N N', 'A spiral is coming. Let the bank carry you round.'],
-      ['Last train', 0.15, 'P N lN rN B >60 <60 V lN rN B >60 <60 V N N', 'Some ramps sit off to one side. Turn in the air to reach them.'],
-      ['Overpass', 0.2, 'P B W rN <120 B lW V rN >120 F N B rW lN N', 'Some ridges get narrower. Stay near the top.'],
-      ['Signal loss', 0.25, 'P B M lN >150 B rN M lN <150 F B M rN N', 'The striped ramp moves. Aim for where it will be.'],
-      ['Interchange', 0.3, 'P B rF <90 lT B rN >90 F V lN <90 M B (360 T rN lN N'],
-      ['Nightline', 0.35, 'P B lN V rN <180 F B lT M >120 B rW lN (360 B V F <90 T B M >90 B rW lN )360 V B N N'],
+      ['Express', 0.04, 'P B N >90 B V N <90 B N V >60 B N N', 'Banked curves turn for you. Hold the middle of the bank.'],
+      ['Transfer', 0.12, 'P T B N <90 T N F N >90 T B F N N', 'Forks ahead: the narrow side is riskier and faster.'],
+      ['Ring road', 0.2, 'P B N <90 V B )360 N B >90 V N N', 'A spiral is coming. Let the bank carry you round.'],
+      ['Last train', 0.28, 'P N lN rN B >60 <60 V lN rN B >60 <60 V N N', 'Some ramps sit off to one side. Turn in the air to reach them.'],
+      ['Overpass', 0.36, 'P B W rN <120 B lW V rN >120 F N B rW lN N', 'Some ridges get narrower. Stay near the top.'],
+      ['Signal loss', 0.55, 'P B M lN >150 B rN M lN <150 F B M rN N', 'The striped ramp moves. Aim for where it will be.'],
+      ['Interchange', 0.6, 'P B rF <90 lT B rN >90 F V lN <90 M B (360 T rN lN N'],
+      ['Nightline', 0.45, 'P B lN rN H3 N <180 F B lT M >120 B rW H3 lN (360 B V F <90 T B M >90 B rW lN )360 V B H4 N N', 'Blocks hop for you. Just aim.'],
     ],
   },
   {
     name: 'Arcadia', key: 'w1', theme: 'arcadia', about: 'Great halls at sunset. Walls to ride and bends in the air.',
     levels: [
-      ['First light', 0.25, 'P N [ N ] V <60 N ] N [ >60 [ ] N N', 'These walls have one side only. Cross over in the air.'],
-      ['Colonnade', 0.3, 'P lN rN <60 lN rN lN V >60 rN lW rN <90 lN rN N'],
-      ['Side door', 0.35, 'P N N<20 N>20 >70 V N>25 [ <110 N<25 N>25 ] >60 V N<25 N', 'The hall bends between ramps. Turn as you fly.'],
-      ['Two minds', 0.4, 'P T lF rN <60 T [ ] F >90 lT rF lN T<20 N N'],
-      ['Long gallery', 0.42, 'P [ ] [ ] <90 V ] [ ] V >90 [ ] [ N <90 ] [ N N'],
-      ['The steps', 0.45, 'P N S hS S <80 S hS lS rS >80 S hS W lS hS rS N N', 'Some steps are higher up. Climb before you leave.'],
-      ['Rotunda', 0.48, 'P [ ] (360 lN rT ] [ )360 V rS lS N N'],
-      ['Crosswind hall', 0.5, 'P <70 >70 L<25 M <70 >70 [ rM lN <70 >70 N>25 M<20 N N'],
-      ['Arcadia', 0.55, 'P N V [ ] <90 lT rW hS (360 F M<20 lN V >90 ] [ hS lS rS N<25 T >120 V [ N N'],
+      ['First light', 0.5, 'P N [ N ] V <60 N ] N [ >60 [ ] N N', 'These walls have one side only. Cross over in the air.'],
+      ['Colonnade', 0.6, 'P lN rN <60 lN rN H3 lN V >60 rN lW rN <90 lN rN N'],
+      ['Side door', 0.7, 'P N N<20 N>20 >70 V N>25 [ <110 N<25 N>25 ] >60 V N<25 N', 'The hall bends between ramps. Turn as you fly.'],
+      ['Two minds', 0.66, 'P T lF rN <60 T [ ] F >90 lT rF H4 lN T<20 N N'],
+      ['Long gallery', 0.6, 'P [ ] [ ] <90 V ] H4<40 [ ] >90 [ ] [ N <90 ] [ N N'],
+      ['The steps', 0.7, 'P N S hS S <80 S hS lS rS >80 S hS W lS hS rS N N', 'Some steps are higher up. Climb before you leave.'],
+      ['Rotunda', 0.74, 'P [ ] (360 lN rT H4>45 ] [ )360 V rS lS N N'],
+      ['Crosswind hall', 0.8, 'P <70 >70 L<25 M <70 >70 [ M lN <70 >70 N>25 M<20 [ ] N N'],
+      ['Arcadia', 0.62, 'P N V [ ] <90 lT rW hS (360 F M<20 lN H5 rN >90 ] [ hS lS rS N<25 T >120 V H4 [ N N'],
     ],
   },
   {
     name: 'Saltwind', key: 'w2', theme: 'saltwind', about: 'No walls, only sea. Narrow ridges and long flights.',
     levels: [
-      ['Open water', 0.5, 'P N lW rN <90 lN rW N >90 lW rW lN N N', 'No walls out here. Stay on the ramps.'],
-      ['Gull road', 0.52, 'P >60 <60 N fN >60 <60 [ fN >60 <60 ] fW N N', 'Long flights now. Leave high and fast.'],
-      ['Breakers', 0.55, 'P L hS lS M >90 S hS rM lS hS fN T S M N N'],
-      ['The bay', 0.58, 'P lW <200 [ ] V rM fN >120 lW rW [ fN N'],
-      ['Twin piers', 0.6, 'P T fT lF >80 rF [ T<20 fT <80 lT rF ] N N'],
-      ['Undertow', 0.62, 'P >120 V [ <120 M>20 V ] fN >60 V lS rS hS V N N'],
-      ['Lighthouse', 0.65, 'P [ ] (360 lW fN rM )360 S hS lW rW N N'],
-      ['Regatta', 0.68, 'P <50 >90 [ <90 >90 ] <50 lW M<20 rW fN <60 >60 [ T ] N N'],
-      ['Horizon', 0.72, 'P lN rT <120 fN lW rN >150 M<20 F ] (360 V [ T <90 lW rM hS >90 F fN <180 ] V [ rW lN N'],
+      ['Open water', 0.76, 'P N lW rN <90 lN rW N >90 lW rW lN fN <60 rN lW N N', 'No walls out here. Stay on the ramps.'],
+      ['Gull road', 0.84, 'P >60 <60 N fN >60 <60 [ fN H4<50 >60 <60 ] fW N N', 'Long flights now. Leave high and fast.'],
+      ['Breakers', 0.82, 'P L hS lS M >90 H5 hS rM lS hS fN T mH4 S M N N'],
+      ['The bay', 0.86, 'P lW <200 [ ] V rM fN >120 lW rW [ fN N'],
+      ['Twin piers', 0.95, 'P T fT lF >80 rF [ T<20 fT ] lN <80 H5>60 lT rF ] mH4 rT N N'],
+      ['Undertow', 0.8, 'P >120 V [ <120 M>20 V H5 fN >60 V lS rS mH5 V N N'],
+      ['Lighthouse', 0.88, 'P [ ] (360 lW fN rM )360 S hS lW rW N N'],
+      ['Regatta', 0.97, 'P <50 >90 [ <90 >90 ] <50 H4<45 lW M<20 rW fN <60 >60 [ H4>45 T ] N N'],
+      ['Horizon', 0.84, 'P lN rT <120 fN lW rN H5 >150 M<20 F ] (360 V [ T <90 mH5<50 lW rM hS >90 F fN <180 ] V [ rW H6 lN N'],
     ],
   },
   {
     name: 'Ember', key: 'w4', theme: 'ember', about: 'Red canyons. Big drops, long flights and no mercy.',
     levels: [
-      ['Kindling', 0.68, 'P D lN <80 rN D V [ >80 D ] lN N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
-      ['Chute', 0.7, 'P D V ] >70 D [ ] V <90 fD V [ N N'],
-      ['Slag run', 0.73, 'P L lS rS D <120 lW hS D>20 M >60 fN lS hS N'],
-      ['Crucible', 0.76, 'P D (360 D [ ] fT lN >90 F D rW lW N N'],
-      ['Backdraft', 0.8, 'P B D <90 >90 D V ] B fD lN rW <90 F fN [ N N'],
-      ['Cinder steps', 0.84, 'P S hS lS rS D S hS >100 lS rS lW D S M<20 hS <60 S fS N N'],
-      ['Flashover', 0.88, 'P B fD T ] <150 B D rF [ >90 B lW rW D M fN [ ] N'],
-      ['Meltwater', 0.92, 'P D <90 V ] >160 D lW rW hS <90 T<20 fD )360 M ] [ S N'],
-      ['The long burn', 1, 'P D lN rN <120 B fD T >180 ] [ V D <90 >90 B M<25 D (360 rF lW D hS <60 B T fD [ ] V D lS rS hS M fN N'],
+      ['Kindling', 0.88, 'P D lN <80 rN D V [ >80 D ] H4 lN D rN D N N', 'Big drop ahead. Leave the ramp straight and wait for the landing.'],
+      ['Chute', 0.95, 'P D V ] >70 D [ H5 ] V <90 fD V mH4 [ D rN V N N'],
+      ['Slag run', 0.9, 'P L lS rS D <120 lW hS D>20 H5<70 M >60 fN lS hS D ] fN N'],
+      ['Crucible', 0.95, 'P D (360 D [ mH5 ] fT lN >90 F D rW H4 lW N N'],
+      ['Backdraft', 0.95, 'P B D <90 >90 D V ] B fD lN rW <90 F fN [ N N'],
+      ['Cinder steps', 0.92, 'P S hS lS rS D H6 hS >100 lS rS lW D S M<20 H5<60 hS <60 S fS N N'],
+      ['Flashover', 0.95, 'P B fD T ] <150 B D rF H6 [ >90 B lW rW D mH5>50 M fN [ ] N'],
+      ['Meltwater', 0.95, 'P D <90 V ] >160 D H6<90 lW rW hS <90 T<20 fD )360 mH5 M ] [ S N'],
+      ['The long burn', 0.97, 'P D lN rN H5 <120 B fD T >180 ] [ V D mH6<60 <90 >90 B M<25 D (360 rF lW D H7 hS <60 B T fD [ ] V D lS rS mH6>70 hS M fN N'],
     ],
   },
 ];
@@ -87,12 +90,40 @@ const rad = (d) => (d * Math.PI) / 180;
 const TUNE = { drop: 0, v: [], flip: 0 };
 const KEEP = 0.35; // share of each drop that riders turn into speed, for the guess
 
-const MOVE = /^([lrhf]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?$/;
+const MOVE = /^([lrhfm]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?$/;
+
+const HOP = (2 * HOP_SPEED) / 800; // seconds from one bounce to the next at the same height
+// Where the blocks of a section are, from side to side.
+const WAYS = [[0, 1, -1, 1, -1, 1, -1], [0, 0.6, 1, 0.4, -0.4, -1, -0.4], [0, -1, -0.2, 1, 0.2, -1, 0]];
+
+/**
+ * Blocks to hop over at a speed. Riders bounce wherever they come down, so a gap
+ * must never depend on luck: each block is lower than the last by as much as
+ * even a slow rider falls while crossing to it. What counts is the aim.
+ */
+function blocksFor(count, v, hard, i, sways) {
+  const half = Math.round(mix(400, 105, hard));
+  const aside = mix(0, 330, Math.max(0, (hard - 0.25) / 0.75));
+  const gap = Math.round(Math.max(200, v * mix(0.12, 0.22, hard)));
+  const t = gap / (v * 0.7);
+  const down = Math.round(HOP_SPEED * t + 400 * t * t + 8);
+  const blocks = [];
+  let at = 0;
+  for (let k = 0; k < count; k++) {
+    // The first one is long and wide, to be caught from a ramp.
+    const len = Math.round(v * HOP * (k ? mix(1.2, 0.85, hard) : mix(1.9, 1.5, hard)));
+    const block = { from: at, to: at + len, x: Math.round(aside * WAYS[i % WAYS.length][k % 7]), half: k ? half : Math.round(half * 1.5), down: k * down };
+    if (sways && k === Math.max(1, count >> 1)) block.sways = { far: Math.round(mix(90, 230, hard)), period: mix(5.5, 4, hard) };
+    blocks.push(block);
+    at += len + gap;
+  }
+  return { speed: v, len: at - gap, fall: (count - 1) * down, blocks, exit: blocks.at(-1).x };
+}
 
 /** Turns a recipe into pieces. */
 function read({ recipe, hard }, tune) {
   const pieces = [];
-  const face = Math.round(mix(1000, 380, hard));
+  const face = Math.round(mix(1040, 380, hard));
   // Gaps and ramps are sized for the speed a rider should have by then, so
   // that they land on the upper half of the next ramp instead of flying past.
   let v = 800;
@@ -105,18 +136,28 @@ function read({ recipe, hard }, tune) {
     const curve = spiral || '<>'.includes(kind);
     const slab = '[]'.includes(kind);
     const aside = (before.includes('l') || kind === '[' ? -1 : before.includes('r') || kind === ']' ? 1 : 0);
-    const off = Math.round(aside * mix(slab ? 380 : 300, slab ? 780 : 700, hard));
+    const off = Math.round(aside * mix(220, slab ? 780 : 700, hard));
     if (!pieces.length) pieces.push({ type: 'gap', len: 500, drop: 260 });
     else {
+      const last = pieces.at(-1);
       // Crossing from one side to the other takes a longer flight.
-      const cross = Math.sqrt(Math.abs(off - (pieces.at(-1).off ?? 0)) / (v * mix(0.55, 1, hard)));
-      const time = Math.max(mix(kind === 'D' ? 0.85 : 0.36, 0.95, hard) * (before.includes('f') ? 1.4 : 1), cross);
+      const cross = Math.sqrt(Math.abs(off - (last.exit ?? last.off ?? 0)) / (v * mix(0.4, 0.75, hard)));
+      const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1), cross);
       const len = Math.round(Math.max(520, v * time));
       const arc = len * Math.tan(rad(4)) + 400 * (len / v) ** 2;
       const spare = before.includes('h') ? mix(-40, -130, hard) : kind === 'D' ? 260 : mix(200, 90, hard);
-      const gap = { type: 'gap', len, drop: Math.round(Math.max(40, arc + spare + tune.drop)), move: i };
-      if (bend) gap.turn = Number(by) * (bend === '<' ? 1 : -1);
+      // Off the last block riders are still bouncing up.
+      const bounce = last.type === 'hops' ? HOP_SPEED * (len / v) - len * Math.tan(rad(4)) : 0;
+      // A first block is long and flat, so it can hang low enough for slow riders to reach.
+      const low = kind === 'H' ? 350 * (len / v) ** 2 : 0;
+      const gap = { type: 'gap', len, drop: Math.round(Math.max(40, arc + bounce + low + spare + tune.drop)), move: i };
+      if (bend && kind !== 'H') gap.turn = Number(by) * (bend === '<' ? 1 : -1);
       pieces.push(gap);
+    }
+    if (kind === 'H') {
+      const turn = bend ? Number(by) * (bend === '<' ? 1 : -1) : 0;
+      pieces.push({ type: 'hops', name: 'Blocks', move: i, turn, ...blocksFor(Number(degrees), v, hard, i, before.includes('m')) });
+      return;
     }
     if (curve) {
       const left = '<('.includes(kind) !== !!((tune.flip >> curves++) & 1);
@@ -130,7 +171,7 @@ function read({ recipe, hard }, tune) {
       return;
     }
     const ridge = (time, tilt, more) => {
-      const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, 0.5, hard)));
+      const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, 0.55, hard)));
       pieces.push({ type: 'ridge', len, tilt, face, off, ...more });
       fall((Math.tan(rad(tilt[0])) + Math.tan(rad(tilt[1]))) * len * 0.5);
     };
@@ -138,7 +179,7 @@ function read({ recipe, hard }, tune) {
     const boost = Math.round(mix(2000, 2400, hard));
     if (kind === 'P') ridge(6, [mix(20, 26, hard), 3], { name: 'Plunge', face: 1000, len: 4800 });
     if (kind === 'N') ridge(2.2, down, { name: 'Ridge' });
-    if (kind === 'S') ridge(1.3, [9, 4], { name: 'Step' });
+    if (kind === 'S') ridge(1.6, [8, 4], { name: 'Step' });
     if (kind === 'L') ridge(2, [12, 5], { name: 'Step' });
     if (slab) ridge(2.2, down, { name: 'Wall', type: 'slab', side: aside, face: face + 80 });
     if (kind === 'T') ridge(2.2, [9, 4], { name: 'Twin ridges', type: 'lanes', face: Math.min(800, face), lanes: [-1, 1].map((s) => s * Math.round(mix(680, 560, hard))) });

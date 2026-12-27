@@ -4,6 +4,7 @@ import { AutoStrafe } from './autostrafe.js';
 
 export const RUN_SPEED = 600;
 export const JUMP_SPEED = 220;
+export const HOP_SPEED = Math.sqrt(2 * 800 * 57); // 301.99, a jump in Counter-Strike
 const WALK_ACCEL = 5;
 // The optional rescue: what counts as a crash, and when to step in.
 const CRASH_LOSS = 0.4; // share of speed lost to impacts
@@ -47,6 +48,7 @@ export class Game {
     this.top = 0; // best speed so far
     this.flight = 0; // ticks since touching anything
     this.moving = false;
+    this.hopping = false; // bouncing over blocks, until the next ramp
     this.saves = []; // recent good moments, on maps without fixed respawns
     this.riding = 0;
     this.retries = 0;
@@ -111,10 +113,11 @@ export class Game {
     const least = Math.min(3000, (this.map.respawnSpeed ?? 0) + 350 * this.retries);
     const boost = Math.max(1, least / Math.hypot(...save.vel));
     this.pos = [...save.pos];
-    this.vel = save.vel.map((c) => c * boost);
+    this.vel = save.vel.map((c, i) => (save.hop && i === 1 ? c : c * boost));
     this.yaw = save.yaw;
     this.respawnedAt = this.ticks;
     this.riding = 0;
+    this.hopping = !!save.hop;
     this.respawned();
   }
 
@@ -151,11 +154,13 @@ export class Game {
     const before = this.speed;
     const wasFast = Math.hypot(...this.vel);
     const contacts = this.move();
-    const onGround = contacts.find((c) => c.normal[1] >= WALKABLE);
+    const block = contacts.some((c) => c.brush.kind === 'hop' && c.normal[1] >= WALKABLE);
+    const onGround = !block && contacts.find((c) => c.normal[1] >= WALKABLE);
     const wall = contacts.find((c) => c.normal[1] < WALKABLE && c.normal[1] > 0.05);
 
     const wasOnRamp = this.rampNormal;
     this.rampNormal = wall ? wall.normal : null;
+    if (wall) this.hopping = false;
     if (wall && !wasOnRamp) {
       this.landed = { flight: this.flight * TICK, lost: wasFast - Math.hypot(...this.vel) };
       this.onEvent('ramp', wall.brush);
@@ -165,6 +170,13 @@ export class Game {
     const airborne = contacts.length === 0;
     this.gain += ((airborne ? (this.speed - before) / TICK : 0) - this.gain) * 0.08;
 
+    if (block) {
+      // Blocks jump for you, in the tick they are touched, so nothing slows down.
+      this.vel = [this.vel[0], HOP_SPEED, this.vel[2]];
+      this.hopping = true;
+      this.crash = null;
+      this.onEvent('hop');
+    }
     if (onGround) {
       const drop = Math.max(0, 1 - FRICTION * TICK);
       this.vel = [this.vel[0] * drop, this.vel[1], this.vel[2] * drop];
@@ -182,7 +194,7 @@ export class Game {
       return;
     }
     if (!this.map.ramps) {
-      this.follow();
+      this.follow(block);
       return;
     }
 
@@ -244,7 +256,7 @@ export class Game {
   }
 
   /** Progress, falls and the finish on maps that mark them with volumes. */
-  follow() {
+  follow(hopped = false) {
     const { map } = this;
     for (const push of map.pushes) {
       const room = push.speed - dot(this.vel, push.dir);
@@ -266,8 +278,8 @@ export class Game {
     }
     this.riding = this.rampNormal ? this.riding + 1 : 0;
     const since = this.ticks - (this.saves.at(-1)?.ticks ?? -Infinity);
-    if (this.riding >= SAVE_AFTER && !this.moving && !this.crash && since >= SAVE_EVERY && this.ticks - this.respawnedAt > 100 && this.speed > 300) {
-      this.saves.push({ pos: this.pos, vel: this.vel, yaw: this.yaw, ticks: this.ticks });
+    if ((this.riding >= SAVE_AFTER || hopped) && !this.moving && !this.crash && since >= SAVE_EVERY && this.ticks - this.respawnedAt > 100 && this.speed > 300) {
+      this.saves.push({ pos: this.pos, vel: this.vel, yaw: this.yaw, ticks: this.ticks, hop: hopped });
       if (this.saves.length > 8) this.saves.shift();
     }
   }

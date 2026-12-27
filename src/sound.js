@@ -167,6 +167,14 @@ export class Sound {
     if (lost > 350) this.hiss(this.out, t, 420, 0.5, 0.28);
   }
 
+  /** The bounce off a block. */
+  hop() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.thump(this.out, t, 190, 0.22, 0.07);
+    this.hiss(this.out, t, 2600, 0.07, 0.05);
+  }
+
   fall() {
     if (this.ready) this.thump(this.out, this.ctx.currentTime, 320, 0.4, 0.4);
   }

@@ -55,6 +55,28 @@ To convert your own copy of a Source map (BSP version 19 to 21):
     python3 -I scripts/import_bsp.py surf_utopia_v3.bsp utopia.bin --above -8400
     node scripts/upload_map.mjs utopia utopia.bin
 
+## Levels and how hard they are
+
+Each level is a one-line recipe and a number for how hard it is, in `src/levels.js`.
+The top of that file explains the letters. After changing one:
+
+    node scripts/difficulty.mjs w2-3     # how often a person would fall in it
+    node scripts/bake.mjs w2-3           # size it for the speed it is ridden at, and set its par
+
+`scripts/difficulty.mjs` rides a level many times with a bot that reacts late, aims
+a little off, misjudges landings and lets go of the screen now and then. It was
+matched to real recorded runs. The steady bot in `scripts/bake.mjs` proves that a
+level can be finished without a fall, and its best line sets the medals. When levels
+change shape, raise `LAYOUT` in `src/boards.js`, so that old times are not compared
+with new ones: finished levels stay finished and open, and the stars ever reached
+still count for speed streaks.
+
+Blocks (`H` in a recipe) are hopped over without a tap: touching one jumps in the
+same tick, as in Counter-Strike with automatic bunny hopping. Each block is lower
+than the last by what even a slow rider falls between them, so only the aim counts.
+
+The guide line shows in the tutorial. Elsewhere it is off until turned on in settings.
+
 ## Where things are
 
 - `src/physics.js`: Source-style movement at 100 tick (air acceleration 150, 30 u/s air cap, swept-hull collision)
@@ -70,6 +92,7 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/sound.js`: wind, ramps, landings and chimes
 - `src/synth.js`: composes and renders the music, in `src/musicworker.js`; `src/music.js` plays it
 - `scripts/bake.mjs`: tunes each level until a bot rides it cleanly and writes `src/baked.js` (run it after changing a recipe)
+- `scripts/difficulty.mjs`: how often a person would fall in each level
 - `src/hands.js`: the hands; `src/moves/`: how each knife is handled (check with `scripts/moves.mjs` and `scripts/filmstrip.cjs`); `src/knives.js`: the seven knives
 - `src/skeleton.js`, `scripts/sculpt.mjs`, `src/handmesh.js`: the hand's bones, the script that sculpts the glove round them, and what it wrote
 - `src/camera.js`: automatic up and down look
@@ -80,5 +103,5 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/bsp.js`, `src/utopia.js`: loading a converted map, and how surf_utopia is played
 - `src/game.js`: run state, checkpoints, timing
 - `src/input.js`, `src/scene.js`, `src/sound.js`, `src/main.js`: the browser side
-- `test/bot.js`: a player that can only turn, used to prove the course is beatable
+- `test/bot.js`: players that can only turn: a steady one to prove a course can be beaten, and one as clumsy as a person
 - `scripts/play.cjs`: plays the real page in a phone-sized browser and takes screenshots (needs Playwright)

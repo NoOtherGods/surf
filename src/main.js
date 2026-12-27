@@ -40,11 +40,15 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'liquid', wear: {}, ghost: true, hands: true, size: 80, rescue: true, guide: true, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'liquid', wear: {}, ghost: true, hands: true, size: 80, rescue: true, way: null, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
 prefs.player ||= 'p' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
 if (prefs.music === false) prefs.style = 'off'; // from when music was only on or off
 if (prefs.sound === false) prefs.sfx = 0;
+// The guide line is for the tutorial, unless someone asks for it elsewhere or
+// turned it off. It used to be on for everyone who had not.
+if (prefs.guide === false) prefs.way = false;
+delete prefs.guide;
 delete prefs.music;
 delete prefs.sound;
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
@@ -124,6 +128,9 @@ const game = new Game(map, (event, data) => {
     lastContact = game.time;
     sound.land(game.landed.flight, game.landed.lost);
     if (game.landed.flight > 0.5) buzz(25);
+  } else if (event === 'hop') {
+    buzz(8);
+    sound.hop();
   } else if (event === 'stage') {
     stage(data);
   } else if (event === 'fall') {
@@ -143,7 +150,7 @@ const game = new Game(map, (event, data) => {
 function record(event, data) {
   if (event === 'launch' && canRecord && (prefs.share || prefs.code)) {
     recorder.start(game, {
-      map: map.id, board: boardOf(map.id), mode: prefs.mode, sens: prefs.sens, flick: prefs.flick, rescue: game.rescue, guide: prefs.guide,
+      map: map.id, board: boardOf(map.id), mode: prefs.mode, sens: prefs.sens, flick: prefs.flick, rescue: game.rescue, guide: view.showGuide,
       touch: matchMedia('(pointer: coarse)').matches,
       screen: [innerWidth, innerHeight, devicePixelRatio],
     });
@@ -155,7 +162,7 @@ function record(event, data) {
   } else if (event === 'checkpoint') {
     // A fall resets inside a tick; a second finger does it between ticks.
     if (lastEvent !== 'fall' && lastEvent !== 'rescue') recorder.event('reset');
-  } else if (event !== 'launch') {
+  } else if (event !== 'launch' && event !== 'hop') {
     recorder.event(event, event === 'ramp' ? data.index ?? data.kind : data);
   }
   lastEvent = event;
@@ -562,13 +569,19 @@ function applyPrefs() {
   $('ghost').checked = prefs.ghost;
   $('hands').checked = view.showHands = prefs.hands;
   $('rescue').checked = game.wantRescue = prefs.rescue; // from the next run
-  $('guide').checked = view.showGuide = prefs.guide;
+  showWay();
   $('fps').checked = prefs.fps;
   $('meter').hidden = !prefs.fps;
   save('prefs', prefs);
 }
 
+/** The guide line: on in the tutorial, elsewhere only when asked for. */
+function showWay() {
+  $('guide').checked = view.showGuide = prefs.way ?? map.id === 'tutorial';
+}
+
 function showCourse() {
+  showWay();
   $('dots').innerHTML = '<i></i>'.repeat(Math.min(14, map.sections));
   dots = [...$('dots').children];
   document.body.dataset.map = map.id;
@@ -778,7 +791,7 @@ for (const k of ['sfx', 'loud']) {
 }
 for (const k of ['ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
-    prefs[k] = e.target.checked;
+    prefs[k === 'guide' ? 'way' : k] = e.target.checked;
     applyPrefs();
     sound.unlock();
   });

@@ -14,12 +14,15 @@ const rad = (d) => (d * Math.PI) / 180;
 // valley: two banks facing each other, under arches. taper: how much of a ridge
 // is left at its end. moves: a ridge that slides from side to side, how far and
 // how many seconds there and back. slim: the lane of a fork that is narrow but
-// boosts. slope: how steep a curve's bank is. boost: a ridge that speeds riders up to this.
+// boosts. hops: flat blocks that riders bounce over, each { from, to, x, half,
+// down, sways }: where along the piece, how far to the right, half its width and
+// how far below the start. fall is how much the path itself sinks. slope: how steep a curve's bank is. boost: a ridge that speeds riders up to this.
 const SLOPE = 52; // degrees, of every ramp face
 const HALL = 1650; // half the width of a hall
 const FLOOR = 1250; // below the path
 const ROOF = 1500; // above it
 const NOSE = 1500; // how long a ridge takes to reach full size
+const BLOCK = 110; // how thick a block is
 const DIP = 380; // how far the front of a curve, a tunnel or a slab dips
 
 /** How far below the path a ramp hangs, a distance after its start. */
@@ -37,21 +40,21 @@ export function dipOf({ type, len, turn, radius }, along) {
 export const THEMES = {
   arcadia: {
     walls: 'hall', stone: [196, 176, 200], deep: [88, 74, 118], panel: [36, 140, 150], trim: [226, 84, 78], ramp: [250, 226, 196],
-    glass: [170, 230, 230], glow: [255, 214, 90], lift: [0.24, 0.14, 0.12],
+    glass: [170, 230, 230], glow: [255, 214, 90], lift: [0.24, 0.14, 0.12], hop: [[24, 122, 132], [255, 224, 110], [18, 92, 108]],
   },
   saltwind: {
     walls: 'open', stone: [236, 240, 244], deep: [60, 110, 150], panel: [240, 190, 90], trim: [240, 120, 90], ramp: [244, 248, 250],
-    glass: [200, 240, 250], glow: [255, 200, 70], lift: [0.26, 0.26, 0.24],
+    glass: [200, 240, 250], glow: [255, 200, 70], lift: [0.26, 0.26, 0.24], hop: [[232, 92, 70], [255, 246, 226], [196, 66, 58]],
     sky: { low: '#d8f0f2', mid: '#7cc6e8', high: '#2a78c0', glow: '#fff6d8', sun: '#fffdf0', at: [-0.35, 0.42, -0.84] },
   },
   nightline: {
     walls: 'hall', stone: [58, 54, 96], deep: [26, 22, 54], panel: [44, 40, 92], trim: [255, 60, 170], ramp: [120, 110, 190],
-    glass: [90, 220, 255], glow: [60, 240, 255], lift: [0.1, 0.08, 0.2], bright: true,
+    glass: [90, 220, 255], glow: [60, 240, 255], lift: [0.1, 0.08, 0.2], bright: true, hop: [[150, 30, 112], [255, 120, 210], [104, 20, 92]],
     sky: { low: '#3b2470', mid: '#1b1548', high: '#070a24', glow: '#7a4cc0', sun: '#f4f0ff', at: [0.3, 0.34, -0.89] },
   },
   ember: {
     walls: 'canyon', stone: [120, 66, 58], deep: [58, 28, 34], panel: [150, 78, 52], trim: [255, 150, 50], ramp: [226, 168, 130],
-    glass: [255, 180, 110], glow: [255, 230, 120], lift: [0.26, 0.12, 0.04],
+    glass: [255, 180, 110], glow: [255, 230, 120], lift: [0.26, 0.12, 0.04], hop: [[34, 74, 92], [120, 240, 230], [24, 54, 72]],
     sky: { low: '#e8743a', mid: '#8a2c34', high: '#2a1026', glow: '#ffb45a', sun: '#ffe6b0', at: [0.1, 0.1, -0.99] },
   },
 };
@@ -68,6 +71,7 @@ function layPath(pieces) {
       const t = (i - 0.5) / steps;
       let down;
       if (piece.type === 'gap') down = (piece.drop * (2 * i - 1)) / (steps * steps);
+      else if (piece.type === 'hops') down = piece.fall / steps;
       else if (piece.type === 'end') down = 0;
       else {
         const [a, b] = [piece.tilt].flat();
@@ -228,6 +232,57 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     return [at(s, x(-half), -face / 2), at(s, x(half), face / 2), at(s, x(half + 30), face / 2), at(s, x(half + 30), -face / 2)];
   };
 
+  /** A point of the path by its distance. */
+  const station = (d, i) => {
+    while (path[i].at < d && i < path.length - 1) i++;
+    const [a, b] = [path[i - 1], path[i]];
+    const t = (d - a.at) / (b.at - a.at);
+    return { p: add(a.p, add(b.p, a.p, -1), t), yaw: a.yaw + (b.yaw - a.yaw) * t };
+  };
+  /** Floating blocks to hop over: a bright rim, stripes across the top, and a dark keel. */
+  const addBlocks = (piece, index, first) => {
+    const start = began[index];
+    const top = path[first - 1].p[1];
+    for (const block of piece.blocks) {
+      const middle = station(start + (block.from + block.to) / 2, first);
+      const own = block.sways && { solids: [], out: new Builder(), from: start + block.from, to: start + block.to, right: rightOf(middle.yaw), ...block.sways };
+      if (own) own.out.bright = look.bright;
+      const paint = own?.out ?? out;
+      const bars = Math.max(2, Math.round((block.to - block.from) / 170));
+      const y = top - block.down;
+      const cut = (k) => {
+        const s = station(start + block.from + ((block.to - block.from) * k) / bars, first);
+        return (right, down) => [0, 1, 2].map((c) => (c === 1 ? y - down : at(s, block.x + right, 0)[c]));
+      };
+      const [w, rim] = [block.half, 34];
+      const quad = (corners, colour, n) => paint.add(`hop${index}`, 0, corners, colour, n);
+      for (let k = 1; k <= bars; k++) {
+        const [a, b] = [cut(k - 1), cut(k)];
+        const box = (c) => [c(-w, 0), c(w, 0), c(w, BLOCK), c(-w, BLOCK)];
+        const brush = loft(box(a), box(b), { kind: 'hop' });
+        for (let c = 0; c < 3; c++) {
+          (brush.lo ??= [])[c] = Math.min(...brush.verts.map((v) => v[c]));
+          (brush.hi ??= [])[c] = Math.max(...brush.verts.map((v) => v[c]));
+        }
+        (own?.solids ?? brushes).push(brush);
+        const last = k === 1 || k === bars;
+        quad([a(-w + rim, 0), a(w - rim, 0), b(w - rim, 0), b(-w + rim, 0)], last ? look.hop[1] : look.hop[k % 2 ? 0 : 2], [0, 1, 0]);
+        for (const side of [-1, 1]) {
+          const aside = [a, b].map((c) => add(c(side, 0), c(0, 0), -1));
+          quad([a(side * (w - rim), 0), a(side * w, 0), b(side * w, 0), b(side * (w - rim), 0)], look.hop[1], [0, 1, 0]);
+          quad([a(side * w, 0), b(side * w, 0), b(side * w, 40), a(side * w, 40)], look.hop[1], aside[0]);
+          quad([a(side * w, 40), b(side * w, 40), b(side * w * 0.6, BLOCK), a(side * w * 0.6, BLOCK)], look.deep, aside[0]);
+        }
+      }
+      for (const [c, way] of [[cut(0), -1], [cut(bars), 1]]) {
+        const n = forwardOf(middle.yaw).map((v) => v * way);
+        quad([c(-w, 0), c(w, 0), c(w, 40), c(-w, 40)], look.hop[1], n);
+        quad([c(-w, 40), c(w, 40), c(w * 0.6, BLOCK), c(-w * 0.6, BLOCK)], look.deep, n);
+      }
+      if (own) movers.push(own);
+    }
+  };
+
   const began = pieces.map((_, k) => path[path.findIndex((s) => s.piece === k) - 1].at);
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1];
@@ -278,7 +333,10 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     } else if (piece.type === 'curve') {
       const side = Math.sign(piece.turn);
       ramp(0, bank(low(a), piece.face, side, piece.slope), bank(low(b), piece.face, side, piece.slope), key);
-    } else closeRamps();
+    } else {
+      closeRamps();
+      if (piece.type === 'hops' && b.piece !== path[i - 1].piece) addBlocks(piece, b.piece, i);
+    }
 
     if (look.walls === 'open') continue;
 
@@ -391,16 +449,21 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     pushes,
     path,
     movers,
-    /** The moving ramp around a point of the course, if there is one. */
+    /** The moving ramp or block around a point of the course, if there is one. */
     moverAt: (pos, reach = 100) => {
       if (!movers.length) return null;
-      const { at: d } = nearest(pos);
+      const s = nearest(pos);
+      const f = forwardOf(s.yaw);
+      const d = s.at + (pos[0] - s.p[0]) * f[0] + (pos[2] - s.p[2]) * f[2];
       return movers.find((m) => d >= m.from - reach && d <= m.to + 100) ?? null;
     },
     pieces,
     nearest,
     /** Under the ramps there is only floor. */
-    tooLow: (pos) => pos[1] < nearest(pos).p[1] - FLOOR + 330,
+    tooLow: (pos) => {
+      const s = nearest(pos);
+      return pos[1] < s.p[1] - (pieces[s.piece]?.type === 'hops' ? 480 : FLOOR - 330);
+    },
     sections: ramps.length,
     sectionAt: (pos) => ramps.indexOf(nearest(pos).piece),
   };

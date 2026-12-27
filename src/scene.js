@@ -366,7 +366,7 @@ export class View {
     for (const { mover, group } of this.movers) group.position.set(...mover.shift(ticks));
     this.effects.update(game, pos, dt);
 
-    const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying }, dt);
+    const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying, hopping: game.hopping }, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
     this.roll += ((this.calm ? 0 : game.rampNormal ? Math.sign(dot(rightOf(yaw), game.rampNormal)) * 0.03 : 0) - this.roll) * ease(2.5);
     this.fovKick += ((this.calm ? 0 : Math.min(12, speed / 160)) - this.fovKick) * ease(3);

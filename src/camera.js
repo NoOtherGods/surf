@@ -39,24 +39,26 @@ export class AutoPitch {
   pitch = -0.2;
   rate = 0;
 
-  update({ state, pos, vel, land, flying }, dt) {
+  update({ state, pos, vel, land, flying, hopping = false }, dt) {
     let target = -0.2;
     if (state !== 'ready') {
       const speed = Math.hypot(vel[0], vel[2]);
       const path = speed > 50 ? Math.atan2(vel[1], speed) : 0;
       target = path * (path > 0 ? 0.7 * clamp(speed / 800, 0, 1) : 0.35) - 0.08;
-      if (land) {
+      // Bouncing over blocks: look steadily at the ones ahead.
+      if (hopping) target = -0.16;
+      else if (land) {
         const look = Math.atan2(land.point[1] - pos[1] - EYE, Math.hypot(land.point[0] - pos[0], land.point[2] - pos[2]));
         target += (look - target) * 0.45 * clamp((land.time - 0.4) / 0.5, 0, 1) * clamp(-vel[1] / FALLING, 0, 1);
       }
     }
     // Never pull the view down while the player is still going up.
-    const rising = flying && vel[1] > 0;
+    const rising = flying && !hopping && vel[1] > 0;
     if (rising) target = Math.max(target, this.pitch);
     target = clamp(target, LOWEST, HIGHEST);
     if (rising) this.rate = Math.max(0, this.rate);
     // Critically damped spring, exact for any frame time.
-    const k = vel[1] > 0 && target > this.pitch ? CLIMB_STIFFNESS : STIFFNESS;
+    const k = !hopping && vel[1] > 0 && target > this.pitch ? CLIMB_STIFFNESS : STIFFNESS;
     const off = this.pitch - target;
     const push = (this.rate + k * off) * dt;
     const fade = Math.exp(-k * dt);

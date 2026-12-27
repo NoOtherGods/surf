@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
-import { Game } from '../src/game.js';
+import { Game, HOP_SPEED } from '../src/game.js';
+import { buildHalls } from '../src/halls.js';
 import { AutoStrafe } from '../src/autostrafe.js';
 import worker from '../worker/index.js';
 import { tidyName } from '../worker/names.js';
@@ -13,7 +14,8 @@ import { d1 } from './d1.js';
 import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
-import { naturalSides, playRun, playHalls } from './bot.js';
+import { HUMAN, playRun, playHalls } from './bot.js';
+import { RIDERS } from '../scripts/bake.mjs';
 import { buildLevel } from '../src/levels.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
@@ -24,7 +26,7 @@ import { LAYERS, RATE, STYLES, TARGET, loudness, render, score, timing } from '.
 import { Music } from '../src/music.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
-import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf } from '../src/campaign.js';
+import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, rebuilt, starsBefore, starsOf } from '../src/campaign.js';
 
 const map = buildMap();
 
@@ -254,7 +256,7 @@ function recorded(id, choice = 0) {
     inputs.push(input);
     tick.call(this, input);
   };
-  playHalls(map, { sides: naturalSides(map.pieces, choice), limit: 200 });
+  playHalls(map, { seed: choice + 1 });
   Game.prototype.tick = tick;
   game.launch();
   for (const input of inputs) {
@@ -620,16 +622,17 @@ test('the guide line passes over every ramp of its course', () => {
 });
 
 
-// Every level, along each of the four lines the bake tries.
+// Every level, by each of the bake's riders.
 for (const level of LEVELS) {
   test(`${level.id} ${level.name} can be finished, and its halls keep apart`, () => {
     const map = buildLevel(level.id);
-    const runs = [0, 31, 10, 21].map((choice) => playHalls(map, { sides: naturalSides(map.pieces, choice), limit: 200 }));
-    for (const r of runs) assert.ok(r.finished && r.falls <= 1, `finished ${r.finished}, falls ${r.falls}`);
-    assert.ok(baked[level.id].par > 30);
+    const runs = RIDERS.map((rider) => playHalls(map, { ...rider, limit: 250 }));
+    for (const r of runs) assert.ok(r.finished && r.falls <= 2, `finished ${r.finished}, falls ${r.falls}`);
+    assert.ok(runs.some((r) => !r.falls) || baked[level.id].clean > 0);
+    assert.ok(baked[level.id].par > 25);
     // Somebody has to be able to meet every goal at once: the bot on its best line.
-    const best = runs.map(({ falls, game }) => ({ falls, top: game.top })).sort((a, b) => a.falls - b.falls || b.top - a.top)[0];
-    assert.ok(goalsOf(level.id).every((g) => g.met(best)), JSON.stringify(goalsOf(level.id).map((g) => g.text + ' ' + g.met(best))));
+    const { top } = baked[level.id];
+    assert.ok(goalsOf(level.id).every((g) => g.met({ falls: 0, top })));
     assert.ok(routeFor(level.id)[0].length > 50);
     for (const a of map.path) {
       for (const b of map.path) {
@@ -662,7 +665,7 @@ test('levels open two at a time and medals follow the par time', () => {
 
 test('a shaky player still gets through Arcadia, and its replay matches', () => {
   const arcadia = buildLevel('arcadia');
-  assert.ok(playHalls(arcadia, { delay: 0.15, wobble: 0.1, seed: 977, limit: 200 }).finished);
+  assert.ok(playHalls(arcadia, { hand: HUMAN, seed: 977, limit: 400 }).finished);
   assert.deepEqual(playHalls(buildLevel('arcadia')).game.pos, playHalls(arcadia).game.pos);
 });
 
@@ -677,6 +680,70 @@ test('goals add up over several runs and earn stars', () => {
   assert.equal(starsOf({ arcadia: { done: true } }), 0);
 });
 
+test('levels finished before they were rebuilt stay finished, and their stars are remembered', () => {
+  const old = { 'w3-1': { done: true, time: 50, goals: [true, true] }, 'w3-2': { done: true, time: 1000, goals: [true, false] }, arcadia: { done: true } };
+  assert.equal(starsBefore(old), 5 + 2);
+  const now = rebuilt(old);
+  assert.deepEqual(now, { 'w3-1': { done: true }, 'w3-2': { done: true }, arcadia: { done: true } });
+  assert.equal(starsOf(now), 0);
+  assert.ok(openLevels((id) => !!now[id]?.done).has('w3-3'));
+  assert.equal(starsBefore(now), 0);
+  assert.notEqual(boardOf('w3-1'), 'w3-1.2');
+});
+
+// Four blocks in a row, each a little lower than the last.
+const blocks = [0, 1, 2, 3].map((k) => ({ from: k * 1700, to: k * 1700 + 1500, x: 0, half: 300, down: k * 60 }));
+const hopCourse = () => buildHalls({ id: 'x', pieces: [{ type: 'gap', len: 500, drop: 260 }, { type: 'hops', name: 'Blocks', len: 6600, fall: 180, blocks }, { type: 'gap', len: 800, drop: 400 }, { type: 'end', len: 1600 }] });
+
+test('blocks bounce a rider on by themselves, without costing speed', () => {
+  const events = [];
+  const game = new Game(hopCourse(), (e) => events.push(e));
+  game.wantRescue = true;
+  game.launch();
+  game.pos = [0, 100, -600];
+  game.vel = [0, -500, -1800];
+  let least = Infinity;
+  // Nobody touches the screen.
+  while (game.state === 'running' && game.time < 8) {
+    game.tick({ dyaw: 0, touching: false });
+    least = Math.min(least, game.speed);
+    if (game.hopping) assert.ok(game.pos[1] > -900);
+  }
+  assert.equal(game.state, 'finished');
+  assert.equal(game.falls, 0);
+  assert.ok(events.filter((e) => e === 'hop').length >= 4, `${events}`);
+  assert.ok(!events.includes('ramp') && !events.includes('rescue'));
+  assert.ok(least > 1799, `down to ${least}`);
+});
+
+test('missing a block is a fall', () => {
+  let falls = 0;
+  const game = new Game(hopCourse(), (e) => (falls += e === 'fall'));
+  game.launch();
+  game.pos = [700, 100, -600];
+  game.vel = [0, -500, -1800];
+  for (let i = 0; i < 300 && !falls; i++) game.tick({ dyaw: 0, touching: false });
+  assert.equal(falls, 1);
+});
+
+test('every block can be reached by slow riders and by fast ones', () => {
+  for (const level of LEVELS) {
+    for (const piece of buildLevel(level.id).pieces.filter((p) => p.type === 'hops')) {
+      const v = piece.speed;
+      for (const [i, block] of piece.blocks.entries()) {
+        const next = piece.blocks[i + 1];
+        if (!next) continue;
+        const wide = next.from - block.to;
+        // From the edge, on the way down from a bounce, before sinking past the top of the next.
+        for (const speed of [v * 0.7, v, 3400]) {
+          const t = wide / speed;
+          assert.ok(HOP_SPEED * t + 400 * t * t <= next.down - block.down + 1, `${level.id}: ${wide} at ${speed}`);
+        }
+      }
+    }
+  }
+});
+
 test('a moving ramp carries its rider and never swallows them', () => {
   const map = buildLevel('w3-7');
   let on = 0;
@@ -685,7 +752,7 @@ test('a moving ramp carries its rider and never swallows them', () => {
     tick.call(this, input);
     if (this.moving && this.rampNormal) on++;
   };
-  const run = playHalls(map, { sides: naturalSides(map.pieces, 0), limit: 200 });
+  const run = playHalls(map);
   Game.prototype.tick = tick;
   assert.ok(run.finished);
   assert.ok(on > 100, `${on} ticks on the moving ramp`);

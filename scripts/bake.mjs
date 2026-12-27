@@ -40,6 +40,7 @@ function ride(map, rider) {
   const run = playHalls(map, {
     ...rider,
     limit: LIMIT,
+    enough: 8,
     watch: (game) => {
       steps.push(game.pos);
       // The speed on reaching the gap before each move.
@@ -59,8 +60,9 @@ export function tuneLevel(id, hard) {
   const build = (tune) => Object.assign(buildLevel(id, tune, hard), { moves: moves.length });
   let best = null;
   let flip = 0;
-  for (const drop of [0, 40, -30, 80, 130, 200]) {
-    for (const share of [0.95, 1, 0.9]) {
+  for (const drop of [0, -50, 50, -90, 100]) {
+    if (best?.falls === 1) break; // good enough: the bake still asks for a clean line
+    for (const share of [0.87, 0.93, 0.8]) { // people are a little slower than the bot
       let tune = { drop, v: [], flip };
       // Ride, measure, resize for the real speeds, and ride again.
       for (let round = 0; round < 6; round++) {
