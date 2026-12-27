@@ -59,7 +59,11 @@ if (load('best3.arcadia.one', null) || load('best3.arcadia.pro', null)) results.
 // What has come out of cases, and how many are still shut. Levels finished
 // before there were cases each count for one, and what stars had opened stays.
 const loot = load('loot', null) ?? { owned: earnedBefore(starsOf(results)), shut: Object.values(results).filter((r) => r.done).length };
-if (prefs.wear.knife && !itemOf(prefs.wear.knife)) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
+// Something no longer made turns back into a case.
+const kept = loot.owned.filter(itemOf);
+loot.shut += loot.owned.length - kept.length;
+if (kept.length < loot.owned.length) save('loot', Object.assign(loot, { owned: kept }));
+if (prefs.wear.knife && !itemOf(prefs.wear.knife) && !prefs.wear.knife.includes('/')) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
 const sound = new Sound();
 const view = new View($('view'), map);
 let dots = [];
@@ -262,10 +266,28 @@ function finish({ time, falls, top }) {
   showState();
   $('result').scrollTop = 0;
   loot.shut++;
-  unbox($('case'));
+  save('loot', loot);
+  offerCase();
 }
 
 let stopCase = null;
+
+/** Puts a shut case on the finish screen, to open with a tap. Left alone, it waits in the locker. */
+function offerCase() {
+  if (!openCase(loot.owned)) return;
+  const box = $('case');
+  const button = document.createElement('button');
+  button.className = 'shut';
+  button.id = 'case-open';
+  button.innerHTML = '<svg viewBox="0 0 120 84" aria-hidden="true"><path d="M45 18v-8h30v8" fill="none" stroke="#ffd24a" stroke-width="6"/><rect x="6" y="18" width="108" height="60" rx="8" fill="#5a3a6c"/><path d="M6 44h108" stroke="#1d1024" stroke-width="4"/><path d="M24 18v60M96 18v60" stroke="#472c56" stroke-width="8"/><rect x="50" y="36" width="20" height="20" rx="4" fill="#ffd24a"/></svg><b>Tap to open your case</b>';
+  button.addEventListener('click', () => unbox(box));
+  box.replaceChildren(button);
+  box.hidden = false;
+  stopCase = () => {
+    box.hidden = true;
+    box.replaceChildren();
+  };
+}
 
 /** Opens the next shut case. It is owned at once; the strip is for show. */
 function unbox(box, after = () => {}) {

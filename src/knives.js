@@ -210,7 +210,7 @@ const MAKE = {
       return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
     }));
     g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
-    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
+    return { edges: [edge], pivot: middle, trick: 'swing', sized: true, lean: 0.5 };
   },
 
   bayonet(g, p) {
@@ -272,38 +272,7 @@ const MAKE = {
     g.add(edge, solid([slab(base, 0.66, 0, 0.12), band(-8.5, 0.9, 0.5, 0.4)], p.grip));
     const stripes = Array.from({ length: 10 }, (_, i) => band(-0.72 - i * 0.78, i % 2 ? 0.96 : 1.02, i % 2 ? 0.46 : 0.5, 0.8));
     g.add(solid(stripes.filter((_, i) => i % 2), p.cord), solid(stripes.filter((_, i) => i % 2 === 0), p.cream));
-    return { edges: [edge], trick: 'toss' };
-  },
-
-  // Original: a blade that ripples like water, under a guard like a breaking wave.
-  riptide(g, p) {
-    const long = 12;
-    const sway = (y) => 0.5 * Math.sin(y * 1.28) * Math.min(1, y / 1.5) * (1 - 0.45 * (y / long));
-    const half = (y) => 0.82 * (1 - Math.max(0, y / long) ** 2.6);
-    const edge = solid(blade(upright(-0.4, long, (y) => sway(y) + half(y), (y) => sway(y) - half(y)), { rows: 110, bevel: 0.48, swedge: 0.48, clip: 0.03, ground: 0.05 }), p.steel);
-    const curl = (side) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0], [1.5, -0.25], [2.5, 0.35], [2.55, 1.25], [1.85, 1.45], [1.65, 0.9]].map(([x, y]) => new THREE.Vector3(x * side, y, 0))), 32, 0.24, 10);
-    const beads = Array.from({ length: 9 }, (_, i) => band(-1 - i * 0.86, 0.86 + 0.14 * Math.sin(i * 1.4), 0.48, 0.62, 0.22));
-    g.add(edge, solid(beads, p.cord), solid([band(-4.4, 0.7, 0.36, 8.2)], p.dark));
-    g.add(solid([curl(1), curl(-1), band(-0.2, 1.05, 0.5, 0.6), new THREE.SphereGeometry(1, 24, 16).scale(0.95, 0.8, 0.6).translate(0, -9, 0)], p.grip));
-    return { edges: [edge], trick: 'toss' };
-  },
-
-  // Original: the key to the city after dark. It swings on its bow.
-  key(g, p) {
-    const long = 11.6;
-    const taper = (y) => Math.max(0, (y - 9.6) / (long - 9.6));
-    // The bits of the key, cut like a skyline.
-    const line = [[1.2, -0.62], [4.2, -0.62], [4.21, -1.9], [5.1, -1.9], [5.11, -1.2], [5.7, -1.2], [5.71, -2.4], [6.7, -2.4], [6.71, -1.5], [7.4, -1.5], [7.41, -2.05], [8.4, -2.05], [8.41, -0.62], [20, -0.62]];
-    const bits = (y) => {
-      const i = line.findIndex(([at]) => at > y);
-      if (i < 1) return -0.62;
-      const [a, b] = [line[i - 1], line[i]];
-      return mix(a[1], b[1], (y - a[0]) / (b[0] - a[0]));
-    };
-    const edge = solid(blade(upright(-0.3, long, (y) => mix(0.62, 0, taper(y)), (y) => mix(bits(y), 0, taper(y))), { rows: 238, thick: 0.24, bevel: 0.14, swedge: 0.1, ground: 0.12, clip: 0.1, point: 0.85 }), p.steel);
-    g.add(edge, solid([band(-3.4, 0.8, 0.44, 6.6)], p.dark), solid([band(-1.6, 0.86, 0.48, 0.18), band(-2.9, 0.86, 0.48, 0.18), band(-4.2, 0.86, 0.48, 0.18), band(-5.5, 0.86, 0.48, 0.18)], p.glow));
-    g.add(solid([band(0, 1.2, 0.56, 0.5), band(0.5, 0.95, 0.48, 0.3), ring(0, -8.3, 1.25, 0.32), ring(-1.35, -9.9, 0.62, 0.24), ring(1.35, -9.9, 0.62, 0.24), ring(0, -10.6, 0.62, 0.24)], p.grip));
-    return { edges: [edge], pivot: [0, -9.2], trick: 'swing' };
+    return { edges: [edge], trick: 'toss', lean: 0.22 };
   },
 
   // Original: shards of light that hang in the air above the handle.
