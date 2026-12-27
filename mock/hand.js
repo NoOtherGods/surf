@@ -23,8 +23,35 @@ async function load() {
   set('skinIndex', get('bones', Uint8Array), 4);
   set('skinWeight', get('weights', Uint8Array), 4);
   g.setIndex(new THREE.BufferAttribute(get('index', Uint16Array), 1));
+  // How much each point faces the back of the hand, evened out over its
+  // neighbours: the real skin is wrinkled, and a seam must not follow that.
+  const [n, index] = [g.attributes.normal, g.index.array];
+  const same = new Map();
+  const first = Int32Array.from({ length: n.count }, (_, i) => {
+    const q = g.attributes.rest;
+    const id = `${q.getX(i)},${q.getY(i)},${q.getZ(i)}`;
+    if (!same.has(id)) same.set(id, i);
+    return same.get(id);
+  });
+  let face = Float32Array.from({ length: n.count }, (_, i) => n.getX(i));
+  for (let k = 0; k < 140; k++) {
+    const sum = new Float32Array(n.count);
+    const count = new Float32Array(n.count);
+    for (let t = 0; t < index.length; t += 3) {
+      const [a, b, c] = [first[index[t]], first[index[t + 1]], first[index[t + 2]]];
+      const all = face[a] + face[b] + face[c];
+      for (const i of [a, b, c]) {
+        sum[i] += all;
+        count[i] += 3;
+      }
+    }
+    face = face.map((_, i) => sum[first[i]] / (count[first[i]] || 1));
+  }
+  set('face', face, 1, 1);
+  const mirrored = g.clone();
+  mirrored.setIndex(new THREE.BufferAttribute(index.slice().reverse(), 1));
   // The knuckles and joints, in the coordinates of the hand laid flat, in cm.
-  return { g, inverses: head.inverses.map((m) => new THREE.Matrix4().fromArray(m)) };
+  return { g, mirrored, inverses: head.inverses.map((m) => new THREE.Matrix4().fromArray(m)) };
 }
 
 function joints(inverses) {
@@ -37,17 +64,17 @@ function joints(inverses) {
 export const COLOURS = { knit: '#30353e', pads: '#d8352f', shell: '#c9ced6', thread: '#e6dfcf', lamp: '#7ff0ff', sleeve: '#23262d', cuff: '#15171b' };
 
 export function gloveMaterial(inverses, c, uniforms) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.9 });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.7 });
   const col = (x) => ({ value: new THREE.Color(x) });
   m.look = { J: { value: joints(inverses) }, g1: col(c.knit), g2: col(c.pads), g3: col(c.shell), g4: col(c.thread), g5: col(c.lamp), uBeat: uniforms.uBeat };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.look);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 rest,nail;varying vec3 vR,vRN;uniform vec3 J[14];
+        attribute vec3 rest,nail;attribute float face;varying float vF;varying vec3 vR,vRN;uniform vec3 J[14];
         float bump(vec3 p,vec3 c,float r){return smoothstep(r,r*.55,length((p-c)*vec3(.6,1.,1.05)));}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vR=rest*100.;vRN=normal;float back=smoothstep(.2,.75,normal.x);float lift=.12;
+        vR=rest*100.;vRN=normal;vF=face;float back=smoothstep(.15,.6,face);float lift=.12;
         for(int i=0;i<4;i++)lift+=.3*back*bump(vR,J[i*3]+vec3(.8,.35,0.),1.2);
         for(int i=0;i<12;i++){vec3 q=vR-J[i];if(i-(i/3)*3<2)lift+=.12*back*smoothstep(-2.4,-2.1,q.y)*smoothstep(-.75,-1.,q.y)*smoothstep(.95,.75,abs(q.z));}
         lift+=.24*back*smoothstep(-1.5,-1.2,vR.y)*smoothstep(3.1,2.8,vR.y)*smoothstep(2.6,2.3,abs(vR.z-1.6)+.18*max(0.,vR.y));
@@ -57,18 +84,22 @@ export function gloveMaterial(inverses, c, uniforms) {
       .replace('#include <project_vertex>', 'transformed+=normalize(objectNormal)*lift;\n#include <project_vertex>');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vR,vRN;uniform vec3 J[14],g1,g2,g3,g4,g5;uniform float uBeat;${NOISE}
+        varying float vF;varying vec3 vR,vRN;uniform vec3 J[14],g1,g2,g3,g4,g5;uniform float uBeat;${NOISE}
         float line(float d,float w){float f=max(fwidth(d),.012);return 1.-smoothstep(w,w+f,abs(d));}
         float pad(vec3 p,int i){return length((p-J[i*3]-vec3(.8,.35,0.))*vec3(.6,1.,1.05));}
-        float hgt(vec3 p,vec3 n){vec2 k=vec2(p.y,p.z)*7.;float knit=.02*sin(k.x*3.14)*sin(k.y*3.14+k.x);
-          float leather=.014*fb(p*6.);return mix(knit,leather,step(.55,1.-n.x));}`)
+        float hgt(vec3 p,float f){vec2 k=vec2(p.y,p.z)*7.;float knit=.02*sin(k.x*3.14)*sin(k.y*3.14+k.x);
+          float leather=.007*n3(p*11.)+.014*n3(p*3.);return mix(knit,leather,step(f,.2));}`)
       .replace('#include <color_fragment>', `
-        vec3 rn=normalize(vRN);float back=smoothstep(.12,.5,rn.x);float RO=.92,ME=0.;vec3 GL=vec3(0.);
-        float skin=smoothstep(.52,.58,1.-rn.x); // leather round the palm and the sides
+        float back=smoothstep(.1,.35,vF);float RO=.92,ME=0.;vec3 GL=vec3(0.);
+        float skin=1.-smoothstep(.17,.2,vF); // leather round the palm and the sides
         float px=fwidth(vR.y)*7.;
-        vec3 col=mix(g1*(.86+.28*sin((vR.y+vR.z)*22.)*(1.-smoothstep(.3,1.2,px))*.5+.1*fb(vR*2.)),g1*.42+vec3(.02,.018,.016),skin);RO=mix(RO,.5,skin);
+        vec3 col=mix(g1*(.86+.28*sin((vR.y+vR.z)*22.)*(1.-smoothstep(.3,1.2,px))*.5+.1*fb(vR*2.)),vec3(.016,.0155,.018)*(.8+.4*n3(vR*2.6)+.2*n3(vR*11.)),skin);RO=mix(RO,.62,skin);
+        // the palm side: a second, softer panel along the fingers and the palm, folded at the joints
+        float inner=1.-smoothstep(-.44,-.41,vF);col=mix(col,vec3(.030,.029,.034)*(.8+.5*fb(vR*5.)),inner);RO=mix(RO,.82,inner);
+        for(int i=0;i<14;i++){vec3 q=vR-J[i];if(length(q.xz)<1.3)col*=1.-.4*inner*line(q.y+.1*sin(q.z*3.),.05);}
         // a tape seam down between the knit and the leather, with stitches
-        float sd=1.-rn.x-.55;col*=1.-.5*line(sd,.03);col=mix(col,g4*.85,.75*line(sd-.1,.018)*step(.42,fract(vR.y*2.8)));
+        col*=1.-.6*line(vF-.185,.025)-.35*line(vF+.425,.02);
+        float run=vR.y+vR.z*.6;col=mix(col,g4*.8,.8*line(vF-.05,.016)*step(.4,fract(run*2.8)));
         // finger shells
         float sh=0.;for(int i=0;i<12;i++){if(i-(i/3)*3>1)continue;vec3 q=vR-J[i];
           sh=max(sh,smoothstep(-2.3,-2.26,q.y)*smoothstep(-.86,-.9,q.y)*smoothstep(.84,.8,abs(q.z)));}
@@ -89,8 +120,8 @@ export function gloveMaterial(inverses, c, uniforms) {
         diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RO,.05,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=ME;')
-      .replace('#include <normal_fragment_maps>', `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float h0=hgt(vR,rn);
-        float hx=hgt(vR+dFdx(vR),rn)-h0,hy=hgt(vR+dFdy(vR),rn)-h0;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
+      .replace('#include <normal_fragment_maps>', `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float h0=hgt(vR,vF);
+        float hx=hgt(vR+dFdx(vR),vF+dFdx(vF))-h0,hy=hgt(vR+dFdy(vR),vF+dFdy(vF))-h0;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
         normal=normalize(abs(dt)*normal-sign(dt)*(hx*r1+hy*r2)*1.4*(1.-sh)*(1.-smoothstep(.5,1.5,px)));}`)
       .replace('#include <opaque_fragment>', 'outgoingLight+=GL;\n#include <opaque_fragment>');
   };
@@ -125,7 +156,9 @@ export async function gloveUp(hands, uniforms, colours = COLOURS) {
   const sleeve = sleeveMaterial(colours);
   for (const { mesh } of [hands.fingers, hands.spread]) {
     mesh.visible = false;
-    const own = new THREE.SkinnedMesh(data.g, glove);
+    // A mirrored hand turns its triangles inside out: that one gets them reversed.
+    hands.scene.updateMatrixWorld(true);
+    const own = new THREE.SkinnedMesh(mesh.skeleton.bones[1].matrixWorld.determinant() < 0 ? data.mirrored : data.g, glove);
     own.frustumCulled = false;
     own.bindMode = THREE.DetachedBindMode;
     own.bind(new THREE.Skeleton(mesh.skeleton.bones, data.inverses), new THREE.Matrix4());
