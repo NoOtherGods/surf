@@ -37,14 +37,12 @@ const RELAXED = [
 const RING = new THREE.Vector3();
 const SPOT = new THREE.Vector3();
 const UPWARD = v(0, 1, 0);
+const FACING = v(0, 0, 1);
 // From the hand's own axes (fingers up, palm to the eye) to how it holds a knife.
 const FRAME = new THREE.Matrix4()
   .makeRotationX(SLANT)
   .multiply(new THREE.Matrix4().makeBasis(v(0, 1, 0), v(0, 0, -1), v(-1, 0, 0)))
   .multiply(new THREE.Matrix4().makeTranslation(...HELD.map((c) => -c)));
-// Where a ring goes on the index finger, and a point past its tip on the way there.
-const ON_INDEX = v(3.25, 4.7, 0).applyMatrix4(FRAME);
-const OFF_TIP = v(4.4, 12, 8).applyMatrix4(FRAME);
 const STAND = 4.6; // height in the hand where the blade meets the handle
 const TILT = [-0.55, 0.25, 0.42]; // how the whole right arm leans
 // Turns the upright hold into the resting one: the blade reaches ahead, a little
@@ -57,13 +55,24 @@ const ACROSS = (() => {
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert().multiply(seen);
 })();
 const ARM_ACROSS = v(0.4, -0.66, 0.64).normalize().applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert());
+/** A direction as the leaning arm sees it. */
+function ahead(way) {
+  return way.normalize().applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert());
+}
+/** Turns the upright hand so that its fingers point one way and its back faces another. */
+function hold(fingers, back) {
+  const [y, z] = [ahead(fingers), ahead(back).negate()];
+  z.addScaledVector(y, -z.dot(y)).normalize();
+  const turned = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
+  return { across: turned.multiply(new THREE.Quaternion().setFromRotationMatrix(FRAME).invert()) };
+}
 const RESTING = { tall: v(-6.5, -1.5, 0), wide: v(-2, -1, 0) };
 // How each handle sits in the closed hand: across it, along
 // it, towards the wrist, and how
 // much every finger gives, from index to thumb.
 const SEAT = {
   butterfly: [-0.34, -0.11, 0.49, 0, 0, 0.06, 0, 0],
-  karambit: [0, 0, 0, 0, 0, 0, 0, 0],
+  karambit: [0, 0, 0, 0, 0, 0, 0, 0], // see REVERSED
   bayonet: [0, 0.85, 0.3, 0, 0.1, 0.04, 0, 0],
   m9: [0, 1.6, 0.45, 0.02, 0.15, 0.09, 0, 0],
   paracord: [0, -0.15, 0.19, 0.12, 0.14, 0.06, 0, 0],
@@ -71,6 +80,25 @@ const SEAT = {
   prism: [0, 1.2, 0, 0, 0.14, 0.04, 0.01, 0],
 };
 const GIVE = [0.1, 0.2, 0.2, 0.2, 0]; // how far each finger gives way while the knife turns in the hand
+// The karambit is held the other way round: the index finger is through its ring
+// for good, the handle lies in the fist and the blade comes out past the little
+// finger. Its own bends, from index to thumb, how it sits on the first bone of
+// the index and how the hand rests.
+const REVERSED = {
+  bends: [[1.541, 1.091, 0.692, 0.168], [0.837, 1.823, 0.962, -0.036], [1.042, 1.754, 0.756, 0.05], [1.144, 1.378, 0.8, -0.038], [-0.162, 1.173, 1.246, 0.146]],
+  out: [2.485, 4.5], // how far along the bone the ring is, in the fist and while it turns
+  shift: [0.115, -0.029],
+  lean: [-0.133, -0.03],
+  turn: -0.182,
+  // Where the fingers point and where the back of the hand faces at rest.
+  ...hold(v(-0.34, 0.42, -0.84), v(-0.08, 0.88, 0.45)),
+  arm: ahead(v(0.45, -0.6, 0.66)),
+  resting: { tall: v(-10.5, -1, 0), wide: v(-9, 0.5, 0) },
+  aside: v(-1.5, -0.5, 0), // and the free hand, out of the way
+};
+// The knife on that bone: its flat across it, the edge towards the knuckles.
+const ON_BONE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v(0, 0, 1), v(-1, 0, 0), v(0, -1, 0)));
+const SPUN = new THREE.Quaternion();
 const BEND = new THREE.Quaternion();
 const STRAIGHT = new THREE.Quaternion();
 const EULER = new THREE.Euler();
@@ -92,6 +120,84 @@ function unpack(mesh) {
     geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(bytes(mesh.weights)), 4, true));
   }
   return geo;
+}
+
+/**
+ * Cuts the glove open where two fingers are grown together above the knuckles,
+ * so that no threads stretch between them once they part, and closes the side
+ * of each finger where the cut was.
+ */
+function part(geo) {
+  const { position, skinIndex, skinWeight } = geo.attributes;
+  // Which finger every point belongs to, or -1 near the palm and on the thumb.
+  const owner = Array.from({ length: position.count }, (_, i) => {
+    let [most, whose, palm] = [0, -1, 0];
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      if (skinIndex.array[k] < 2) palm += skinWeight.array[k];
+      else if (skinWeight.array[k] > most) [most, whose] = [skinWeight.array[k], Math.floor((skinIndex.array[k] - 2) / 3)];
+    }
+    return palm < 75 && whose < 4 ? whose : -1;
+  });
+  const index = [];
+  const cut = [];
+  const old = geo.index.array;
+  for (let i = 0; i < old.length; i += 3) {
+    const face = [old[i], old[i + 1], old[i + 2]];
+    const owners = new Set(face.map((a) => owner[a]));
+    if (owners.size === 1 || owners.has(-1)) index.push(...face);
+    else cut.push(face);
+  }
+  const extra = []; // new points: the middle of each side that was cut
+  while (cut.length) {
+    // One seam: faces that hang together.
+    const seam = [cut.pop()];
+    const points = new Set(seam[0]);
+    for (let found = true; found; ) {
+      found = false;
+      for (let i = cut.length - 1; i >= 0; i--) {
+        if (cut[i].filter((a) => points.has(a)).length < 2) continue;
+        cut[i].forEach((a) => points.add(a));
+        seam.push(...cut.splice(i, 1));
+        found = true;
+      }
+    }
+    // Its rim, running the way its faces do.
+    const edges = new Set(seam.flatMap(([a, b, c]) => [`${a} ${b}`, `${b} ${c}`, `${c} ${a}`]));
+    const rim = [...edges].map((e) => e.split(' ').map(Number)).filter(([a, b]) => !edges.has(`${b} ${a}`));
+    const across = rim.filter(([a, b]) => owner[a] !== owner[b]);
+    if (across.length !== 0 && across.length !== 2) {
+      seam.forEach((face) => index.push(...face));
+      continue;
+    }
+    const middle = {};
+    for (const [a, b] of rim) {
+      const who = owner[a];
+      if (who !== owner[b]) continue;
+      if (!(who in middle)) {
+        middle[who] = position.count + extra.length;
+        extra.push(rim.filter((e) => owner[e[0]] === who && owner[e[1]] === who).map(([c]) => c));
+      }
+      index.push(a, b, middle[who]);
+    }
+    if (!across.length) continue;
+    const [[a, b], [c, d]] = across; // at the web between the knuckles the two stay joined
+    index.push(a, b, c, a, c, d);
+    if (owner[b] in middle) index.push(b, middle[owner[b]], c);
+    if (owner[a] in middle) index.push(d, middle[owner[a]], a);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, { array, itemSize, normalized }] of Object.entries(geo.attributes)) {
+    const more = new array.constructor(array.length + extra.length * itemSize);
+    more.set(array);
+    extra.forEach((round, n) => {
+      for (let k = 0; k < itemSize; k++) {
+        const sum = round.reduce((t, i) => t + array[i * itemSize + k], 0) / round.length;
+        more[array.length + n * itemSize + k] = name.startsWith('skin') ? array[round[round.length >> 1] * itemSize + k] : sum;
+      }
+    });
+    out.setAttribute(name, new THREE.BufferAttribute(more, itemSize, normalized));
+  }
+  return out.setIndex(index);
 }
 
 /**
@@ -154,6 +260,7 @@ export class Hands {
     this.paint = { glove: cloth(GLOVE, TRIM, 34), sleeve: cloth(SLEEVE, TRIM, 22) };
     this.steel = paints();
     this.shapes = [unpack(GLOVE_MESH), unpack(SLEEVE_MESH)];
+    this.parted = part(this.shapes[0]);
     this.right = this.fist();
     this.left = this.open();
     this.wear();
@@ -216,6 +323,7 @@ export class Hands {
     const sleeve = new THREE.Mesh(this.shapes[1], this.paint.sleeve);
     sleeve.frustumCulled = false;
     arm.add(sleeve);
+    digits.mesh = mesh;
     return digits;
   }
 
@@ -250,7 +358,7 @@ export class Hands {
   /** Bends the fingers of the knife hand, each from gripping (0) to loose (1). */
   curl(digits, loose) {
     digits.forEach((bones, i) => {
-      const [grip, free] = GRIP[i];
+      const [grip, free] = [this.own?.bends[i] ?? GRIP[i][0], GRIP[i][1]];
       bones.forEach((bone, k) => {
         const [a, side = 0] = [grip[k] + (free[k] - grip[k]) * loose[i], k === 0 ? grip[3] + (free[3] - grip[3]) * loose[i] : 0];
         BEND.setFromEuler(EULER.set(a, 0, side, 'ZXY'));
@@ -263,7 +371,7 @@ export class Hands {
   /** Points the arm where it goes, rolled along with the hand so the sleeve never wrings. */
   twist() {
     const { joint, frame, up } = this.sleeve;
-    const toward = up.clone().lerp(ARM_ACROSS, this.pose.hold).normalize();
+    const toward = up.clone().lerp(this.own?.arm ?? ARM_ACROSS, this.pose.hold).normalize();
     const hand = this.wrist.quaternion.clone().multiply(frame);
     const down = v(0, -1, 0).applyQuaternion(hand);
     BEND.setFromUnitVectors(down, toward).multiply(hand);
@@ -296,8 +404,10 @@ export class Hands {
       this.knife?.group.removeFromParent();
       this.knife = buildKnife(model, this.steel);
       this.hand.add(this.knife.group);
+      this.own = model === 'karambit' ? REVERSED : null;
+      this.fingers.mesh.geometry = this.own ? this.parted : this.shapes[0];
       // A curved blade is held higher, so that its point still aims ahead.
-      this.across = ACROSS.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), this.knife.lean ?? 0));
+      this.across = this.own?.across ?? ACROSS.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), this.knife.lean ?? 0));
       const [, , , ...slack] = SEAT[model];
       this.seat = SEAT[model];
       this.slack = slack;
@@ -308,17 +418,34 @@ export class Hands {
     finish(this.knife, this.steel, look);
   }
 
+  /** Moves the knife that hangs on the index finger, wherever that finger is. */
+  ringKnife(p) {
+    const { group, pivot } = this.knife;
+    const { out, shift, lean, turn } = this.own;
+    const bone = this.fingers[0][0];
+    const u = Math.max(0, 1 - p.hook);
+    group.quaternion.copy(bone.quaternion)
+      .multiply(SPUN.setFromEuler(EULER.set(lean[0] * u + p.kp, 0, lean[1] * u + p.kw, 'XYZ')))
+      .multiply(ON_BONE)
+      .multiply(SPUN.setFromAxisAngle(FACING, turn + p.spin * Math.PI));
+    group.position.set(shift[0] * u, out[0] + (out[1] - out[0]) * p.hook, shift[1] * u).applyQuaternion(bone.quaternion).add(bone.position);
+    group.position.applyMatrix4(FRAME);
+    group.quaternion.premultiply(SPUN.setFromRotationMatrix(FRAME));
+    group.position.sub(RING.set(...pivot, 0).applyQuaternion(group.quaternion));
+    group.position.x += p.kx;
+    group.position.y += p.ky + p.rise;
+    group.position.z += p.kz;
+  }
+
   /** Moves the knife and its parts to match a pose. */
   moveKnife(p) {
+    if (this.own) return this.ringKnife(p);
     const { group, pivot, flips, bite, floats, shards } = this.knife;
-    // Turned about its ring, which is in the hand or slides over the fingertip.
-    group.rotation.set(SLANT * p.hook + p.kp, p.kw, (p.spin + p.flip) * Math.PI);
+    group.rotation.set(p.kp, p.kw, (p.spin + p.flip) * Math.PI);
     // At rest the edge runs along the knuckles; a raised hand shows the flat.
-    group.rotateY((p.whirl - (this.knife.trick === 'swing' ? 0 : p.hold / 2)) * Math.PI);
+    group.rotateY((p.whirl - p.hold / 2) * Math.PI);
     const centre = p.flip || p.at || p.by ? [p.by, p.at] : pivot;
-    const u = p.hook;
-    const [a, b, c] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
-    RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0).multiplyScalar(a).addScaledVector(OFF_TIP, b).addScaledVector(ON_INDEX, c);
+    RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0);
     group.position.copy(RING).sub(v(...centre, 0).applyEuler(group.rotation));
     const [sx, sy, sz] = this.seat;
     group.position.x += p.kx + sx * p.hold;
@@ -436,7 +563,7 @@ export class Hands {
     this.right.position.y += p.lift;
     this.right.position.z += p.z;
     this.wrist.quaternion.setFromEuler(EULER.set(p.tip, p.turn, p.roll, 'XYZ')).multiply(BEND.identity().slerp(this.across, p.hold));
-    this.right.position.addScaledVector(RESTING[tall ? 'tall' : 'wide'], p.hold);
+    this.right.position.addScaledVector((this.own?.resting ?? RESTING)[tall ? 'tall' : 'wide'], p.hold);
     this.twist();
     this.right.rotation.x += p.tip * 0.25;
     this.right.rotation.y += p.turn * 0.2;
@@ -449,6 +576,7 @@ export class Hands {
     this.left.position.x += p.lx;
     this.left.position.y += p.ly;
     this.left.position.z += p.lz;
+    if (this.own) this.left.position.addScaledVector(this.own.aside, p.hold);
     this.left.rotation.z += p.lr;
     this.left.rotation.x += p.lp;
     this.left.rotation.y += p.lw;
@@ -469,16 +597,22 @@ export class Hands {
       ).multiplyScalar(1.25 * scale);
       this.left.position.lerp(SPOT.add(this.right.position), p.meet);
     }
-    this.moveKnife(p);
-    const turning = this.knife.trick === 'swing' ? 0 : Math.max(0, 4 * p.hold * (1 - p.hold));
+    if (!this.own) this.moveKnife(p);
+    const turning = this.own ? 0 : Math.max(0, 4 * p.hold * (1 - p.hold));
+    this.bendRight(p, turning);
+    if (this.own) this.moveKnife(p);
+    // The free hand is never quite still, and spreads as the player falls.
+    this.bendLeft();
+  }
+  /** Bends the fingers of the knife hand to match a pose. */
+  bendRight(p, turning) {
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
     this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i) + Math.max(this.slack[i], GIVE[i] * turning)))));
     // The index finger alone can point.
     if (p.point > 0) this.fingers[0].forEach((bone, k) => bone.quaternion.slerp(k ? STRAIGHT : BEND.copy(bone.userData.rest), p.point));
     if (p.thumb > 0) this.fingers[4].forEach((bone, k) => bone.quaternion.slerp(k ? THUMB_OUT[k] : BEND.copy(bone.userData.rest).multiply(THUMB_OUT[0]), p.thumb));
-    // The free hand is never quite still, and spreads as the player falls.
-    this.bendLeft();
   }
+
   bendLeft() {
     this.spread.forEach((bones, i) => {
       const idle = this.calm ? 0 : Math.sin(this.clock * 1.3 - i * 0.5) * 0.05 + this.bump * 0.25 - this.lift * 0.12;

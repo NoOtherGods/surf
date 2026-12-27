@@ -20,12 +20,13 @@
 //   kx ky kz   move it, in centimetres; rise is the same as ky
 //   kp kw   lean it about x and y, in radians
 //   flip    turns it over about where blade and handle meet, in half turns
-//   spin    turns it about its ring, in half turns
+//   spin    turns the karambit about its ring, in half turns
 //   at      which point along the knife stays put when flip, kp and kw turn it:
 //           centimetres up from where blade and handle meet, so -4 is mid grip
 //   by      the same, but how far that point is to the right of the knife
 //   whirl   rolls it about its own length, in half turns
-//   hook    slides the ring from the grip (0) onto the index finger (1)
+//   hook    slides the karambit's ring along the index finger: 0 in the fist, 1
+//           where it turns freely, more than 3.5 past the tip
 //   blade bite   the butterfly's blade and loose handle, in half turns: blade 1
 //           is folded into the handles, bite 1 or -1 has the handle up
 //   twist   turns floating shards, in half turns

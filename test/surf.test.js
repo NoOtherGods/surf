@@ -724,6 +724,7 @@ test('the knife flourish starts in the air, survives landings and fills about a 
 const BLADE = [[-0.9, 0.9], [1, 17], 0.1];
 const HOOK = [[-3.6, 1], [2, 8.5], 0.14]; // the karambit's curved blade
 const HANDLE = [[-0.7, 0.7], [-7.5, -0.5], 0.36];
+const CURVED = [[-0.2, 2.6], [-8, -0.5], 0.36]; // the karambit's handle, beside its ring
 test('a case is gold one time in ten, never repeats and runs dry', () => {
   assert.equal(TIERS.reduce((sum, t) => sum + t.odds, 0), 100);
   let seed = 7;
@@ -753,7 +754,7 @@ for (const { id: model } of MODELS) {
     const p = new THREE.Vector3();
     const inverse = new THREE.Matrix4();
     const { group, flips, bite, floats, trick } = hands.knife;
-    const parts = trick === 'flip' ? [[flips, BLADE], [bite, [[-0.5, 0.5], [-11.2, 0.5], 0.38]]] : trick === 'float' ? [[floats, [[-1, 1], [1.5, 11], 0.4]]] : [[group, model === 'karambit' ? HOOK : BLADE], [group, HANDLE]];
+    const parts = trick === 'flip' ? [[flips, BLADE], [bite, [[-0.5, 0.5], [-11.2, 0.5], 0.38]]] : trick === 'float' ? [[floats, [[-1, 1], [1.5, 11], 0.4]]] : model === 'karambit' ? [[group, HOOK], [group, CURVED]] : [[group, BLADE], [group, HANDLE]];
     const watch = (seconds) => {
       for (let t = 0; t < seconds; t += 0.08) {
         for (let i = 0; i < 4; i++) hands.update({ rampNormal: t > 0.2 ? [1, 0, 0] : null, vel: [0, 0, 0], state: 'running' }, 0, 0.02);

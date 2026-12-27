@@ -212,7 +212,7 @@ const MAKE = {
       return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
     }));
     g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
-    return { edges: [edge], pivot: middle, trick: 'swing', sized: true, lean: 0.5 };
+    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
   },
 
   bayonet(g, p) {
