@@ -82,6 +82,8 @@ export class View {
       o.dispose?.();
     });
     this.world.clear();
+    this.assets?.all.forEach((t) => t.dispose());
+    this.assets = null;
     delete this.world.userData.isles;
     this.map = map;
     this.look = world;
@@ -106,7 +108,7 @@ export class View {
     this.scene.environment = null;
     this.sky.material.dispose();
     const kit = { way: this.way, group: this.world, map, ticks: this.ticks, renderer: r, scene: this.scene, pmrem: this.pmrem };
-    if (world.load) kit.assets = await world.load(kit);
+    if (world.load) this.assets = kit.assets = await world.load(kit);
     this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
     this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape);
     this.addEnds(world, kit);
@@ -118,6 +120,7 @@ export class View {
     // Light for the hands, taken from the same sky.
     const dome = new THREE.Scene();
     const ball = this.sky.clone();
+    if (world.envMaterial) ball.material = world.envMaterial(kit);
     dome.add(ball);
     this.env?.dispose();
     this.env = this.pmrem.fromScene(dome, 0.02, 10, 90000);

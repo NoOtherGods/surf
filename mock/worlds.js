@@ -61,7 +61,7 @@ const ball = (r, n = 18) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7));
 
 // --- Things that move ---------------------------------------------------------
 /** Birds that circle and flap, all in one draw. */
-function birds(places, colour, size = 60) {
+export function birds(places, colour, size = 60) {
   const wing = new THREE.BufferGeometry();
   // x out along the wings, y how much each point flaps
   wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, -1.1, 0.5, 0, 0, 0, 0.35, 0, 0, -0.5, 0, 0, 0.35, 1.1, 0.5, 0, -1.1, 0.5, 0, -2.1, 1, 0.35, -0.75, 0.35, 0.3, 1.1, 0.5, 0, 0.75, 0.35, 0.3, 2.1, 1, 0.35], 3));
@@ -375,7 +375,7 @@ const nightline = {
 
 // --- Ember: a burning canyon in a dream -------------------------------------------
 const ember = {
-  level: 'w4-1', name: 'Ember', style: 'Minimal', about: 'A canyon under a cracked moon',
+  level: 'w3-3', name: 'Ember', style: 'Minimal', about: 'A canyon under a cracked moon',
   css: ['#c2453a', '#ffb45a'],
   sky: { high: '#3a1a4a', mid: '#c2453f', sunSize: 0, sun: '#ffd9a0', stars: 0.5, bands: '#ff9a5a' },
   sunAt: [-0.42, 0.3, -0.86], sunColour: '#ffc98a', sunLight: 2.7, hemi: ['#ff9a8a', '#6a2350', 1.35],
@@ -430,11 +430,14 @@ const ember = {
     soup.build(rock, group);
     // The moon: a dark shell, split, with fire inside.
     const moon = (p, R) => {
-      const g = new THREE.IcosahedronGeometry(1, 24);
+      const half = new THREE.IcosahedronGeometry(1, 16);
+      const count = half.attributes.position.count;
+      const g = merge([half, half.clone()]);
+      g.setAttribute('side2', new THREE.BufferAttribute(new Float32Array(count * 2).map((_, i) => (i < count ? -1 : 1)), 1));
       const shell = new THREE.Mesh(g, new THREE.ShaderMaterial({
         uniforms: { ...air }, side: THREE.DoubleSide,
-        vertexShader: `varying vec3 q,w,n;void main(){q=position;vec3 p=position;float s=step(0.,p.x*.8+p.y*.55+.18*sin(p.y*6.)+.1*sin(p.z*11.));p+=(s*2.-1.)*vec3(.1,.07,0.);n=normalize(mat3(modelMatrix)*normal);w=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-        fragmentShader: `${AIR}varying vec3 q,w,n;void main(){float d=q.x*.8+q.y*.55+.18*sin(q.y*6.)+.1*sin(q.z*11.);if(abs(d)<.02)discard;
+        vertexShader: `attribute float side2;varying float s;varying vec3 q,w,n;void main(){q=position;s=side2;vec3 p=position+side2*vec3(.1,.07,0.);n=normalize(mat3(modelMatrix)*normal);w=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+        fragmentShader: `${AIR}varying float s;varying vec3 q,w,n;void main(){float d=q.x*.8+q.y*.55+.18*sin(q.y*6.)+.1*sin(q.z*11.);if(d*s<.02)discard;
           float c=smoothstep(.03,.0,abs(vnoise(q.xy*7.+q.z*5.)-.5)*.16+.012*abs(d)*6.);float l=max(0.,dot(normalize(n),normalize(vec3(-.8,.5,.35))));
           vec3 k=mix(vec3(.23,.09,.24),vec3(.62,.24,.30),l*.8+.15);float hot=smoothstep(.16,.02,abs(d));k=mix(k,vec3(1.,.62,.26),max(hot,c*.55)*(.75+.25*uBeat));
           if(!gl_FrontFacing)k=vec3(1.,.55,.2);vec3 a=inAir(k,w);gl_FragColor=vec4(mix(a,k,.55),1.);}`,
@@ -455,7 +458,19 @@ const ember = {
     const end = way.at(way.length);
     moon(end.p.clone().addScaledVector(end.ahead, 15000).add(v(0, 3600, 0)), 3600);
     group.add(birds(Array.from({ length: 36 }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 4000, 900 + r() * 1500); return { p: s.p, r: 400 + r() * 700 }; }), '#4a1a3a', 80));
+    return land;
   },
 };
 
-export const WORLDS = [arcadia, nightline, ember];
+export const minimal = { arcadia, nightline, ember };
+
+/** Shapes for buildings, made once. */
+let made;
+export function shapes() {
+  return (made ??= {
+    unit: box(1, 1, 1), round: turned([[1, 0], [1, 1], [0, 1]], 40), dome: dome(1, 32),
+    arch: solidOf(archShape(8.6, 17, 12, 24), 3.4, 16), cornice: box(12.6, 1.1, 4.6),
+    gate: solidOf(archShape(9, 14, 20, 25), 6, 32),
+    tall: column(34, 1.9), stump: turned([[1.9, 0], [1.75, 13], [1.2, 14.2], [0, 13.4]], 20), drum: turned([[0, 0], [1.8, 0], [1.75, 6], [0, 6]], 20),
+  });
+}

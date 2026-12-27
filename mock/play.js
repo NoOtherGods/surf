@@ -6,7 +6,10 @@ import { TICK } from '../src/physics.js';
 import { Input } from '../src/input.js';
 import { Sound } from '../src/sound.js';
 import { View } from './view.js';
-import { WORLDS } from './worlds.js';
+import { minimal } from './worlds.js';
+import { ruins, saltwind } from './real.js';
+
+const WORLDS = [minimal.arcadia, saltwind, minimal.nightline, ruins, minimal.ember];
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.mock.';

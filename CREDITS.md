@@ -32,3 +32,30 @@ in `src/levels.js` and `src/halls.js` and contain nothing from surf_utopia.
 ## Software
 
 three.js, MIT license, in `vendor/`.
+
+## Graphics mockup (`mock/`)
+
+The hand in `mock/hand.bin` is reworked from the generic hand model of
+`@webxr-input-profiles/assets`, MIT License, Copyright (c) 2019 Amazon:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+Photo textures and skies in `mock/tex/` are from Poly Haven (polyhaven.com), CC0:
+marble_cliff_01, aerial_rocks_02, aerial_grass_rock, large_sandstone_blocks_01,
+concrete_wall_008, kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky.

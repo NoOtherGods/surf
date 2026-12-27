@@ -21,16 +21,20 @@ export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 
     let cap = Infinity;
     let best = Infinity;
     let y = 0;
+    let side = [0, 0];
     const turn = fbm(x / 2400 + seed, z / 2400, 3);
     const lean = steep * mix(0.55, 1.6, turn);
     for (const p of pts) {
       const d = Math.hypot(p[0] - x, p[2] - z);
       cap = Math.min(cap, p[1] + low + Math.max(0, d - wide) * lean);
-      if (d < best) [best, y] = [d, p[1]];
+      if (d < best) {
+        [best, y] = [d, p[1]];
+        side = [x - p[0], z - p[2]];
+      }
     }
     const top = y + crest * mix(0.35, 1.25, fbm(x / 9000 + seed * 3, z / 9000, 3)) + rough * (fbm(x / 3000, z / 3000 + seed, 4) - 0.5) * 2 - Math.max(0, best - 9000) * 0.12;
     let h = Math.min(cap, top) + smooth(wide * 0.6, wide * 2, best) * 220 * (fbm(x / 700 + seed, z / 700, 3) - 0.5);
-    if (shape) h = Math.min(cap, shape(x, z, h, { d: best, y }));
+    if (shape) h = Math.min(cap, shape(x, z, h, { d: best, y, side }));
     if (step) {
       const k = h / step + 0.6 * fbm(x / 5000, z / 5000, 2);
       const f = k - Math.floor(k);
@@ -46,7 +50,7 @@ export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 
       const c = [(i + 0.5) * tile, (j + 0.5) * tile];
       const { d } = way.near(...c);
       if (d > reach) continue;
-      const n = d < close ? fine : d < close * 1.9 ? fine / 3 : fine / 6;
+      const n = d < close ? fine : Math.round(d < close * 1.9 ? fine / 3 : fine / 6);
       group.add(patch(i * tile, j * tile, tile, n, height, material, uv));
     }
   }
