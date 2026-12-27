@@ -5,7 +5,8 @@ const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
 export class Sound {
-  enabled = true;
+  effects = 0.7; // volumes, 0 to 1
+  loud = 0.8;
   style = 'liquid';
   target = Infinity; // the speed that sets off the drop
   sample = -1;
@@ -14,23 +15,36 @@ export class Sound {
 
   /** Must be called from a user gesture. */
   unlock() {
-    if (!this.enabled && this.style === 'off') return;
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       this.ctx = new Ctx();
       const { ctx } = this;
-      this.out = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
-      this.out.connect(ctx.destination);
+      // Two separate paths, so turning one up never pushes the other down.
+      const path = (threshold) => {
+        const gain = new GainNode(ctx, { gain: 0 });
+        gain.connect(new DynamicsCompressorNode(ctx, { threshold, ratio: 8, attack: 0.003, release: 0.15 })).connect(ctx.destination);
+        return gain;
+      };
+      this.out = path(-12);
+      this.stage = path(-5);
+      this.mix();
       this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       this.wind = this.channel('lowpass', 300, 0.6);
       this.rush = this.channel('bandpass', 2600, 0.8);
       this.scrape = this.channel('bandpass', 900, 2.5);
-      this.tune = new Music(ctx, this.out, this);
+      this.tune = new Music(ctx, this.stage, this);
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
+
+  /** Sets both volumes. Squared, so the sliders feel even. */
+  mix() {
+    if (!this.ctx) return;
+    this.out.gain.setTargetAtTime(this.effects ** 2 * 1.9, this.ctx.currentTime, 0.03);
+    this.stage.gain.setTargetAtTime(this.loud ** 2 * 2.6, this.ctx.currentTime, 0.03);
   }
 
   channel(type, frequency, q) {
@@ -44,8 +58,8 @@ export class Sound {
 
   update(speed, onRamp, playing) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const s = this.enabled ? clamp(speed / 2000) : 0;
-    const fast = this.enabled ? clamp((speed - 1500) / 1500) : 0;
+    const s = clamp(speed / 2000);
+    const fast = clamp((speed - 1500) / 1500);
     const now = this.ctx.currentTime;
     this.wind.gain.gain.setTargetAtTime(s * s * 0.3, now, 0.08);
     this.wind.filter.frequency.setTargetAtTime(250 + s * 1500, now, 0.08);
@@ -53,7 +67,7 @@ export class Sound {
     this.rush.filter.frequency.setTargetAtTime(2200 + fast * 2600, now, 0.12);
     this.scrape.gain.gain.setTargetAtTime(onRamp ? s * 0.12 : 0, now, 0.03);
     this.scrape.filter.frequency.setTargetAtTime(600 + s * 1400, now, 0.05);
-    this.play(speed, playing);
+    this.play(this.loud > 0 ? speed : 0, playing);
   }
 
   /** Plays the chosen style from quiet to full, drop and all, for the settings. */
@@ -140,7 +154,7 @@ export class Sound {
   }
 
   get ready() {
-    return this.enabled && this.ctx?.state === 'running';
+    return this.effects > 0 && this.ctx?.state === 'running';
   }
 
   /** A landing: heavier after a long flight, and harsher when it cost speed. */
@@ -155,6 +169,19 @@ export class Sound {
 
   fall() {
     if (this.ready) this.thump(this.out, this.ctx.currentTime, 320, 0.4, 0.4);
+  }
+
+  /** A tile of a case going by. */
+  tick() {
+    if (this.ready) this.note(this.out, 'square', 84, this.ctx.currentTime, 0.03, 0.05, 3000, 0.001);
+  }
+
+  /** What was in the case: more notes for a better tier, 0 to 4. */
+  prize(tier) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    [0, 7, 12, 16, 19, 24, 28, 31].slice(0, 2 + Math.round(tier * 1.5)).forEach((n, i) => this.note(this.out, 'triangle', 60 + n, t + i * 0.07, 0.9, 0.2, 7000, 0.004));
+    if (tier === 4) this.hiss(this.out, t, 6000, 0.12, 0.9);
   }
 
   finish(gold) {

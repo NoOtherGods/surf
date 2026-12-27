@@ -1,7 +1,8 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel } from './levels.js';
 import { ALL_STARS, addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf, targetOf } from './campaign.js';
-import { LOCKER, chosen, newlyOpen, nextOpen } from './unlocks.js';
+import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, trailOf, worn } from './unlocks.js';
+import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
 import { Game, GHOST_EVERY } from './game.js';
@@ -11,7 +12,8 @@ import { Sound } from './sound.js';
 import { Recorder } from './record.js';
 import { Uploader } from './upload.js';
 import { View } from './scene.js';
-import { boardOf, boards } from './boards.js';
+import { boardOf } from './boards.js';
+import { pictures } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.v1.';
@@ -33,11 +35,13 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, style: 'liquid', wear: {}, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sfx: 70, loud: 80, style: 'liquid', wear: {}, ghost: true, hands: true, size: 80, rescue: true, guide: true, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
 prefs.player ||= 'p' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
 if (prefs.music === false) prefs.style = 'off'; // from when music was only on or off
+if (prefs.sound === false) prefs.sfx = 0;
 delete prefs.music;
+delete prefs.sound;
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
 /** A course that ships with the game. */
 const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : buildLevel(id));
@@ -51,6 +55,11 @@ const getBest = () => (bests[bestKey()] ??= load('best3.' + bestKey(), null));
 // What has been achieved in every level, in either control mode.
 const results = load('results', null) ?? Object.fromEntries(Object.keys(load('times', {})).map((id) => [id, { done: true }]));
 if (load('best3.arcadia.one', null) || load('best3.arcadia.pro', null)) results.arcadia ??= { done: true };
+
+// What has come out of cases, and how many are still shut. Levels finished
+// before there were cases each count for one, and what stars had opened stays.
+const loot = load('loot', null) ?? { owned: earnedBefore(starsOf(results)), shut: Object.values(results).filter((r) => r.done).length };
+if (prefs.wear.knife && !itemOf(prefs.wear.knife)) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
 const sound = new Sound();
 const view = new View($('view'), map);
 let dots = [];
@@ -142,6 +151,10 @@ const input = new Input($('view'), {
 function showState() {
   document.body.dataset.state = game.state;
   $('result').hidden = game.state !== 'finished';
+  if (game.state !== 'finished') {
+    stopCase?.();
+    stopCase = null;
+  }
   if (game.state !== 'ready') return;
   const best = getBest();
   const level = levelOf(map.id);
@@ -223,11 +236,11 @@ function finish({ time, falls, top }) {
       li.textContent = g.text + (g.met({ time, falls, top }) && !had?.goals?.[i] ? ', done!' : '');
       return li;
     }));
-    const opened = newlyOpen(before, after);
-    const ahead = nextOpen(after);
+    const opened = newTrails(before, after);
+    const ahead = nextTrail(after);
     $('earned').textContent = opened.length
-      ? `Unlocked: ${opened.map((i) => i.name).join(', ')}. Find it in the locker.`
-      : `${after > before ? `+${after - before} stars. ` : ''}${ahead ? `${ahead.stars - after} more for ${ahead.name}.` : ''}`;
+      ? `New speed streaks: ${opened.map((i) => i.name).join(', ')}. Find them in the locker.`
+      : `${after > before ? `+${after - before} stars. ` : ''}${ahead ? `${ahead.stars - after} more for ${ahead.name} streaks.` : ''}`;
     const won = medal(map.id, time);
     const up = nextMedal(map.id, time);
     $('won').append(badge(won), `${won[0].toUpperCase()}${won.slice(1)} medal${up ? `, ${up.name} at ${up.time.toFixed(2)}` : ''}`);
@@ -247,7 +260,38 @@ function finish({ time, falls, top }) {
   sound.finish(level ? medal(map.id, time) === 'gold' : record);
   buzz([20, 40, 60]);
   showState();
+  $('result').scrollTop = 0;
+  loot.shut++;
+  unbox($('case'));
 }
+
+let stopCase = null;
+
+/** Opens the next shut case. It is owned at once; the strip is for show. */
+function unbox(box, after = () => {}) {
+  stopCase?.();
+  stopCase = null;
+  const item = loot.shut > 0 ? openCase(loot.owned) : null;
+  loot.shut = item ? loot.shut - 1 : 0;
+  if (item) loot.owned = [...loot.owned, item.id];
+  save('loot', loot);
+  if (!item) return after();
+  stopCase = spin(box, item, {
+    tick: () => sound.tick(),
+    won: () => {
+      sound.prize(item.tier);
+      buzz(item.tier === 4 ? [40, 50, 40, 50, 120] : 40);
+      after();
+    },
+    use: () => {
+      prefs.wear = { ...prefs.wear, [item.slot]: item.id };
+      save('prefs', prefs);
+      wear();
+      after();
+    },
+  });
+}
+
 
 function badge(name) {
   const dot = document.createElement('i');
@@ -312,53 +356,78 @@ function showLevels(open) {
 /** Dresses the hands and the streaks in whatever is chosen. */
 function wear() {
   const stars = starsOf(results);
-  view.hands.wear({ ...chosen('knife', prefs.wear.knife, stars), ...chosen('gloves', prefs.wear.gloves, stars) });
-  view.effects.setColours(chosen('trail', prefs.wear.trail, stars).colours);
+  view.hands.wear({ ...worn('knife', prefs.wear.knife, loot.owned), ...worn('gloves', prefs.wear.gloves, loot.owned) });
+  view.effects.setColours(trailOf(prefs.wear.trail, stars).colours);
 }
 
 function showLocker(open) {
   paused = open;
   $('locker').hidden = !open;
   input.clear();
+  stopCase?.();
+  stopCase = null;
   if (!open) return;
-  const stars = starsOf(results);
-  const ahead = nextOpen(stars);
-  $('stars').textContent = `${stars} stars. ${ahead ? `${ahead.stars - stars} more for ${ahead.name}. ` : ''}Medals give up to 3 a level, and each goal gives 1.`;
-  $('slots').replaceChildren(
-    ...Object.entries(LOCKER).map(([slot, { title, items }]) => {
-      const box = document.createElement('div');
-      const grid = document.createElement('div');
-      grid.className = 'grid';
-      const wearing = chosen(slot, prefs.wear[slot], stars);
-      for (const item of items) {
-        const button = document.createElement('button');
-        button.className = `item${item === wearing ? ' here' : ''}`;
-        button.id = `wear-${item.id}`;
-        button.disabled = item.stars > stars;
-        const swatch = document.createElement('i');
-        swatch.className = 'swatch';
-        const colours = item.blade ? [...item.blade, item.grip] : item.glove ? [item.glove, item.trim, item.sleeve] : item.colours;
-        swatch.style.background = colours.length > 1 ? `linear-gradient(90deg,${colours.join()})` : colours[0];
-        const name = document.createElement('span');
-        name.textContent = item.name;
-        const state = document.createElement('small');
-        state.textContent = button.disabled ? `${item.stars} stars` : item === wearing ? 'In use' : 'Use';
-        button.append(swatch, name, state);
-        button.addEventListener('click', () => {
-          prefs.wear = { ...prefs.wear, [slot]: item.id };
-          save('prefs', prefs);
-          wear();
-          const at = $('locker').scrollTop;
-          showLocker(true);
-          $('locker').scrollTop = at;
-        });
-        grid.append(button);
-      }
-      box.append(Object.assign(document.createElement('h3'), { textContent: title }), grid);
-      return box;
-    }),
-  );
+  $('odds').textContent = `Every level you finish gives a case. ${TIERS.map((t) => `${t.name} ${t.odds}%`).join(', ')}. No repeats.`;
+  fillLocker();
 }
+
+function fillLocker() {
+  $('open-case').hidden = !loot.shut;
+  $('open-case').disabled = false;
+  $('open-case').textContent = `Open a case (${loot.shut} left)`;
+  const stars = starsOf(results);
+  const ahead = nextTrail(stars);
+  const owned = ITEMS.filter((i) => loot.owned.includes(i.id)).sort((a, b) => b.tier - a.tier);
+  const shots = pictures(owned);
+  const at = $('locker').scrollTop;
+
+  const shelf = (title, about, slot, items, wearing) => {
+    const box = document.createElement('div');
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    for (const item of items) {
+      const button = document.createElement('button');
+      button.className = `item${item === wearing ? ' here' : ''}`;
+      button.id = `wear-${item.id}`;
+      button.disabled = item.stars > stars;
+      const picture = document.createElement(item.colours ? 'i' : 'img');
+      const small = document.createElement('small');
+      if (item.colours) {
+        picture.className = 'swatch';
+        picture.style.background = item.colours.length > 1 ? `linear-gradient(90deg,${item.colours.join()})` : item.colours[0];
+        small.textContent = button.disabled ? `${item.stars} stars` : item === wearing ? 'In use' : 'Use';
+      } else {
+        Object.assign(picture, { alt: '', src: shots.get(item.id) });
+        button.style.setProperty('--tier', TIERS[item.tier].colour);
+        small.textContent = item === wearing ? 'In use' : item.slot === 'knife' ? item.name : TIERS[item.tier].name;
+      }
+      button.append(picture, Object.assign(document.createElement('span'), { textContent: item.finish ?? item.name }), small);
+      button.addEventListener('click', () => {
+        prefs.wear = { ...prefs.wear, [slot]: item.id };
+        save('prefs', prefs);
+        wear();
+        fillLocker();
+      });
+      grid.append(button);
+    }
+    box.append(Object.assign(document.createElement('h3'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: about }), grid);
+    return box;
+  };
+  const kept = (slot) => {
+    const mine = owned.filter((i) => i.slot === slot);
+    return [`${mine.length} of ${ITEMS.filter((i) => i.slot === slot).length} found`, slot, mine, worn(slot, prefs.wear[slot], loot.owned)];
+  };
+  $('slots').replaceChildren(
+    shelf('Knives', ...kept('knife')),
+    shelf('Gloves', ...kept('gloves')),
+    shelf('Speed streaks', `${stars} stars${ahead ? `, ${ahead.stars - stars} more for ${ahead.name}` : ''}`, 'trail', TRAILS, trailOf(prefs.wear.trail, stars)),
+  );
+  $('locker').scrollTop = at;
+}
+$('open-case').addEventListener('click', () => {
+  $('open-case').disabled = true;
+  unbox($('case-box'), fillLocker);
+});
 
 let asked = 0; // which question to the server is the latest
 
@@ -435,13 +504,21 @@ function applyPrefs() {
   input.flick.boost = prefs.flick;
   $('flick').value = prefs.flick;
   $('flick-out').textContent = prefs.flick > 1 ? `up to ${prefs.flick}×` : 'Off';
-  sound.enabled = prefs.sound;
+  sound.effects = prefs.sfx / 100;
+  sound.loud = prefs.loud / 100;
+  sound.mix();
+  view.hands.size = prefs.size / 100;
+  $('size').value = prefs.size;
+  $('size-out').textContent = `${prefs.size}%`;
+  for (const k of ['sfx', 'loud']) {
+    $(k).value = prefs[k];
+    $(k + '-out').textContent = prefs[k] ? `${prefs[k]}%` : 'Off';
+  }
   sound.style = prefs.style;
   $('style-' + prefs.style).checked = true;
   $('mode-' + prefs.mode).checked = true;
   $('sens').value = prefs.sens;
   $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
-  $('sound').checked = prefs.sound;
   $('ghost').checked = prefs.ghost;
   $('hands').checked = view.showHands = prefs.hands;
   $('rescue').checked = game.wantRescue = prefs.rescue; // from the next run
@@ -646,7 +723,20 @@ for (const style of ['liquid', 'synthwave', 'trance', 'off']) {
     sound.preview(style !== 'off');
   });
 }
-for (const k of ['sound', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
+$('size').addEventListener('input', (e) => {
+  prefs.size = Number(e.target.value);
+  applyPrefs();
+});
+for (const k of ['sfx', 'loud']) {
+  $(k).addEventListener('input', (e) => {
+    prefs[k] = Number(e.target.value);
+    applyPrefs();
+    sound.unlock();
+  });
+  // Hear what it changed: a landing, or the music.
+  $(k).addEventListener('change', () => (k === 'sfx' ? sound.land(0.8, 0) : prefs.style !== 'off' && sound.sample < 0 && sound.preview(true)));
+}
+for (const k of ['ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k] = e.target.checked;
     applyPrefs();

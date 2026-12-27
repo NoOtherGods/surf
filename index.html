@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Thumb surf</title>
-<meta name="claude:search" content="A one-thumb version of Counter-Strike surf maps for phones. Drag to turn, ride steep ramps, and race the clock and a ghost of your best run through 36 levels in four worlds. Also has a two-thumb pro mode and mouse support. 3D browser game, movement game, time trial.">
+<meta name="claude:search" content="A one-thumb version of Counter-Strike surf maps for phones. Drag to turn, ride steep ramps, race the clock and a ghost of your best run through 36 levels in four worlds. Every finished level opens a case with a knife or gloves. Also has a two-thumb pro mode and mouse support. 3D browser game, movement game, time trial.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -41,8 +41,8 @@
 </section>
 
 <section id="result" hidden>
+  <div id="case" class="case" hidden></div>
   <p id="won"></p>
-
   <p id="verdict"></p>
   <strong id="final"></strong>
   <p id="detail"></p>
@@ -69,7 +69,9 @@
 
 <section id="locker" role="dialog" aria-label="Locker" hidden>
   <h2>Locker</h2>
-  <p id="stars"></p>
+  <div id="case-box" class="case" hidden></div>
+  <button id="open-case" class="main" hidden></button>
+  <p id="odds"></p>
   <div id="slots"></div>
   <button id="locker-close" class="main">Done</button>
 </section>
@@ -100,11 +102,16 @@
     <label><input type="radio" name="style" id="style-trance" value="trance"><span>Trance</span></label>
     <label><input type="radio" name="style" id="style-off" value="off"><span>Off</span></label>
   </div><p id="music-status" aria-live="polite">Pick one to hear it.</p></fieldset>
-  <label class="row" for="sound"><span>Wind and ramp sound</span><input type="checkbox" id="sound"></label>
+  <label class="row" for="loud"><span>Music volume</span><output id="loud-out"></output></label>
+  <input type="range" id="loud" min="0" max="100" step="5">
+  <label class="row" for="sfx"><span>Sound effects volume</span><output id="sfx-out"></output></label>
+  <input type="range" id="sfx" min="0" max="100" step="5">
   <label class="row" for="ghost"><span>Race my best run</span><input type="checkbox" id="ghost"></label>
   <label class="row" for="rescue"><span>Rescue me when I crash or stall</span><input type="checkbox" id="rescue"></label>
   <label class="row" for="guide"><span>Show the way</span><input type="checkbox" id="guide"></label>
   <label class="row" for="hands"><span>Show hands and knife</span><input type="checkbox" id="hands"></label>
+  <label class="row" for="size"><span>Hand size</span><output id="size-out"></output></label>
+  <input type="range" id="size" min="50" max="120" step="5">
   <label class="row" for="fps"><span>Show frame rate</span><input type="checkbox" id="fps"></label>
   <label class="row" for="share" id="share-row"><span>Share my runs for the leaderboard</span><input type="checkbox" id="share"></label>
   <p id="share-status" aria-live="polite"></p>

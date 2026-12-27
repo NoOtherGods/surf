@@ -64,12 +64,13 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/levels.js`: the campaign, 36 levels in four worlds, each a one-line recipe
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world
 - `src/campaign.js`: which levels are open, medals, goals and stars
-- `src/unlocks.js`: knives, gloves and streaks, and what they cost
+- `src/unlocks.js`: what cases hold and how likely it is, and the streaks stars buy
+- `src/case.js`: opening a case; `src/gallery.js`: the pictures of knives and gloves
 - `src/effects.js`: speed streaks and sparks
 - `src/sound.js`: wind, ramps, landings and chimes
 - `src/synth.js`: composes and renders the music, in `src/musicworker.js`; `src/music.js` plays it
 - `scripts/bake.mjs`: tunes each level until a bot rides it cleanly and writes `src/baked.js` (run it after changing a recipe)
-- `src/hands.js`: the hands and butterfly knife
+- `src/hands.js`: the hands and how they move; `src/knives.js`: the nine knives
 - `src/skeleton.js`, `scripts/sculpt.mjs`, `src/handmesh.js`: the hand's bones, the script that sculpts the glove round them, and what it wrote
 - `src/camera.js`: automatic up and down look
 - `src/record.js`, `src/upload.js`: recording and sending runs

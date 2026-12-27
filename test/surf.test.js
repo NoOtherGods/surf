@@ -19,6 +19,7 @@ import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
+import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, reel, worn } from '../src/unlocks.js';
 import { LAYERS, RATE, STYLES, render, timing } from '../src/synth.js';
 import { Music } from '../src/music.js';
 import { baked } from '../src/baked.js';
@@ -719,43 +720,65 @@ test('the knife flourish starts in the air, survives landings and fills about a 
   assert.ok(share > 0.12 && share < 0.28, `${share}`);
 });
 
-test('the swinging knife never cuts through the hand', () => {
-  const hands = new Hands(false);
-  hands.resize(0.6);
-  hands.random = () => 0;
-  let glove;
-  hands.right.traverse((o) => (glove = o.isSkinnedMesh ? o : glove));
-  const p = new THREE.Vector3();
-  const inverse = new THREE.Matrix4();
-  /** How far any of the glove is inside a box round a part of the knife. */
-  const depth = (part, x, y, z) => {
-    hands.scene.updateMatrixWorld(true);
-    glove.skeleton.update();
-    inverse.copy(part.matrixWorld).invert();
-    let deep = 0;
-    for (let i = 0; i < glove.geometry.attributes.position.count; i += 2) {
-      glove.getVertexPosition(i, p).applyMatrix4(glove.matrixWorld).applyMatrix4(inverse);
-      deep = Math.max(deep, Math.min(p.x - x[0], x[1] - p.x, p.y - y[0], y[1] - p.y, z - Math.abs(p.z)));
-    }
-    return deep;
-  };
-  const watch = (seconds) => {
-    for (let t = 0; t < seconds; t += 0.1) {
-      for (let i = 0; i < 5; i++) hands.update({ rampNormal: t > 0.2 ? [1, 0, 0] : null, vel: [0, 0, 0], state: 'running' }, 0, 0.02);
-      const { blade, bite } = hands.pose;
-      const swinging = Math.abs(blade % 1) > 0.05 || Math.abs(bite % 1) > 0.05;
-      // Held tight the soft fingers may press in a little.
-      assert.ok(depth(hands.bite, [-0.5, 0.5], [-10.4, 0.5], 0.38) < (swinging ? 0.1 : 0.4), `handle at ${t}`);
-      assert.ok(depth(hands.blade, [-0.84, 0.94], [-0.7, 10], 0.08) < 0.081, `blade at ${t}`);
-      if (swinging) assert.ok(depth(hands.blade, [-0.84, 0.94], [1, 10], 0.08) < 0.05, `blade at ${t}`);
-    }
-  };
-  hands.draw();
-  watch(1.5);
-  hands.clip = null;
-  hands.air = 0;
-  watch(6);
+// Boxes round the parts that move: [sideways], [up], depth. The blade, then the handle.
+const BLADE = [[-0.9, 0.9], [1, 13], 0.1];
+const HANDLE = [[-0.7, 0.7], [-7.5, -0.5], 0.36];
+test('a case is gold one time in ten, never repeats and runs dry', () => {
+  assert.equal(TIERS.reduce((sum, t) => sum + t.odds, 0), 100);
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const count = TIERS.map(() => 0);
+  for (let i = 0; i < 20000; i++) count[openCase(START, random).tier]++;
+  count.forEach((n, i) => assert.ok(Math.abs(n / 200 - TIERS[i].odds) < 1.2, `${TIERS[i].name} ${n / 200}%`));
+  const owned = [...START];
+  for (let item; (item = openCase(owned, random)); ) {
+    assert.ok(!owned.includes(item.id));
+    owned.push(item.id);
+  }
+  assert.equal(owned.length, ITEMS.length);
+  assert.equal(reel(ITEMS[3], 40, 34)[34], ITEMS[3]);
+  assert.ok(earnedBefore(999).every(itemOf));
+  assert.equal(worn('knife', 'prism/gold', START).id, START[0]);
 });
+
+for (const { id: model } of MODELS) {
+  test(`the ${model} never cuts through the hand`, () => {
+    const hands = new Hands(false);
+    hands.resize(0.6);
+    hands.wear({ model });
+    hands.random = () => 0;
+    let glove;
+    hands.right.traverse((o) => (glove = o.isSkinnedMesh ? o : glove));
+    const p = new THREE.Vector3();
+    const inverse = new THREE.Matrix4();
+    const { group, flips, bite, floats, trick } = hands.knife;
+    const parts = trick === 'flip' ? [[flips, BLADE], [bite, [[-0.5, 0.5], [-10.4, 0.5], 0.38]]] : trick === 'float' ? [[floats, [[-1, 1], [1.5, 11], 0.4]]] : [[group, BLADE], [group, HANDLE]];
+    const watch = (seconds) => {
+      for (let t = 0; t < seconds; t += 0.08) {
+        for (let i = 0; i < 4; i++) hands.update({ rampNormal: t > 0.2 ? [1, 0, 0] : null, vel: [0, 0, 0], state: 'running' }, 0, 0.02);
+        const moving = ['blade', 'bite', 'spin', 'flip'].some((k) => Math.abs(hands.pose[k] - Math.round(hands.pose[k])) > 0.05) || hands.pose.rise > 1;
+        hands.scene.updateMatrixWorld(true);
+        glove.skeleton.update();
+        for (const [part, [x, y, z]] of parts) {
+          inverse.copy(part.matrixWorld).invert();
+          let deep = 0;
+          for (let i = 0; i < glove.geometry.attributes.position.count; i += 3) {
+            glove.getVertexPosition(i, p).applyMatrix4(glove.matrixWorld).applyMatrix4(inverse);
+            deep = Math.max(deep, Math.min(p.x - x[0], x[1] - p.x, p.y - y[0], y[1] - p.y, z - Math.abs(p.z)));
+          }
+          // Held tight, the soft fingers may press in a little.
+          assert.ok(deep < (moving ? 0.1 : 0.4), `${deep.toFixed(2)} cm deep at ${t.toFixed(2)} s`);
+        }
+      }
+    };
+    hands.draw();
+    watch(1.5);
+    hands.clip = null;
+    hands.air = 0;
+    watch(6);
+    assert.equal(hands.clip, null);
+  });
+}
 
 // A different world for each style keeps this quick and still covers them all but one.
 for (const [style, world] of [['liquid', 'ember'], ['synthwave', 'saltwind'], ['trance', 'nightline']]) {
