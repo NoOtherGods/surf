@@ -203,7 +203,7 @@ function water(kit, w, height, level, { deep, shallow }) {
   });
   m.addEventListener('dispose', () => { m.uniforms.tN.value.dispose(); depth.dispose(); });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(200000, 200000).rotateX(-Math.PI / 2), m);
-  mesh.position.set(x0 + sx / 2, 0, z0 + sz / 2);
+  mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   return mesh;
 }
@@ -298,9 +298,9 @@ export const saltwind = {
     });
     const surface = water(kit, this, land.height, (x, z) => seaAt(way.near(x, z).y), { deep: '#0b4a6e', shallow: '#2f9fae' });
     group.add(land.group, surface);
-    kit.ticks.push((t, dt, y) => {
+    kit.ticks.push((t, dt, y, pos) => {
       levels.value = seaAt(y);
-      surface.position.y = levels.value;
+      surface.position.set(pos[0], levels.value, pos[2]); // no course outruns it
     });
     const soup = new Soup();
     const G = shapes();

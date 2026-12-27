@@ -199,7 +199,7 @@ export class View {
     const y = this.map.nearest(game.state === 'ready' && this.tour ? this.tour.p.toArray() : pos).p[1];
     this.floorAt = this.floorAt === null || Math.abs(y - this.floorAt) > 4000 ? y : this.floorAt + (y - this.floorAt) * ease(1.2);
     air.uFloor.value.set(this.floorAt + under, Math.max(this.way.low, this.floorAt - 19000) + under * 1.5, thick, amount);
-    for (const f of this.ticks) f(this.time, dt, this.floorAt);
+    for (const f of this.ticks) f(this.time, dt, this.floorAt, pos);
 
     const touring = game.state === 'ready';
     const pitch = touring ? -0.12 : this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying, hopping: game.hopping }, dt);
