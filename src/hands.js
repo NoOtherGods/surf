@@ -50,14 +50,27 @@ const TILT = [-0.55, 0.25, 0.42]; // how the whole right arm leans
 // Turns the upright hold into the resting one: the blade reaches ahead, a little
 // to the left, with its edge down, and the back of the hand is to the eye.
 const ACROSS = (() => {
-  const up = v(-0.7, 0.3, -0.64).normalize();
-  const back = v(-0.45, -0.35, 0.8);
+  const up = v(-0.84, 0.42, -0.34).normalize();
+  const back = v(-0.3, -0.9, 0.2);
   back.addScaledVector(up, -back.dot(up)).normalize();
   const seen = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(back), up, back));
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert().multiply(seen);
 })();
 const ARM_ACROSS = v(0.4, -0.66, 0.64).normalize().applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert());
 const RESTING = { tall: v(-6.5, -1.5, 0), wide: v(-2, -1, 0) };
+// How each handle sits in the closed hand: across it, along
+// it, towards the wrist, and how
+// much every finger gives, from index to thumb.
+const SEAT = {
+  butterfly: [-0.34, -0.11, 0.49, 0, 0, 0.06, 0, 0],
+  karambit: [0, 0, 0, 0, 0, 0, 0, 0],
+  bayonet: [0, 0.85, 0.3, 0, 0.1, 0.04, 0, 0],
+  m9: [0, 1.6, 0.45, 0.02, 0.15, 0.09, 0, 0],
+  paracord: [0, -0.15, 0.19, 0.12, 0.14, 0.06, 0, 0],
+  fin: [0, 0.7, 0.22, 0.12, 0.09, 0.04, 0, 0],
+  prism: [0, 1.2, 0, 0, 0.14, 0.04, 0.01, 0],
+};
+const GIVE = [0.1, 0.2, 0.2, 0.2, 0]; // how far each finger gives way while the knife turns in the hand
 const BEND = new THREE.Quaternion();
 const STRAIGHT = new THREE.Quaternion();
 const EULER = new THREE.Euler();
@@ -284,7 +297,10 @@ export class Hands {
       this.knife = buildKnife(model, this.steel);
       this.hand.add(this.knife.group);
       // A curved blade is held higher, so that its point still aims ahead.
-      this.across = ACROSS.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -(this.knife.lean ?? 0)));
+      this.across = ACROSS.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), this.knife.lean ?? 0));
+      const [, , , ...slack] = SEAT[model];
+      this.seat = SEAT[model];
+      this.slack = slack;
       this.clip = null;
       this.pose = { ...REST };
       this.moveKnife(REST);
@@ -297,15 +313,17 @@ export class Hands {
     const { group, pivot, flips, bite, floats, shards } = this.knife;
     // Turned about its ring, which is in the hand or slides over the fingertip.
     group.rotation.set(SLANT * p.hook + p.kp, p.kw, (p.spin + p.flip) * Math.PI);
-    if (p.whirl) group.rotateY(p.whirl * Math.PI);
+    // At rest the edge runs along the knuckles; a raised hand shows the flat.
+    group.rotateY((p.whirl - p.hold / 2) * Math.PI);
     const centre = p.flip || p.at || p.by ? [p.by, p.at] : pivot;
     const u = p.hook;
     const [a, b, c] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
     RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0).multiplyScalar(a).addScaledVector(OFF_TIP, b).addScaledVector(ON_INDEX, c);
     group.position.copy(RING).sub(v(...centre, 0).applyEuler(group.rotation));
-    group.position.x += p.kx;
-    group.position.y += p.ky;
-    group.position.z += p.kz;
+    const [sx, sy, sz] = this.seat;
+    group.position.x += p.kx + sx * p.hold;
+    group.position.y += p.ky + sy * (p.hold + 3 * p.hold * (1 - p.hold));
+    group.position.z += p.kz + sz * p.hold;
     if (flips) flips.rotation.z = p.blade * Math.PI;
     if (bite) bite.rotation.z = p.bite * Math.PI;
     if (floats) {
@@ -452,8 +470,9 @@ export class Hands {
       this.left.position.lerp(SPOT.add(this.right.position), p.meet);
     }
     this.moveKnife(p);
+    const turning = Math.max(0, 4 * p.hold * (1 - p.hold));
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
-    this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i)))));
+    this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i) + Math.max(this.slack[i], GIVE[i] * turning)))));
     // The index finger alone can point.
     if (p.point > 0) this.fingers[0].forEach((bone, k) => bone.quaternion.slerp(k ? STRAIGHT : BEND.copy(bone.userData.rest), p.point));
     if (p.thumb > 0) this.fingers[4].forEach((bone, k) => bone.quaternion.slerp(k ? THUMB_OUT[k] : BEND.copy(bone.userData.rest).multiply(THUMB_OUT[0]), p.thumb));

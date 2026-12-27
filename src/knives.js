@@ -274,7 +274,7 @@ const MAKE = {
     g.add(edge, solid([slab(base, 0.66, 0, 0.12), band(-8.5, 0.9, 0.5, 0.4)], p.grip));
     const stripes = Array.from({ length: 10 }, (_, i) => band(-0.72 - i * 0.78, i % 2 ? 0.96 : 1.02, i % 2 ? 0.46 : 0.5, 0.8));
     g.add(solid(stripes.filter((_, i) => i % 2), p.cord), solid(stripes.filter((_, i) => i % 2 === 0), p.cream));
-    return { edges: [edge], trick: 'toss', lean: 0.22 };
+    return { edges: [edge], trick: 'toss', lean: 0.18 };
   },
 
   // Original: shards of light that hang in the air above the handle.
