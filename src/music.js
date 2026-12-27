@@ -1,14 +1,14 @@
 // Plays the loops: fades layers with the player's speed, and sets off the drop.
 import { LAYERS, RATE, timing } from './synth.js';
 
-const LOUD = 0.55;
+const LOUD = 1; // the volume slider sets the rest
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
 export class Music {
   key = '';
   loading = false;
   playing = false;
-  loop = null; // { start, seconds, bar, sources, gains, bus }
+  loop = null; // { start, seconds, bar, step, buffers, sources, gains, bus }
   dropAt = -1;
   dropEnd = -1;
 
@@ -18,7 +18,7 @@ export class Music {
     this.effects = effects; // lends its noises for the build-up
   }
 
-  /** Has the loop for this style and world made, in the background. */
+  /** Has the loop for this piece (one of STYLES) and world made, in the background. */
   choose(style, world) {
     const key = `${style} ${world}`;
     if (key === this.key) return;
@@ -48,20 +48,32 @@ export class Music {
     const { ctx } = this;
     const bus = new GainNode(ctx, { gain: 0 });
     bus.connect(this.out);
-    const loop = { ...timing(style), start: ctx.currentTime + 0.1, sources: [], gains: {}, bus };
+    const loop = { ...timing(style), buffers: {}, gains: {}, bus };
     for (const name of LAYERS) {
       const channels = layers[name];
       const buffer = ctx.createBuffer(channels.length, channels[0].length, RATE);
       channels.forEach((c, i) => buffer.copyToChannel(c, i));
-      const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
       const gain = new GainNode(ctx, { gain: 0 });
-      source.connect(gain).connect(bus);
-      source.start(loop.start);
-      loop.sources.push(source);
-      loop.gains[name] = gain.gain;
+      gain.connect(bus);
+      loop.buffers[name] = buffer;
+      loop.gains[name] = gain;
     }
     this.loop = loop;
+    this.from(ctx.currentTime + 0.1);
     this.dropAt = this.dropEnd = -1;
+  }
+
+  /** Plays the loop from its first bar at a set time, in place of wherever it was. */
+  from(at) {
+    const { loop } = this;
+    for (const s of loop.sources ?? []) s.stop(at);
+    loop.start = at;
+    loop.sources = LAYERS.map((name) => {
+      const source = new AudioBufferSourceNode(this.ctx, { buffer: loop.buffers[name], loop: true });
+      source.connect(loop.gains[name]);
+      source.start(at);
+      return source;
+    });
   }
 
   stop() {
@@ -89,7 +101,7 @@ export class Music {
     if (now < this.dropAt + 0.05) return; // the build-up has it all planned
     const dropped = now < this.dropEnd;
     const levels = this.levels(dropped ? 1 : heat, dropped);
-    for (const k of LAYERS) loop.gains[k].setTargetAtTime(levels[k], now, 0.25);
+    for (const k of LAYERS) loop.gains[k].gain.setTargetAtTime(levels[k], now, 0.25);
   }
 
   levels(heat, dropped) {
@@ -110,11 +122,12 @@ export class Music {
     const now = this.ctx.currentTime;
     if (!loop || !this.playing || now < this.dropEnd) return;
     const at = loop.start + Math.ceil((now + 0.8 - loop.start) / loop.bar) * loop.bar;
+    this.from(at); // from the top, so the tune starts with its first phrase
     this.dropAt = at;
     this.dropEnd = at + loop.seconds;
     const full = this.levels(1, true);
     for (const k of LAYERS) {
-      const g = loop.gains[k];
+      const { gain: g } = loop.gains[k];
       g.cancelScheduledValues(now);
       g.setTargetAtTime(k === 'pad' || k === 'keys' ? 0.8 : 0, now, 0.05);
       g.setTargetAtTime(full[k], at, 0.004);

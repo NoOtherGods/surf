@@ -160,7 +160,5 @@ const waxed = score(5.6, {
   kx: [[2.4, 0], [2.68, -1.8], [2.86, -1.4], [3, 0]],
 });
 
-const draw = finDraw;
 export const fin = { draw: finDraw, inspects: [boardRide, fingerSpin, waxed] };
-export const riptide = { draw, inspects: [boardRide] };
-export const prism = { draw, inspects: [boardRide] };
+export const prism = { draw: finDraw, inspects: [boardRide] };

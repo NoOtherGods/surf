@@ -18,8 +18,6 @@ export const MODELS = [
   { id: 'm9', name: 'M9 bayonet' },
   { id: 'paracord', name: 'Paracord' },
   { id: 'fin', name: 'Fin' },
-  { id: 'riptide', name: 'Riptide' },
-  { id: 'key', name: 'Night key' },
   { id: 'prism', name: 'Prism' },
 ];
 

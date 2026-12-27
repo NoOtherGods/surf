@@ -45,17 +45,17 @@ const ON_INDEX = v(3.25, 4.7, 0).applyMatrix4(FRAME);
 const OFF_TIP = v(4.4, 12, 8).applyMatrix4(FRAME);
 const STAND = 4.6; // height in the hand where the blade meets the handle
 const TILT = [-0.55, 0.25, 0.42]; // how the whole right arm leans
-// Turns the upright hold into the resting one: blade up and to the left,
-// knuckles on top, and the back of the hand to the eye.
+// Turns the upright hold into the resting one: the blade reaches ahead, a little
+// to the left, with its edge down, and the back of the hand is to the eye.
 const ACROSS = (() => {
-  const up = v(-0.84, 0.44, -0.3).normalize();
-  const back = v(0.2, -0.62, 0.76);
+  const up = v(-0.7, 0.3, -0.64).normalize();
+  const back = v(-0.45, -0.35, 0.8);
   back.addScaledVector(up, -back.dot(up)).normalize();
   const seen = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(back), up, back));
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert().multiply(seen);
 })();
 const ARM_ACROSS = v(0.4, -0.66, 0.64).normalize().applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert());
-const RESTING = { tall: v(-4.5, -1.2, 0), wide: v(-2, -1, 0) };
+const RESTING = { tall: v(-6.5, -1.5, 0), wide: v(-2, -1, 0) };
 const BEND = new THREE.Quaternion();
 const STRAIGHT = new THREE.Quaternion();
 const EULER = new THREE.Euler();
@@ -281,6 +281,8 @@ export class Hands {
       this.knife?.group.removeFromParent();
       this.knife = buildKnife(model, this.steel);
       this.hand.add(this.knife.group);
+      // A curved blade is held higher, so that its point still aims ahead.
+      this.across = ACROSS.clone().multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -(this.knife.lean ?? 0)));
       this.clip = null;
       this.pose = { ...REST };
       this.moveKnife(REST);
@@ -413,7 +415,7 @@ export class Hands {
     this.right.position.y += tall && p.y > 0 ? p.y * 0.2 : p.y;
     this.right.position.y += p.lift;
     this.right.position.z += p.z;
-    this.wrist.quaternion.setFromEuler(EULER.set(p.tip, p.turn, p.roll, 'XYZ')).multiply(BEND.identity().slerp(ACROSS, p.hold));
+    this.wrist.quaternion.setFromEuler(EULER.set(p.tip, p.turn, p.roll, 'XYZ')).multiply(BEND.identity().slerp(this.across, p.hold));
     this.right.position.addScaledVector(RESTING[tall ? 'tall' : 'wide'], p.hold);
     this.twist();
     this.right.rotation.x += p.tip * 0.25;
