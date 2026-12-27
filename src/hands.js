@@ -307,7 +307,7 @@ export class Hands {
     if (flips) flips.rotation.z = p.blade * Math.PI;
     if (bite) bite.rotation.z = p.bite * Math.PI;
     if (floats) {
-      floats.position.y = p.rise + (this.calm ? 0 : Math.sin(this.clock * 2.2) * 0.12);
+      floats.position.set(0, p.rise + (this.calm ? 0 : Math.sin(this.clock * 2.2) * 0.12), 0);
       floats.rotation.set(0, p.twist * Math.PI, 0);
       if (p.free) {
         // Where they would be if the handle had never moved.
@@ -320,8 +320,8 @@ export class Hands {
     }
     shards?.forEach(({ part, home, away, tumble }, i) => {
       const s = p[`s${i}`];
-      const size = Math.min(1, Math.max(0.001, 1 + s));
       const wide = Math.max(0, s);
+      const size = Math.min(1, Math.max(0.001, 1 + s)) + (i ? wide * 0.3 : 0);
       part.scale.setScalar(size);
       part.rotation.set(tumble[0] * wide, (i ? p.orbit * Math.PI : 0) + tumble[1] * wide, tumble[2] * wide);
       RING.set(...home).multiplyScalar(Math.min(1, 1 + s)).addScaledVector(SPOT.set(...away), wide);
@@ -438,6 +438,16 @@ export class Hands {
       arm.scale.setScalar(this.full * s);
       arm.position.x = side * this.reach + (arm.position.x - side * this.reach) * s;
       arm.position.y = (arm.position.y + this.floor) * s - this.floor;
+    }
+    if (p.meet) {
+      // Where the left hand is from the right one on a phone with the usual size of hands.
+      const scale = this.full * s;
+      SPOT.set(
+        p.lx - 0.35 * p.x - (p.x < 0 ? 0.4 * p.x : p.x) - 19.3 - RESTING.tall.x * p.hold,
+        p.ly - 0.3 * p.y - (p.y > 0 ? 0.2 * p.y : p.y) - 1 - p.lift - RESTING.tall.y * p.hold,
+        (p.lz - p.z) * 1.25,
+      ).multiplyScalar(1.25 * scale);
+      this.left.position.lerp(SPOT.add(this.right.position), p.meet);
     }
     this.moveKnife(p);
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);

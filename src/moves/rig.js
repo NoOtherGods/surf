@@ -33,13 +33,14 @@
 //   s0 to s3   each shard's own way: 0 in place, 1 thrown wide, -1 gone into
 //           the light at the end of the handle. s0 is the long middle one
 // The left hand: lx ly lz move it, lr rolls it, lp and lw lean it about x and y,
-// lf closes its fingers.
+// lf closes its fingers. meet 1 keeps it as near the right hand as on a phone,
+// for when they touch, whatever the shape of the screen and the size of the hands.
 export const REST = {
   hold: 1, x: 0, y: 0, z: 0, lift: 0, tip: 0, turn: 0, roll: 0,
   open: 0, f0: 0, f1: 0, f2: 0, f3: 0, f4: 0, point: 0, wave: 0,
   kx: 0, ky: 0, kz: 0, kp: 0, kw: 0, rise: 0, flip: 0, spin: 0, hook: 0, blade: 0, bite: 0, twist: 0,
   at: 0, by: 0, whirl: 0, orbit: 0, free: 0, s0: 0, s1: 0, s2: 0, s3: 0,
-  lx: 0, ly: 0, lz: 0, lr: 0, lp: 0, lw: 0, lf: 0,
+  lx: 0, ly: 0, lz: 0, lr: 0, lp: 0, lw: 0, lf: 0, meet: 0,
 };
 const KEYS = Object.keys(REST);
 
