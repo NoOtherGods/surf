@@ -1,0 +1,138 @@
+// A real hand shape on the game's own hand skeleton, in a techwear glove with
+// Counter-Strike's woven back, leather palm and stitched knuckles.
+import * as THREE from 'three';
+
+const NOISE = `
+float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return .5*n3(p)+.25*n3(p*2.03+17.)+.125*n3(p*4.1+31.);}`;
+
+let data;
+async function load() {
+  const b = await (await fetch(new URL('./hand.bin', import.meta.url))).arrayBuffer();
+  const size = new DataView(b).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size)));
+  const start = 4 + size;
+  const get = (name, Kind) => new Kind(b, start + head.parts[name][0], head.parts[name][1]);
+  const g = new THREE.BufferGeometry();
+  const set = (name, array, n, scale) => g.setAttribute(name, new THREE.BufferAttribute(scale ? Float32Array.from(array, (x) => x / scale) : array, n, !scale && name !== 'skinIndex'));
+  set('position', get('stretch', Int16Array), 3, 1e5);
+  set('rest', get('rest', Int16Array), 3, 2e5);
+  set('nail', get('nail', Int16Array), 3, 3000);
+  set('normal', Float32Array.from(get('normal', Int8Array), (x) => x / 127), 3, 1);
+  set('skinIndex', get('bones', Uint8Array), 4);
+  set('skinWeight', get('weights', Uint8Array), 4);
+  g.setIndex(new THREE.BufferAttribute(get('index', Uint16Array), 1));
+  // The knuckles and joints, in the coordinates of the hand laid flat, in cm.
+  return { g, inverses: head.inverses.map((m) => new THREE.Matrix4().fromArray(m)) };
+}
+
+function joints(inverses) {
+  const list = [];
+  for (const d of [0, 1, 2, 3]) for (const k of [0, 1, 2]) list.push([2 + d * 3 + k]);
+  list.push([15], [16]);
+  return list.map(([i]) => new THREE.Vector3().applyMatrix4(inverses[i].clone().invert()).multiplyScalar(100));
+}
+
+export const COLOURS = { knit: '#30353e', pads: '#d8352f', shell: '#c9ced6', thread: '#e6dfcf', lamp: '#7ff0ff', sleeve: '#23262d', cuff: '#15171b' };
+
+export function gloveMaterial(inverses, c, uniforms) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.9 });
+  const col = (x) => ({ value: new THREE.Color(x) });
+  m.look = { J: { value: joints(inverses) }, g1: col(c.knit), g2: col(c.pads), g3: col(c.shell), g4: col(c.thread), g5: col(c.lamp), uBeat: uniforms.uBeat };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, m.look);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec3 rest,nail;varying vec3 vR,vRN;uniform vec3 J[14];
+        float bump(vec3 p,vec3 c,float r){return smoothstep(r,r*.55,length((p-c)*vec3(.6,1.,1.05)));}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vR=rest*100.;vRN=normal;float back=smoothstep(.2,.75,normal.x);float lift=.12;
+        for(int i=0;i<4;i++)lift+=.3*back*bump(vR,J[i*3]+vec3(.8,.35,0.),1.2);
+        for(int i=0;i<12;i++){vec3 q=vR-J[i];if(i-(i/3)*3<2)lift+=.12*back*smoothstep(-2.4,-2.1,q.y)*smoothstep(-.75,-1.,q.y)*smoothstep(.95,.75,abs(q.z));}
+        lift+=.24*back*smoothstep(-1.5,-1.2,vR.y)*smoothstep(3.1,2.8,vR.y)*smoothstep(2.6,2.3,abs(vR.z-1.6)+.18*max(0.,vR.y));
+        lift+=.2*smoothstep(3.85,4.05,vR.y);
+        `)
+      // Outward after the bones have placed it, where a unit is a centimetre.
+      .replace('#include <project_vertex>', 'transformed+=normalize(objectNormal)*lift;\n#include <project_vertex>');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vR,vRN;uniform vec3 J[14],g1,g2,g3,g4,g5;uniform float uBeat;${NOISE}
+        float line(float d,float w){float f=max(fwidth(d),.012);return 1.-smoothstep(w,w+f,abs(d));}
+        float pad(vec3 p,int i){return length((p-J[i*3]-vec3(.8,.35,0.))*vec3(.6,1.,1.05));}
+        float hgt(vec3 p,vec3 n){vec2 k=vec2(p.y,p.z)*7.;float knit=.02*sin(k.x*3.14)*sin(k.y*3.14+k.x);
+          float leather=.014*fb(p*6.);return mix(knit,leather,step(.55,1.-n.x));}`)
+      .replace('#include <color_fragment>', `
+        vec3 rn=normalize(vRN);float back=smoothstep(.12,.5,rn.x);float RO=.92,ME=0.;vec3 GL=vec3(0.);
+        float skin=smoothstep(.52,.58,1.-rn.x); // leather round the palm and the sides
+        float px=fwidth(vR.y)*7.;
+        vec3 col=mix(g1*(.86+.28*sin((vR.y+vR.z)*22.)*(1.-smoothstep(.3,1.2,px))*.5+.1*fb(vR*2.)),g1*.42+vec3(.02,.018,.016),skin);RO=mix(RO,.5,skin);
+        // a tape seam down between the knit and the leather, with stitches
+        float sd=1.-rn.x-.55;col*=1.-.5*line(sd,.03);col=mix(col,g4*.85,.75*line(sd-.1,.018)*step(.42,fract(vR.y*2.8)));
+        // finger shells
+        float sh=0.;for(int i=0;i<12;i++){if(i-(i/3)*3>1)continue;vec3 q=vR-J[i];
+          sh=max(sh,smoothstep(-2.3,-2.26,q.y)*smoothstep(-.86,-.9,q.y)*smoothstep(.84,.8,abs(q.z)));}
+        // the shell on the back of the hand, narrower towards the wrist
+        float wide=2.45-.18*max(0.,vR.y)-abs(vR.z-1.6);
+        float plate=smoothstep(-1.42,-1.38,vR.y)*smoothstep(3.,2.96,vR.y)*smoothstep(0.,.04,wide);
+        sh=max(sh,plate)*back;vec3 shell=g3*(.86+.16*fb(vR*2.));
+        shell*=1.-.55*plate*line(wide-.42,.03);shell=mix(shell,g1*.35,plate*smoothstep(.02,-.02,abs(vR.y-1.9)-.34)*step(.6,wide));
+        col=mix(col,shell,sh);RO=mix(RO,.34,sh);
+        float led=back*plate*line(vR.y-1.9,.07)*step(.85,wide);GL+=g5*led*(1.2+1.2*uBeat);
+        // stitched knuckle pads
+        float pd=9.;for(int i=0;i<4;i++)pd=min(pd,pad(vR,i));
+        float on=smoothstep(1.02,.98,pd)*back;col=mix(col,g2*(.82+.3*fb(vR*3.)),on);RO=mix(RO,.46,on);col*=1.-.55*line(pd-1.03,.04)*back;
+        for(int i=0;i<4;i++){float a=atan(vR.y-J[i*3].y-.35,vR.z-J[i*3].z);col=mix(col,g4,.9*back*line(pad(vR,i)-.86,.02)*step(.4,fract(a*4.2)));}
+        // the strap
+        float st=smoothstep(3.9,3.95,vR.y);col=mix(col,g1*.55,st);RO=mix(RO,.8,st);float tab=st*back*smoothstep(1.75,1.7,abs(vR.z-1.4))*smoothstep(6.5,6.45,vR.y);
+        col=mix(col,g2,tab);col=mix(col,g4,tab*line(max(abs(vR.z-1.4)-1.5,abs(vR.y-5.2)-1.05),.02)*step(.4,fract((vR.z+vR.y)*2.4)));col*=1.-.55*line(vR.y-3.92,.05);
+        diffuseColor.rgb=col;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(RO,.05,1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=ME;')
+      .replace('#include <normal_fragment_maps>', `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float h0=hgt(vR,rn);
+        float hx=hgt(vR+dFdx(vR),rn)-h0,hy=hgt(vR+dFdy(vR),rn)-h0;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
+        normal=normalize(abs(dt)*normal-sign(dt)*(hx*r1+hy*r2)*1.4*(1.-sh)*(1.-smoothstep(.5,1.5,px)));}`)
+      .replace('#include <opaque_fragment>', 'outgoingLight+=GL;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'techcs';
+  return m;
+}
+
+export function sleeveMaterial(c) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, envMapIntensity: 0.7, side: THREE.DoubleSide });
+  const col = (x) => ({ value: new THREE.Color(x) });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { c1: col(c.sleeve), c2: col(c.cuff), c3: col(c.pads) });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vR;uniform vec3 c1,c2,c3;${NOISE}
+        float hgt(vec3 p){float a=atan(p.z,p.x);float cuff=smoothstep(-14.4,-14.1,p.y);float rib=sin(a*40.)*.05;
+          return mix(.5*fb(vec3(p.x*.35,p.y*.5+.5*n3(p*.4),p.z*.35)),rib,cuff)+.1*smoothstep(-14.5,-14.2,p.y);}`)
+      .replace('#include <color_fragment>', `float cuff=smoothstep(-14.4,-14.3,vR.y);float a=atan(vR.z,vR.x);
+        vec3 k=mix(c1,c2,cuff)*(.8+.35*fb(vR*1.3))*mix(1.,.75+.25*sin(a*40.),cuff*.8);
+        k=mix(k,c3,(1.-smoothstep(.12,.14,abs(vR.y+15.6))));diffuseColor.rgb=k*(1.-.5*smoothstep(.16,.0,abs(vR.y+14.4)));`)
+      .replace('#include <normal_fragment_maps>', `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float h0=hgt(vR);
+        float hx=hgt(vR+dFdx(vR))-h0,hy=hgt(vR+dFdy(vR))-h0;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(hx*r1+hy*r2));}`);
+  };
+  m.customProgramCacheKey = () => 'techsleeve';
+  return m;
+}
+
+/** Swaps the hands of the game's Hands object for these. */
+export async function gloveUp(hands, uniforms, colours = COLOURS) {
+  data ??= await load();
+  const glove = gloveMaterial(data.inverses, colours, uniforms);
+  const sleeve = sleeveMaterial(colours);
+  for (const { mesh } of [hands.fingers, hands.spread]) {
+    mesh.visible = false;
+    const own = new THREE.SkinnedMesh(data.g, glove);
+    own.frustumCulled = false;
+    own.bindMode = THREE.DetachedBindMode;
+    own.bind(new THREE.Skeleton(mesh.skeleton.bones, data.inverses), new THREE.Matrix4());
+    // The bones place it by themselves, wherever this hangs.
+    hands.scene.add(own);
+  }
+  hands.scene.traverse((o) => {
+    if (o.isMesh && o.geometry === hands.shapes[1]) o.material = sleeve;
+  });
+}

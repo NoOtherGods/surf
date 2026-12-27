@@ -1,0 +1,305 @@
+// Draws a course in one of the new looks. Same camera and hands as the game.
+import * as THREE from 'three';
+import { add, dot, rightOf, HULL_HALF, EYE } from '../src/physics.js';
+import { Hands } from '../src/hands.js';
+import { Effects } from '../src/effects.js';
+import { AutoPitch, predictLanding } from '../src/camera.js';
+import { AIR, Way, air, layRamps, paintedRamps, painted, rgb, v } from './kit.js';
+import { specks } from './worlds.js';
+import { gloveUp } from './hand.js';
+
+export const QUALITY = {
+  smooth: { ratio: 1.25, shadow: 0 },
+  balanced: { ratio: 2, shadow: 1536 },
+  max: { ratio: 3, shadow: 3072 },
+};
+
+export class View {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+    r.autoClear = false;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(80, 1, 6, 90000);
+    this.camera.rotation.order = 'YXZ';
+    this.autoPitch = new AutoPitch();
+    [this.roll, this.fovKick, this.time, this.fps, this.window] = [0, 0, 0, 0, []];
+    this.hemi = new THREE.HemisphereLight();
+    this.sun = new THREE.DirectionalLight();
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 14;
+    const box = 4600;
+    Object.assign(this.sun.shadow.camera, { left: -box, right: box, top: box, bottom: -box, near: 10, far: 24000 });
+    this.box = box;
+    this.world = new THREE.Group();
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(80000, 48, 32));
+    this.sky.renderOrder = 2;
+    this.sky.frustumCulled = false;
+    this.landing = new THREE.Mesh(new THREE.RingGeometry(27, 35, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }));
+    this.landing.renderOrder = 6;
+    this.effects = new Effects(this.calm);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.world, this.sky, this.landing, this.effects.lines);
+    this.hands = new Hands(this.calm);
+    this.hands.size = 0.8;
+    this.hands.scene.children.filter((o) => o.isLight).forEach((o) => this.hands.scene.remove(o));
+    this.handSun = new THREE.DirectionalLight();
+    this.handBack = new THREE.DirectionalLight();
+    this.handSky = new THREE.HemisphereLight();
+    this.hands.scene.add(this.handSun, this.handBack, this.handBack.target, this.handSky);
+    this.handSun.position.set(-3, 6, 3);
+    this.handBack.position.set(-10, 8, -30);
+    this.pmrem = new THREE.PMREMGenerator(r);
+    new ResizeObserver(() => (this.stale = true)).observe(canvas);
+    this.setQuality('balanced');
+  }
+
+  async ready() {
+    await gloveUp(this.hands, air);
+  }
+
+  setQuality(name) {
+    const q = QUALITY[name];
+    this.quality = name;
+    this.ratio = Math.min(devicePixelRatio || 1, q.ratio);
+    this.window = [];
+    this.before = null;
+    this.capped = false;
+    this.sun.castShadow = !!q.shadow;
+    if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.stale = true;
+  }
+
+  /** Puts up a world's scenery round a course. */
+  async show(world, map) {
+    this.world.traverse((o) => {
+      o.geometry?.dispose();
+      o.material?.dispose?.();
+      o.dispose?.();
+    });
+    this.world.clear();
+    delete this.world.userData.isles;
+    this.map = map;
+    this.look = world;
+    this.way = new Way(map);
+    this.ticks = [];
+    this.floorAt = null;
+    this.tour = null;
+    const { renderer: r } = this;
+    r.toneMapping = world.tone ?? THREE.NoToneMapping;
+    r.toneMappingExposure = world.exposure ?? 1;
+    this.sunAt = v(...world.sunAt).normalize();
+    air.uSun.value.copy(this.sunAt);
+    air.uNear.value.copy(rgb(world.near));
+    air.uFar.value.copy(rgb(world.far));
+    air.uMist.value.copy(rgb(world.mist));
+    air.uDens.value = world.dens;
+    this.sun.color.set(world.sunColour);
+    this.sun.intensity = world.sunLight;
+    this.hemi.color.set(world.hemi[0]);
+    this.hemi.groundColor.set(world.hemi[1]);
+    this.hemi.intensity = world.hemi[2];
+    this.scene.environment = null;
+    this.sky.material.dispose();
+    const kit = { way: this.way, group: this.world, map, ticks: this.ticks, renderer: r, scene: this.scene, pmrem: this.pmrem };
+    if (world.load) kit.assets = await world.load(kit);
+    this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
+    this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape);
+    this.addEnds(world, kit);
+    const land = world.build(kit);
+    this.ground = land?.height;
+    if (world.specks && !this.calm) this.world.add(specks(world.specks));
+    this.effects.setColours(world.streaks ?? ['#ffffff']);
+
+    // Light for the hands, taken from the same sky.
+    const dome = new THREE.Scene();
+    const ball = this.sky.clone();
+    dome.add(ball);
+    this.env?.dispose();
+    this.env = this.pmrem.fromScene(dome, 0.02, 10, 90000);
+    if (world.environment) {
+      this.scene.environment = this.env.texture;
+      this.scene.environmentIntensity = world.environment;
+    }
+    this.hands.scene.environment = this.env.texture;
+    this.hands.scene.environmentIntensity = world.handEnv ?? 0.7;
+    this.handSun.color.set(world.sunColour);
+    this.handSun.intensity = 2.4 * (world.handLight ?? 1);
+    this.handBack.color.set(world.near);
+    this.handBack.intensity = 2.2 * (world.handLight ?? 1);
+    this.handSky.color.set(world.hemi[0]);
+    this.handSky.groundColor.set(world.hemi[1]);
+    this.handSky.intensity = 1.1 * (world.handLight ?? 1);
+    // Shaders are made ahead of the first frame, but nobody waits for ever.
+    const made = Promise.all([r.compileAsync(this.scene, this.camera), r.compileAsync(this.hands.scene, this.hands.camera)]);
+    await Promise.race([made, new Promise((done) => setTimeout(done, 5000))]);
+  }
+
+  /** The ledge at the start and the gate at the finish. */
+  addEnds(world, kit) {
+    const start = this.way.at(0);
+    const stone = world.stoneMaterial?.(kit) ?? new THREE.MeshLambertMaterial({ color: world.ramp.keel });
+    const top = world.stoneMaterial?.(kit) ?? new THREE.MeshLambertMaterial({ color: world.ramp.face2 });
+    const put = (geo, material, p, turn = 0) => {
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.copy(p);
+      mesh.rotation.y = turn;
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.world.add(mesh);
+      return mesh;
+    };
+    put(new THREE.BoxGeometry(2600, 50, 700), top, start.p.clone().add(v(0, -25, 350)));
+    put(new THREE.CylinderGeometry(900, 60, 1500, 4, 1).rotateY(Math.PI / 4).scale(1.35, 1, 0.36), stone, start.p.clone().add(v(0, -800, 350)));
+    const { p, yaw } = this.map.gate;
+    const at = v(...p);
+    const glow = new THREE.MeshBasicMaterial({ color: world.gate });
+    put(new THREE.TorusGeometry(1500, 42, 16, 96), glow, at, yaw).castShadow = false;
+    const sheet = put(new THREE.CircleGeometry(1470, 64), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...air, c: { value: rgb(world.gate) } },
+      vertexShader: 'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform vec3 c;uniform float uTime;varying vec2 q;void main(){float r=length(q);float w=.5+.5*sin(r*26.+uTime*3.);gl_FragColor=vec4(mix(c,vec3(1.),.35),(.08+.5*pow(r,5.))+.12*w*r);}',
+    }), at, yaw);
+    sheet.castShadow = false;
+    sheet.renderOrder = 4;
+  }
+
+  resize() {
+    this.stale = false;
+    const [w, h] = [this.canvas.clientWidth || 1, this.canvas.clientHeight || 1];
+    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.hands.resize(this.camera.aspect);
+  }
+
+  render(game, pos, yaw, dt, beat = 0) {
+    this.adapt(dt);
+    if (this.stale) this.resize();
+    this.time += dt;
+    const { speed } = game;
+    const flying = game.state === 'running' && !game.rampNormal;
+    const ticks = game.state === 'ready' ? 0 : game.ticks;
+    const land = flying ? this.landingFor(pos, game.vel, ticks) : null;
+    for (const { mover, mesh } of this.movers) mesh.position.set(...mover.shift(ticks));
+    this.effects.update(game, pos, dt);
+    const ease = (rate) => 1 - Math.exp(-rate * dt);
+    air.uTime.value = this.time;
+    air.uBeat.value += (beat - air.uBeat.value) * ease(beat > air.uBeat.value ? 40 : 7);
+    air.uRush.value += (Math.min(1, Math.max(0, (speed - 900) / 1600)) - air.uRush.value) * ease(2);
+    for (const f of this.ticks) f(this.time, dt);
+
+    // The mist sinks along with the course.
+    const [under, thick, amount = 1] = this.look.floor;
+    const y = this.map.nearest(game.state === 'ready' && this.tour ? this.tour.p.toArray() : pos).p[1];
+    this.floorAt = this.floorAt === null || Math.abs(y - this.floorAt) > 4000 ? y : this.floorAt + (y - this.floorAt) * ease(1.2);
+    air.uFloor.value.set(this.floorAt + under, this.way.low + under * 1.5, thick, amount);
+
+    const touring = game.state === 'ready';
+    const pitch = touring ? -0.12 : this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying, hopping: game.hopping }, dt);
+    this.roll += ((this.calm ? 0 : game.rampNormal ? Math.sign(dot(rightOf(yaw), game.rampNormal)) * 0.03 : 0) - this.roll) * ease(2.5);
+    this.fovKick += ((this.calm ? 0 : Math.min(12, speed / 160)) - this.fovKick) * ease(3);
+    const { camera } = this;
+    const vertical = (2 * Math.atan(Math.tan((92 * Math.PI) / 360) / camera.aspect) * 180) / Math.PI;
+    camera.fov = Math.max(55, Math.min(88, vertical)) + this.fovKick;
+    camera.updateProjectionMatrix();
+    camera.position.set(pos[0], pos[1] + EYE, pos[2]);
+    camera.rotation.set(pitch, yaw, this.roll);
+    if (touring) {
+      // Before a run: a slow flight beside the course.
+      const s = this.way.at(this.way.length * (0.05 + 0.9 * ((this.time * 0.006) % 1)));
+      const near = this.tour ??= { p: s.p.clone(), yaw: s.yaw };
+      near.p.lerp(s.p, near.p.distanceTo(s.p) > 9000 ? 1 : ease(0.8));
+      near.yaw += Math.atan2(Math.sin(s.yaw - near.yaw), Math.cos(s.yaw - near.yaw)) * ease(0.6);
+      camera.position.copy(near.p).add(v(Math.cos(near.yaw), 0, -Math.sin(near.yaw)).multiplyScalar(-420)).add(v(0, 1050, 0));
+      camera.rotation.set(-0.2, near.yaw + 0.12, 0);
+    } else this.tour = null;
+    this.sky.position.copy(camera.position);
+
+    // Shadows cover what is ahead, in whole steps so that they never crawl.
+    if (this.sun.castShadow) {
+      const aim = camera.position.clone().add(v(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y)).multiplyScalar(this.box * 0.72)).add(v(0, -500, 0));
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.sunAt, v(0, 0, 0), v(0, 1, 0)));
+      const texel = (this.box * 2) / this.sun.shadow.mapSize.x;
+      aim.applyQuaternion(q.clone().invert());
+      aim.x = Math.round(aim.x / texel) * texel;
+      aim.y = Math.round(aim.y / texel) * texel;
+      aim.applyQuaternion(q);
+      this.sun.target.position.copy(aim);
+      this.sun.position.copy(aim).addScaledVector(this.sunAt, 12000);
+    } else this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunAt, 1000);
+
+    this.landing.visible = !!land && Math.hypot(...add(land.point, pos, -1)) > 120;
+    if (this.landing.visible) {
+      const n = v(...land.normal);
+      this.landing.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
+      this.landing.quaternion.setFromUnitVectors(v(0, 0, 1), n);
+      this.landing.scale.setScalar(Math.max(1, Math.hypot(...add(land.point, pos, -1)) / 1600));
+    }
+    this.renderer.clear();
+    this.renderer.render(this.scene, camera);
+    if (game.state === 'running') {
+      this.hands.update(game, yaw, dt);
+      this.renderer.clearDepth();
+      this.renderer.render(this.hands.scene, this.hands.camera);
+    }
+  }
+
+  landingFor(pos, vel, ticks) {
+    const still = predictLanding(this.map.brushes, pos, vel);
+    const mover = this.movers.length && this.map.moverAt(pos, 3000);
+    if (!mover) return still;
+    const shift = mover.shift(ticks);
+    const land = predictLanding(mover.brushes, add(pos, shift, -1), vel);
+    if (!land || (still && still.time < land.time)) return still;
+    return { ...land, point: add(land.point, shift) };
+  }
+
+  /** Trade sharpness for frame rate, but only while that actually helps. */
+  adapt(dt) {
+    this.window.push(dt);
+    if (this.window.length < 30) return;
+    const typical = this.window.sort((a, b) => a - b)[15];
+    this.window = [];
+    this.fps = Math.round(1 / typical);
+    if (this.before) {
+      if (typical > this.before.typical * 0.9) {
+        this.capped = true;
+        this.ratio = this.before.ratio;
+        this.stale = true;
+      }
+      this.before = null;
+    } else if (typical > 0.0195 && this.ratio > 1 && !this.capped) {
+      this.before = { typical, ratio: this.ratio };
+      this.ratio = Math.max(1, this.ratio * 0.8);
+      this.stale = true;
+    }
+  }
+}
+
+function paintSky(world) {
+  const { sky } = world;
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { ...air, high: { value: rgb(sky.high) }, mid: { value: rgb(sky.mid) }, sun: { value: rgb(sky.sun) }, bands: { value: rgb(sky.bands) } },
+    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
+    fragmentShader: `${AIR}uniform vec3 high,mid,sun,bands;varying vec3 d;void main(){
+      vec3 n=normalize(d);float h=n.y;vec3 a=airAt(n);
+      vec3 c=mix(a,mid,smoothstep(.0,.3,h));c=mix(c,high,smoothstep(.22,.85,h));
+      float s=dot(n,uSun),r=acos(clamp(s,-1.,1.));
+      c+=uNear*.16*exp(-r*2.6);
+      ${sky.stars ? `vec3 g=n*150.,id=floor(g);float st=step(.986,hash1(id.xy+id.z*7.3))*smoothstep(.32,.04,length(fract(g)-.5))*smoothstep(.12,.45,h);c+=st*${sky.stars.toFixed(2)}*(.5+.5*sin(uTime*2.+id.x));` : ''}
+      // Long thin banks of cloud.
+      vec2 q=vec2(atan(n.x,-n.z)*2.2+uTime*.002,h*11.);float b=fbm2(q*vec2(1.,1.)+vec2(3.,9.));
+      float cl=smoothstep(.52,.6,b)*smoothstep(.02,.09,h)*smoothstep(.6,.2,h);c=mix(c,mix(a,bands,.6),cl*.5);
+      ${sky.sunSize ? `float e=fwidth(r);c=mix(c,sun,smoothstep(${sky.sunSize.toFixed(4)}+e,${sky.sunSize.toFixed(4)},r));` : ''}
+      // Looking down: a slow sea of mist.
+      vec2 m=cameraPosition.xz+n.xz/max(.04,-h)*3200.;float heap=fbm2(m/2600.+vec2(uTime*.012,0.));float fine=fbm2(m/700.+heap*2.);
+      vec3 low=uMist*(.9+.2*heap+.08*fine);low=mix(low,uNear,.35*smoothstep(.5,.75,heap));
+      c=mix(c,mix(a,low,smoothstep(.02,-.3,h)),smoothstep(.0,-.12,h)*uFloor.w);
+      gl_FragColor=vec4(c+(hash1(gl_FragCoord.xy)-.5)/255.,1.);}`,
+  });
+}

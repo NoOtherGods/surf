@@ -150,6 +150,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   const path = layPath(pieces);
   const pushes = [];
   const brushes = [];
+  const shapes = []; // every stretch of ramp and block as it was meant, for other ways to draw them
   const out = new Builder();
   out.bright = look.bright; // trims and boosts shine in the dark
   /** A point beside the path: right and up from it. */
@@ -182,10 +183,12 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   // exposed end of the next, so neighbours overlap: a piece reaches back into
   // the last one where that hides its end, and otherwise the last reaches on.
   const REACH = 80;
+  let here = {}; // the stretch being built
   const runs = new Map(); // lane: the outlines of a ramp so far
   const ramp = (lane, a, b, key, colour = RAMP) => {
     if (!runs.has(lane)) runs.set(lane, []);
     runs.get(lane).push([a, b]);
+    shapes.push({ ...here, lane, a, b, mover });
     const centre = [...a, ...b].reduce((s, v) => add(s, v, 1 / (a.length * 2)), [0, 0, 0]);
     for (const f of loft(a, b).faces) {
       const v = f.map((i) => [...a, ...b][i]);
@@ -265,6 +268,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
           (brush.hi ??= [])[c] = Math.max(...brush.verts.map((v) => v[c]));
         }
         (own?.solids ?? brushes).push(brush);
+        shapes.push({ piece: index, hop: true, first: k === 1, last: k === bars, a: box(a), b: box(b), mover: own });
         const last = k === 1 || k === bars;
         quad([a(-w + rim, 0), a(w - rim, 0), b(w - rim, 0), b(-w + rim, 0)], last ? look.hop[1] : look.hop[k % 2 ? 0 : 2], [0, 1, 0]);
         for (const side of [-1, 1]) {
@@ -294,6 +298,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     const tip = (s, length) => (b.piece === 1 ? 0 : Math.max(0, 1 - (s.at - began[b.piece]) / length));
     const size = (s) => 1 - 0.32 * tip(s, Math.min(NOSE, piece.len / 2));
     const off = piece.off ?? 0; // to the right of the path
+    here = { piece: b.piece, from: a.at, to: b.at };
     const low = (s) => ({ ...s, p: add(s.p, [0, -1, 0], dipOf(piece, s.at - began[b.piece])) });
     // Ramps
     if (piece.type === 'ridge' || piece.type === 'lanes') {
@@ -444,6 +449,8 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     respawnSpeed,
     brushes: new BrushTree(brushes),
     meshes: out.meshes(),
+    shapes,
+    gate: path[gateAt],
     ramp: look.lift, // how far slopes are lifted from the walls
     ends: [end],
     fails: [],
