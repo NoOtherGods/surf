@@ -44,7 +44,7 @@ export class Sound {
   mix() {
     if (!this.ctx) return;
     this.out.gain.setTargetAtTime(this.effects ** 2 * 1.9, this.ctx.currentTime, 0.03);
-    this.stage.gain.setTargetAtTime(this.loud ** 2 * 2.6, this.ctx.currentTime, 0.03);
+    this.stage.gain.setTargetAtTime(this.loud ** 2 * 1.45, this.ctx.currentTime, 0.03);
   }
 
   channel(type, frequency, q) {

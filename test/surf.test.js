@@ -20,7 +20,7 @@ import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, reel, worn } from '../src/unlocks.js';
-import { LAYERS, RATE, STYLES, render, timing } from '../src/synth.js';
+import { LAYERS, RATE, STYLES, TARGET, loudness, render, score, timing } from '../src/synth.js';
 import { Music } from '../src/music.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
@@ -781,39 +781,81 @@ for (const { id: model } of MODELS) {
   });
 }
 
-// A different world for each style keeps this quick and still covers them all but one.
-for (const [style, world] of [['liquid', 'ember'], ['synthwave', 'saltwind'], ['trance', 'nightline']]) {
-  test(`${style} loops cleanly and is evenly mixed`, () => {
-    const { seconds, bar } = timing(style);
-    assert.ok(Math.abs(seconds / bar - STYLES[style].bars) < 1e-9);
-    const mix = new Float32Array(Math.round(seconds * RATE));
-    for (const layer of LAYERS) {
-      const [c] = render(style, world, layer);
-      assert.equal(c.length, mix.length, layer);
-      let sum = 0;
-      c.forEach((x, i) => {
-        sum += x * x;
-        mix[i] += x;
-      });
-      const loud = Math.sqrt(sum / c.length);
-      assert.ok(loud > 0.04 && loud < 0.15, `${layer} ${loud}`); // also fails on NaN
-      assert.ok(Math.abs(c[0] - c.at(-1)) < 0.05, `${layer} clicks where it loops`);
+const WORLDS = ['nightline', 'arcadia', 'saltwind', 'ember'];
+
+test('every piece fits every world: no clashing tune notes, chords that move by small steps', () => {
+  assert.equal(Object.keys(STYLES).length, 9);
+  for (const [id, piece] of Object.entries(STYLES)) for (const world of WORLDS) {
+    const s = score(id, world);
+    assert.equal(piece.chords[world].length * piece.hold, piece.bars, `${id} ${world}`);
+    assert.equal(piece.tune.length, piece.chords[world].length, id);
+    // Room for ten channels on a phone.
+    assert.ok(s.size * 4 * 10 < 45e6, `${id} is too long`);
+    let end = 0;
+    for (const t of s.tune) {
+      assert.ok(t.i >= end && t.i + t.n <= s.steps, `${id} ${world} notes overlap at ${t.i}`);
+      end = t.i + t.n;
+      assert.ok(t.note >= 52 && t.note <= 92, `${id} ${world} ${t.note}`);
+      if (!t.strong) continue;
+      const up = (((t.degree - s.chordAt(t.i)) % 7) + 7) % 7;
+      assert.ok([0, 2, 4, 6].includes(up), `${id} ${world} ${t.i}`);
+      const rubs = s.voiced[t.chord].some((n) => [1, 11].includes((((t.note - n) % 12) + 12) % 12));
+      assert.ok(!rubs || (up === 6 && piece.style === 'liquid'), `${id} ${world} ${t.i} rubs`);
     }
-    const peak = mix.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
-    assert.ok(peak * 0.55 < 0.85, `peak ${peak}`);
+    s.voiced.forEach((v, c) => {
+      const next = s.voiced[(c + 1) % s.voiced.length];
+      v.forEach((n, j) => assert.ok(!j || n - v[j - 1] > 1, `${id} ${world} chord ${c}`));
+      assert.ok(Math.abs(v.reduce((a, b) => a + b) / v.length - next.reduce((a, b) => a + b) / next.length) < 6, `${id} ${world} jumps at ${c}`);
+    });
+    for (const part of [piece.beat, piece.drums]) for (const name of part.form) for (const line of Object.values(part[name])) assert.match(line, /^[.1-9]{16}$/);
+  }
+});
+
+// One of each style, and between them every world but one, keeps this quick.
+for (const [id, world] of [['l2', 'ember'], ['s3', 'saltwind'], ['t3', 'nightline']]) {
+  test(`${STYLES[id].name} loops cleanly, loud but never clipping`, () => {
+    const { seconds, bar } = timing(id);
+    assert.ok(Math.abs(seconds / bar - STYLES[id].bars) < 1e-9);
+    const size = Math.round(seconds * RATE);
+    const full = [new Float32Array(size), new Float32Array(size)];
+    const bed = [new Float32Array(size), new Float32Array(size)];
+    for (const layer of LAYERS) {
+      const channels = render(id, world, layer);
+      for (const c of channels) {
+        assert.equal(c.length, size, layer);
+        let step = 0;
+        for (let i = 1; i < size; i++) step = Math.max(step, Math.abs(c[i] - c[i - 1]));
+        assert.ok(Math.abs(c[0] - c.at(-1)) <= step, `${layer} clicks where it loops`);
+      }
+      const loud = loudness(channels);
+      assert.ok(loud > -25 && loud < -12, `${layer} ${loud}`); // also fails on NaN
+      if (layer !== 'beat') for (const j of [0, 1]) {
+        const c = channels[j] ?? channels[0];
+        const k = layer === 'pad' ? 0.9 : 1;
+        for (let i = 0; i < size; i++) {
+          full[j][i] += c[i] * k;
+          if (layer !== 'lead') bed[j][i] += c[i] * k;
+        }
+      }
+    }
+    for (const mix of [full, bed]) assert.ok(mix.flatMap((c) => c.reduce((a, x) => Math.max(a, Math.abs(x)), 0)).every((x) => x < 0.98));
+    assert.ok(Math.abs(loudness(full) - TARGET) < 0.6, `${loudness(full)}`);
   });
 }
 
-test('the drop lands on a bar line and brings in the tune', () => {
+test('the drop lands on a bar line and starts the tune from its first phrase', () => {
   const music = new Music({ currentTime: 10.3 }, null, { rise() {}, hiss() {}, thump() {} });
   const plan = {};
-  const gain = (k) => ({ cancelScheduledValues() {}, setTargetAtTime: (v, t) => (plan[k] = [v, t]) });
-  music.loop = { start: 1, seconds: 32, bar: 2, step: 0.125, sources: [], bus: { gain: gain('bus') }, gains: Object.fromEntries(LAYERS.map((k) => [k, gain(k)])) };
+  const gain = (k) => ({ gain: { cancelScheduledValues() {}, setTargetAtTime: (v, t) => (plan[k] = [v, t]) } });
+  let top = 0;
+  music.from = (at) => (top = at);
+  music.loop = { start: 1, seconds: 32, bar: 2, step: 0.125, sources: [], bus: gain('bus'), gains: Object.fromEntries(LAYERS.map((k) => [k, gain(k)])) };
   music.update(0.2, true);
   assert.ok(plan.pad[0] > 0 && plan.lead[0] === 0 && plan.drums[0] === 0);
   music.update(1, true);
   assert.ok(plan.drums[0] === 1 && plan.keys[0] === 1 && plan.lead[0] === 0);
   music.drop();
+  assert.equal(top, 13);
   for (const k of LAYERS) assert.equal(plan[k][1], 13);
   assert.deepEqual([plan.lead[0], plan.bass[0], plan.beat[0]], [1, 1, 0]);
 });
