@@ -148,3 +148,14 @@ fieldset .tabs+p{min-height:20px}
 .shut svg{width:128px;animation:nudge 1.8s ease-in-out infinite}
 @keyframes nudge{0%,70%,100%{transform:none}78%{transform:rotate(-4deg)}86%{transform:rotate(4deg)}94%{transform:rotate(-2deg)}}
 @media(prefers-reduced-motion:reduce){.shut svg{animation:none}}
+/* Sideways phones: the case beside the results, and the way on always in view. */
+@media(max-height:480px) and (min-width:560px){
+#result:not([hidden]){display:grid;grid-template-columns:auto 1fr 1fr;column-gap:12px;align-content:start;width:min(720px,calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding:16px 20px 0}
+#result>*{grid-column:2/4}
+#result #case{grid-column:1;grid-row:1/span 11;width:min(280px,38vw);align-self:start;margin:0 8px 16px 0}
+#result .main{position:sticky;bottom:0;z-index:1;margin:8px 0 0;box-shadow:0 0 0 8px var(--paper)}
+#result #again{background:var(--paper)}
+#result #next{grid-column:2}
+#result #next:not([hidden])+#again{grid-column:3}
+#result .pair{margin-bottom:12px}
+}
