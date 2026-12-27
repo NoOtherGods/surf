@@ -7,11 +7,10 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 export class Sound {
   effects = 0.7; // volumes, 0 to 1
   loud = 0.8;
-  style = 'liquid';
-  target = Infinity; // the speed that sets off the drop
-  sample = -1;
+  style = 'synthwave';
+  target = Infinity; // the speed at which the music lifts
   theme = '';
-  heat = 0; // 0 to 1, follows speed slowly so the music does not flicker
+  heat = 0.15; // 0 to 1, follows the speed slowly
 
   /** Must be called from a user gesture. */
   unlock() {
@@ -67,42 +66,26 @@ export class Sound {
     this.rush.filter.frequency.setTargetAtTime(2200 + fast * 2600, now, 0.12);
     this.scrape.gain.gain.setTargetAtTime(onRamp ? s * 0.12 : 0, now, 0.03);
     this.scrape.filter.frequency.setTargetAtTime(600 + s * 1400, now, 0.05);
-    this.play(this.loud > 0 ? speed : 0, playing);
+    this.play(speed, playing);
   }
 
-  /** Plays the chosen style from quiet to full, drop and all, for the settings. */
-  preview(on) {
-    this.sample = on ? 0 : -1;
-    this.sampled = false;
-    if (this.tune) this.tune.dropAt = this.tune.dropEnd = -1;
-  }
-
+  /** The music follows the speed, and plays on through menus, falls and finishes. */
   play(speed, playing) {
     const { tune } = this;
-    // As soon as a course is picked, so the music is ready before the run.
-    tune.choose(this.style, this.theme || 'arcadia');
-    if (this.sample >= 0) {
-      const now = this.ctx.currentTime;
-      if (this.sample === 0 && !tune.loading) this.sample = now;
-      const t = this.sample ? now - this.sample : 0;
-      tune.update(clamp(t / 7), this.sample > 0);
-      if (t > 8 && !this.sampled) tune.drop();
-      this.sampled = t > 8;
-      return;
-    }
-    if (playing && !this.was) this.dropped = false;
+    tune.choose(this.loud > 0 ? this.style : 'off', this.theme || 'nightline');
+    if (playing && !this.was) this.lifted = false;
     this.was = playing;
-    const heat = playing ? clamp((speed - 500) / 1900) : 0;
-    // Slowly, so a small loss of speed doesn't strip the music.
-    this.heat += (heat - this.heat) * (heat > this.heat ? 0.05 : 0.015);
-    tune.update(this.heat, playing);
-    if (playing && speed >= this.target && !this.dropped) {
-      this.dropped = true;
-      tune.drop();
+    const heat = playing ? clamp((speed - 400) / 2000) : 0.15;
+    // Slowly, so the music swells and settles rather than flickers.
+    this.heat += (heat - this.heat) * (heat > this.heat ? 0.03 : 0.012);
+    tune.update(this.heat);
+    if (playing && speed >= this.target && !this.lifted) {
+      this.lifted = true;
+      tune.lift();
     }
   }
 
-  /** Noise that climbs until the drop. */
+  /** Noise that climbs until `end`. */
   rise(to, t, end) {
     const src = new AudioBufferSourceNode(this.ctx, { buffer: this.noise, loop: true });
     const filter = new BiquadFilterNode(this.ctx, { type: 'bandpass', frequency: 500, Q: 1.2 });
