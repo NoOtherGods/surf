@@ -75,7 +75,7 @@ export const WORLDS = [
       ['Backdraft', 0.95, 'P B D <90 >90 D V ] B fD lN rW <90 F fN [ N N'],
       ['Cinder steps', 1, 'P S hS lS rS D H6 hS >100 lS rS lW D S M<20 H5<60 hS <60 S fS N N'],
       ['Flashover', 1.05, 'P B fD T ] <150 B D rF H6 [ >90 B lW rW D mH5>50 M fN [ ] N'],
-      ['Meltwater', 0.95, 'P D <90 V ] >160 D H6<90 lW rW hS <90 T<20 fD )360 mH5 M ] [ S N'],
+      ['Meltwater', 0.95, 'P D <90 V ] >160 D H6<90 N rW hS <90 T<20 fD )360 mH5 M ] [ S N'],
       ['The long burn', 0.97, 'P D lN rN H5 <120 B fD T >180 ] [ V D mH6<60 <90 >90 B M<25 D (360 rF lW D H7 hS <60 B T fD [ ] V D lS rS mH6>70 hS M fN N'],
     ],
   },
@@ -145,7 +145,7 @@ function read({ recipe, hard }, tune) {
       const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1), cross);
       const len = Math.round(Math.max(520, v * time));
       const arc = len * Math.tan(rad(4)) + 400 * (len / v) ** 2;
-      const spare = before.includes('h') ? mix(-40, -100, hard) : kind === 'D' ? 260 : mix(200, 90, hard);
+      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? 260 : mix(200, 90, hard);
       // Off the last block riders are still bouncing up.
       const bounce = last.type === 'hops' ? HOP_SPEED * (len / v) - len * Math.tan(rad(4)) : 0;
       // A first block is long and flat, so it can hang low enough for riders who come in

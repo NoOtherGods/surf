@@ -95,9 +95,9 @@ export function tuneLevel(id, hard) {
   return best;
 }
 
-function bake(id) {
-  const { falls, tune, runs } = tuneLevel(id);
-  const map = buildLevel(id, tune);
+export function bake(id, hard) {
+  const { falls, tune, runs } = tuneLevel(id, hard);
+  const map = buildLevel(id, tune, hard);
   const clean = [...runs, ...FASTER.map((rider) => ride(map, rider))].filter((r) => r.clean).sort((a, b) => a.time - b.time);
   const [quick] = clean;
   if (!quick) return { id, falls, tune, par: null, top: 0, line: [] };
@@ -114,7 +114,7 @@ function save(out) {
 
 if (process.argv[2] === '--bake-worker') {
   process.on('message', (id) => process.send(bake(id)));
-} else if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+} else if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const only = process.argv.slice(2);
   const todo = LEVELS.map((l) => l.id).filter((id) => !only.length || only.includes(id)).reverse(); // the longest first
   const out = { ...baked };
