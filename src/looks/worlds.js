@@ -71,8 +71,10 @@ export function birds(places, colour, size = 60) {
     side: THREE.DoubleSide,
     uniforms: { ...air, c: { value: rgb(colour) } },
     vertexShader: `uniform float uTime;varying vec3 w;void main(){vec3 o=(instanceMatrix*vec4(0,0,0,1)).xyz;float r=length(instanceMatrix[0].xyz),k=o.x*.013+o.z*.007;
-      float t=uTime*(.22+.06*sin(k))+k;vec3 p=position*${size.toFixed(1)};p.y=position.y*${(size * 0.9).toFixed(1)}*sin(uTime*(6.+2.*sin(k*3.))+k*9.);
-      float a=-t;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
+      float t=uTime*(.22+.06*sin(k))+k;vec3 p=position*${size.toFixed(1)};
+      // Long glides on raised wings with a few beats between, the tips behind the rest; they lean into the turn, nose first.
+      float beat=smoothstep(.1,.7,sin(uTime*(.7+.2*sin(k*5.))+k*7.));p.y=${size.toFixed(1)}*(position.y*mix(.32,.75*sin(uTime*(5.6+1.2*sin(k*3.))+k*9.-position.y*.7),beat)+position.x*.22);
+      float a=t-1.5708;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;
       w=o+vec3(sin(t)*r,sin(t*1.7+k)*120.,cos(t)*r)+p;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `${AIR}uniform vec3 c;varying vec3 w;void main(){gl_FragColor=vec4(inAir(c,w),1.);}`,
   });

@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { AIR, Soup, air, clamp, dice, dress, fbm, mix, rgb, smooth, v } from './kit.js';
 import { besides } from './depth.js';
-import { TAU, crowd, drawn, journey, lane, quad, seeds } from './life.js';
+import { TAU, crowd, drawn, journey, quad, seeds } from './life.js';
 import { BRUSH, F, brushRamps, brushed, strokes } from './paint.js';
-import { arm, armSkin, flapping, jellies, kelp, manta, schools, turtle, whale, whaleSkin } from './creatures.js';
+import { arm, armSkin, cruise, jellies, kelp, manta, mantaSkin, schools, turtle, turtleSkin, whale, whaleSkin } from './creatures.js';
 import { terrain } from './land.js';
 import { parade } from './worlds.js';
 
@@ -146,7 +146,7 @@ export const kingdom = {
       const y = floor(s.p);
       const h = Math.min(near ? s.p.y - y + mix(200, 1500, r()) : mix(2600, 7600, r()), R * 13);
       if (h < R * 3 || s.p.y - y > 7000 || !way.clear(s.p, R * 1.35, y, y + h + R * 1.6, 560) || taken.some((q) => Math.hypot(q[0].x - s.p.x, q[0].z - s.p.z) < q[1] + R * 1.5 + 160)) continue;
-      taken.push([s.p, R * 1.5]);
+      taken.push([s.p, R * 1.5, y + h + R * 2]);
       tower(v(s.p.x, y, s.p.z), R, h, { crowded: near ? s.right.clone().multiplyScalar(-side) : null });
       // Smaller ones lean on it.
       for (let k = 0; k < 2; k++) {
@@ -217,34 +217,33 @@ export const kingdom = {
     });
     group.add(jellies({ count: 80, colours: ['#ff9ad0', '#8ff4e4'] }));
     group.add(shafts(16));
-    // Rays glide along with the rider, turtles paddle beside the way.
+    // Rays circle high over the way in twos and threes, turtles paddle beside it. Neither swims through a tower.
+    const free = (p, radius, y) => taken.every(([q, , top]) => top < y || Math.hypot(q.x - p.x, q.z - p.z) > radius);
     const [ray, slow] = [manta(), turtle()];
-    const [wings, paddles] = [flapping({ rate: 1.7, far: 0.3 }), flapping({ rate: 2.3, far: 0.32, from: 0.45 })];
-    const over = lane(way, { up: 2100, radius: 500 });
-    for (let i = 0; i < 4; i++) {
-      const m = new THREE.Mesh(ray, wings);
-      m.scale.setScalar([760, 520, 430, 600][i]);
-      m.frustumCulled = false;
-      group.add(m);
-      let far = null;
-      ticks.push((t, dt, y, pos, at) => {
-        const want = at + [5200, 6400, 7000, 10500][i] + Math.sin(t * 0.17 + i) * 1900;
-        far = far === null || Math.abs(want - far) > 14000 ? want : far + (want - far) * (1 - Math.exp(-dt * 0.8));
-        const s = way.at(far);
-        const sway = t * 0.24 + i * 1.6;
-        m.position.copy(s.p).addScaledVector(s.ahead, Math.max(0, far - way.length)).addScaledVector(s.right, Math.sin(sway) * 1700).add(v(0, over(clamp(far, 0, way.length)) + 250 + i * 160 + Math.sin(t * 0.4 + i * 2) * 200, 0));
-        m.rotation.set(-0.16 + 0.1 * Math.sin(t * 0.4 + i), s.yaw - Math.cos(sway) * 0.3, -Math.cos(sway) * 0.35, 'YXZ');
-      });
+    const [wings, paddles] = [mantaSkin(), turtleSkin()];
+    for (let d = 2600; d < way.length; d += mix(4200, 6800, r())) {
+      for (let k = 0; k < 14; k++) {
+        const s = way.beside(d + (k % 3) * 500, (k % 2 ? 1 : -1) * k * 170);
+        const p = s.p.clone().add(v(0, mix(2500, 3100, r()) + (k >> 1) * 230, 0));
+        const [long, wide] = [mix(1500, 2000, r()), mix(850, 1150, r())];
+        if (!way.clear(p, long + 700, p.y - 500, p.y + 700, 350) || !free(p, long + 900, p.y - 600)) continue;
+        const [n, round, lap, start] = [1 + ((r() * 3) | 0), r() < 0.5 ? -1 : 1, mix(30, 40, r()), r() * TAU];
+        for (let i = 0; i < n; i++) {
+          const m = new THREE.Mesh(ray, wings);
+          m.scale.setScalar([680, 520, 430][i] * mix(0.9, 1.1, r()));
+          group.add(m);
+          cruise(ticks, m, { ...s, p: p.clone().add(v(0, i * 210, 0)), long, wide, round, seconds: lap, start: start - i * round * 0.75, bob: 90 });
+        }
+        break;
+      }
     }
-    for (const [i, s] of besides(way, { every: 5200, off: [1300, 1800], radius: 260, low: -400, high: 700, room: 560, seed: 9 }).entries()) {
+    for (const [i, s] of besides(way, { every: 5200, off: [1300, 1800], radius: 700, low: -400, high: 700, room: 480, seed: 9 }).entries()) {
+      const p = s.p.clone().add(v(0, 250, 0));
+      if (!free(p, 780, p.y - 250)) continue;
       const m = new THREE.Mesh(slow, paddles);
       m.scale.setScalar(mix(150, 260, s.r));
       group.add(m);
-      ticks.push((t) => {
-        const a = t * 0.16 + i;
-        m.position.copy(s.p).add(v(0, 250 + Math.sin(t * 0.5 + i) * 90, 0)).addScaledVector(s.ahead, Math.sin(a) * 420).addScaledVector(s.right, Math.cos(a) * 160);
-        m.rotation.set(0.1 * Math.sin(t * 0.8 + i), s.yaw + (Math.cos(a) > 0 ? 0 : Math.PI) + 0.5 * Math.sin(a), 0.12 * Math.sin(t * 0.6), 'YXZ');
-      });
+      cruise(ticks, m, { ...s, p, long: 520, wide: 330, seconds: mix(26, 36, s.r), round: i % 2 ? 1 : -1, start: i * 1.7, bob: 45, lean: 0.16, reach: 22000 });
     }
     // Whales cross high over the city.
     const big = whale(new Soup(1e9), { skin: '#3f6f98', belly: '#b9d8d4', eye: '#0c1c30' });

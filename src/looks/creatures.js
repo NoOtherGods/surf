@@ -87,7 +87,7 @@ const one = (soup) => {
 export const whaleSkin = () => dress(new THREE.MeshLambertMaterial(), {
   key: 'whale',
   vertex: 'attribute vec4 tint;varying vec4 vT;varying vec3 vO;uniform float uSwim;',
-  move: `vT=tint;vO=position;{float k=position.z+.5,t=uTime*uSwim+modelMatrix[0].x*3.;
+  move: `vT=tint;vO=position;{float k=position.z+.5,t=uTime*uSwim+length(modelMatrix[0].xyz)*3.;
     float bend=.075*k*k;transformed.y+=sin(t-k*2.6)*bend+.012*sin(t);
     float f=smoothstep(.12,.36,abs(position.x))*(1.-smoothstep(.0,.2,position.z));transformed.y+=sin(t*.8+.6)*.10*f;}`,
   head: 'varying vec4 vT;varying vec3 vO;',
@@ -104,7 +104,7 @@ export const whaleSkin = () => dress(new THREE.MeshLambertMaterial(), {
 /** A manta, two units from tip to tip, nose to -z. */
 export function manta() {
   const soup = new Soup(1e9);
-  const paint = { colour: (x, y, z, nx, ny) => (ny < -0.2 ? '#d8eee6' : Math.abs(x) > 0.75 || (Math.abs(Math.abs(x) - 0.26) < 0.09 && z < -0.02 && z > -0.2) ? '#8fd6d0' : '#274d78') };
+  const paint = { colour: (x, y, z, nx, ny) => (ny > 0.2 ? '#d8eee6' : Math.abs(x) > 0.75 || (Math.abs(Math.abs(x) - 0.26) < 0.09 && z < -0.02 && z > -0.2) ? '#8fd6d0' : '#274d78') };
   for (const s of [-1, 1]) {
     soup.add(fin([[0, 0, -0.42, 0.34, 0.085], [0.16, 0, -0.40, 0.33, 0.075], [0.4, 0.01, -0.29, 0.22, 0.045], [0.7, 0.03, -0.08, 0.14, 0.018], [1, 0.08, 0.16, 0.2, 0.003]], s), v(0, 0, 0), paint);
     soup.add(fin([[0.1, 0, -0.42, -0.36, 0.02], [0.14, -0.03, -0.55, -0.49, 0.012], [0.12, -0.05, -0.62, -0.6, 0.003]], s), v(0, 0, 0), paint);
@@ -127,16 +127,49 @@ export function turtle() {
   return one(soup);
 }
 
-/** Paint for what flaps: the further out from the middle, the further it swings. */
-export const flapping = ({ rate = 2, far = 0.32, from = 0.12, tex = null, head = '', body = '' } = {}) => dress(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
-  key: `flap${rate}${far}`,
+/** Paint for a swimmer. `move` bends it; how it beats must not hang on where it faces, only on its size. */
+const swimmer = (key, move) => dress(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
+  key,
   vertex: 'attribute vec4 tint;varying vec4 vT;',
-  move: `vT=tint;{float k=max(0.,abs(position.x)-${from.toFixed(2)}),t=uTime*${rate.toFixed(2)}+modelMatrix[3].x*.0001+modelMatrix[0].x;transformed.y+=(sin(t-k*1.5)*k+.25*k*sin(t*.5))*${far.toFixed(2)}*2.;}`,
-  head: `varying vec4 vT;${head}`,
-  uniforms: tex ? { tB: { value: tex } } : {},
-  body: `vec3 c=pow(vT.rgb,vec3(2.2));${body}diffuseColor.rgb=c;`,
+  move: `vT=tint;{float own=length(modelMatrix[0].xyz)*.37,far=abs(position.x),side=sign(position.x);${move}}`,
+  head: 'varying vec4 vT;',
+  body: 'vec3 c=pow(vT.rgb,vec3(2.2));diffuseColor.rgb=c;',
   glow: 'float e=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);outgoingLight+=pow(uNear,vec3(2.2))*e*.3;',
 });
+
+/** A manta: one slow wave runs back through the wings and out to the tips, then it glides. */
+export const mantaSkin = () => swimmer('manta', `
+  float t=uTime*1.35+own,go=.22+.78*smoothstep(-.5,.6,sin(uTime*.21+own*3.)),bend=sin(t-position.z*1.7-far*1.25)*go+.10;
+  transformed.y+=bend*far*far*.34;transformed.x-=side*bend*bend*far*far*.07;
+  float back=max(0.,position.z-.35);transformed.x+=sin(t*.5-back*2.)*.14*back*step(far,.05);
+  transformed.y-=sin(t-.5)*.02*go;
+  vec3 lean=normal;lean.x-=side*bend*far*.68*normal.y;vNormal=normalize(normalMatrix*lean);`);
+
+/** A turtle: long strokes of the front flippers, a push and a rest; the shell stays still. */
+export const turtleSkin = () => swimmer('turtle', `
+  float t=uTime*1.15+own,p=t+.55*sin(t),k=max(0.,far-.42),front=1.-step(.3,position.z);
+  float up=sin(p-k*1.1);transformed.y+=front*k*(up*.62+.08);transformed.z+=front*k*(cos(p-k*.6)*.42+.12);transformed.x-=side*front*k*abs(up)*.12;
+  transformed.y+=(1.-front)*k*sin(t*.5+side)*.2;transformed.y-=sin(p)*.025;`);
+
+/**
+ * Sends a mesh, nose to -z, round a wide oval: always nose first, leaning into the turn.
+ * o: { p, ahead, right } the middle and how it lies; long, wide; seconds a lap; way round 1 or -1; bob.
+ */
+export function cruise(ticks, m, { p, ahead, right, long, wide, seconds, round = 1, start = 0, bob = 80, lean = 0.22, reach = 40000 }) {
+  ticks.push((t, dt, y, pos) => {
+    m.visible = Math.hypot(p.x - pos[0], p.y - pos[1], p.z - pos[2]) < reach;
+    if (!m.visible) return;
+    const a = start + (round * t * TAU) / seconds;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const [fx, fz] = [-s * long * round * ahead.x + c * wide * round * right.x, -s * long * round * ahead.z + c * wide * round * right.z];
+    const swell = t * 0.33 + start * 5;
+    m.position.set(p.x + c * long * ahead.x + s * wide * right.x, p.y + Math.sin(swell) * bob, p.z + c * long * ahead.z + s * wide * right.z);
+    const speed = (Math.hypot(fx, fz) * TAU) / seconds;
+    // The turn is tightest at the two ends of the oval.
+    const tight = Math.min(1, (long * wide * wide) / Math.hypot(fx, fz) ** 3 * long);
+    m.rotation.set(Math.atan2(Math.cos(swell) * bob * 0.33, speed) * 0.7, Math.atan2(-fx, -fz), round * lean * (0.35 + 0.65 * tight), 'YXZ');
+  });
+}
 
 /** Schools of fish, each going round its own place. places: { p, r, dye }, neighbours next to each other. */
 export function schools(places, { each = 70, size = 60 } = {}) {
