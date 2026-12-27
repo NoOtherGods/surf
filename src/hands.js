@@ -35,6 +35,8 @@ const RELAXED = [
   [-0.05, 0.12, 0.25, 0],
 ];
 const RING = new THREE.Vector3();
+const SPOT = new THREE.Vector3();
+const UPWARD = v(0, 1, 0);
 // From the hand's own axes (fingers up, palm to the eye) to how it holds a knife.
 const FRAME = new THREE.Matrix4()
   .makeRotationX(SLANT)
@@ -292,10 +294,11 @@ export class Hands {
 
   /** Moves the knife and its parts to match a pose. */
   moveKnife(p) {
-    const { group, pivot, flips, bite, floats } = this.knife;
+    const { group, pivot, flips, bite, floats, shards } = this.knife;
     // Turned about its ring, which is in the hand or slides over the fingertip.
     group.rotation.set(SLANT * p.hook + p.kp, p.kw, (p.spin + p.flip) * Math.PI);
-    const centre = p.flip ? [0, 0] : pivot;
+    if (p.whirl) group.rotateY(p.whirl * Math.PI);
+    const centre = p.flip || p.at || p.by ? [p.by, p.at] : pivot;
     const u = p.hook;
     const [a, b, c] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
     RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0).multiplyScalar(a).addScaledVector(OFF_TIP, b).addScaledVector(ON_INDEX, c);
@@ -306,9 +309,27 @@ export class Hands {
     if (flips) flips.rotation.z = p.blade * Math.PI;
     if (bite) bite.rotation.z = p.bite * Math.PI;
     if (floats) {
-      floats.position.y = p.rise + (this.calm ? 0 : Math.sin(this.clock * 2.2) * 0.12);
-      floats.rotation.y = p.twist * Math.PI;
+      floats.position.set(0, p.rise + (this.calm ? 0 : Math.sin(this.clock * 2.2) * 0.12), 0);
+      floats.rotation.set(0, p.twist * Math.PI, 0);
+      if (p.free) {
+        // Where they would be if the handle had never moved.
+        const [at, turned] = [floats.position.clone(), floats.quaternion.clone()];
+        const back = group.quaternion.clone().invert();
+        at.y += STAND;
+        floats.position.lerp(at.sub(group.position).applyQuaternion(back), p.free);
+        floats.quaternion.slerp(back.multiply(turned), p.free);
+      }
     }
+    shards?.forEach(({ part, home, away, tumble }, i) => {
+      const s = p[`s${i}`];
+      const wide = Math.max(0, s);
+      const size = Math.min(1, Math.max(0.001, 1 + s)) + (i ? wide * 0.3 : 0);
+      part.scale.setScalar(size);
+      part.rotation.set(tumble[0] * wide, (i ? p.orbit * Math.PI : 0) + tumble[1] * wide, tumble[2] * wide);
+      RING.set(...home).multiplyScalar(Math.min(1, 1 + s)).addScaledVector(SPOT.set(...away), wide);
+      RING.applyAxisAngle(UPWARD, p.orbit * Math.PI);
+      part.position.copy(RING).sub(SPOT.set(...home).multiplyScalar(size).applyEuler(part.rotation));
+    });
   }
 
   resize(aspect) {
@@ -411,12 +432,24 @@ export class Hands {
     this.left.position.y += p.ly;
     this.left.position.z += p.lz;
     this.left.rotation.z += p.lr;
+    this.left.rotation.x += p.lp;
+    this.left.rotation.y += p.lw;
     // Smaller hands shrink towards their own corner of the screen.
     const s = this.size;
     for (const [arm, side] of [[this.right, 1], [this.left, -1]]) {
       arm.scale.setScalar(this.full * s);
       arm.position.x = side * this.reach + (arm.position.x - side * this.reach) * s;
       arm.position.y = (arm.position.y + this.floor) * s - this.floor;
+    }
+    if (p.meet) {
+      // Where the left hand is from the right one on a phone with the usual size of hands.
+      const scale = this.full * s;
+      SPOT.set(
+        p.lx - 0.35 * p.x - (p.x < 0 ? 0.4 * p.x : p.x) - 19.3 - RESTING.tall.x * p.hold,
+        p.ly - 0.3 * p.y - (p.y > 0 ? 0.2 * p.y : p.y) - 1 - p.lift - RESTING.tall.y * p.hold,
+        (p.lz - p.z) * 1.25,
+      ).multiplyScalar(1.25 * scale);
+      this.left.position.lerp(SPOT.add(this.right.position), p.meet);
     }
     this.moveKnife(p);
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
@@ -431,7 +464,7 @@ export class Hands {
     this.spread.forEach((bones, i) => {
       const idle = this.calm ? 0 : Math.sin(this.clock * 1.3 - i * 0.5) * 0.05 + this.bump * 0.25 - this.lift * 0.12;
       bones.forEach((bone, k) => {
-        BEND.setFromEuler(EULER.set(RELAXED[i][k] + idle, 0, k ? 0 : RELAXED[i][3] * (1 + Math.max(0, this.lift)), 'ZXY'));
+        BEND.setFromEuler(EULER.set(RELAXED[i][k] + idle + this.pose.lf * (i < 4 ? 1.1 : 0.4), 0, k ? 0 : RELAXED[i][3] * (1 + Math.max(0, this.lift)), 'ZXY'));
         if (k === 0) bone.quaternion.copy(bone.userData.rest).multiply(BEND);
         else bone.quaternion.copy(BEND);
       });
