@@ -1,6 +1,7 @@
 // The drawing kit for the new looks: one shared air (haze, mist and sun), a
 // painted material, ramps swept from a course's shapes, and a mesh collector.
 import * as THREE from 'three';
+import { stepsOf, setRanges } from './lod.js';
 import { mergeGeometries } from './merge.js';
 
 export const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -127,7 +128,7 @@ export function painted({ rim = 0, windows = ['#ffd9a0', '#9fd8ff'], key = 'pain
 
 /** Collects coloured geometry and turns it into meshes by region, so far-off regions can be skipped. */
 export class Soup {
-  constructor(size = 12000) {
+  constructor(size = 7000) {
     this.size = size;
     this.cells = new Map();
     this.m = new THREE.Matrix4();
@@ -142,18 +143,27 @@ export class Soup {
     this.nm.getNormalMatrix(this.m);
     const id = `${Math.round(this.m.elements[12] / this.size)} ${Math.round(this.m.elements[14] / this.size)}`;
     if (!this.cells.has(id)) this.cells.set(id, []);
-    this.cells.get(id).push({ geo, m: this.m.clone(), nm: this.nm.clone(), colour, kind });
+    this.cells.get(id).push({ geo, m: this.m.clone(), nm: this.nm.clone(), colour, kind, s });
   }
 
   build(material, group) {
     for (const list of this.cells.values()) {
       const verts = list.reduce((s, { geo }) => s + geo.attributes.position.count, 0);
-      const faces = list.reduce((s, { geo }) => s + (geo.index ? geo.index.count : geo.attributes.position.count), 0);
+      // What goes about in one piece is always seen whole; the rest gets simpler with distance.
+      const steps = list.map(({ geo, s }) => (this.size < 1e8 ? stepsOf(geo, s) : [geo.index ? geo.index.array : Uint32Array.from({ length: geo.attributes.position.count }, (_, i) => i)]));
+      const ranges = [];
+      let faces = 0;
+      for (let k = 0; k < steps[0].length; k++) {
+        const count = steps.reduce((sum, l) => sum + l[k].length, 0);
+        ranges.push([faces, count]);
+        faces += count;
+      }
       const [p, n, t, idx] = [new Float32Array(verts * 3), new Int8Array(verts * 4), new Uint8Array(verts * 4), new Uint32Array(faces)];
       const [a, b] = [v(0, 0, 0), v(0, 0, 0)];
       const seen = new Map();
       const bytes = (hex) => seen.get(hex) ?? (seen.set(hex, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))), seen.get(hex));
-      let [o, k] = [0, 0];
+      let o = 0;
+      const firsts = [];
       for (const { geo, m, nm, colour, kind } of list) {
         const { position, normal } = geo.attributes;
         for (let i = 0; i < position.count; i++) {
@@ -165,10 +175,13 @@ export class Soup {
           b.applyMatrix3(nm).normalize();
           n.set([b.x * 127, b.y * 127, b.z * 127, 0], (o + i) * 4);
         }
-        const count = geo.index ? geo.index.count : position.count;
-        for (let i = 0; i < count; i++) idx[k++] = o + (geo.index ? geo.index.array[i] : i);
+        firsts.push(o);
         o += position.count;
       }
+      let k = 0;
+      for (let step = 0; step < ranges.length; step++) steps.forEach((l, item) => {
+        for (const i of l[step]) idx[k++] = firsts[item] + i;
+      });
       const out = new THREE.BufferGeometry();
       out.setAttribute('position', new THREE.BufferAttribute(p, 3));
       out.setAttribute('normal', new THREE.BufferAttribute(n, 4, true));
@@ -176,6 +189,7 @@ export class Soup {
       out.setIndex(new THREE.BufferAttribute(idx, 1));
       out.computeBoundingSphere();
       const mesh = new THREE.Mesh(out, material);
+      if (ranges.length > 1) setRanges(mesh, ranges);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }

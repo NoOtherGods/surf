@@ -1,6 +1,7 @@
 // A real hand shape on the game's own hand skeleton, in a techwear glove with
 // Counter-Strike's woven back, leather palm and stitched knuckles.
 import * as THREE from 'three';
+import { coarse } from './lod.js';
 
 const NOISE = `
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -142,10 +143,78 @@ function gloveMaterial(inverses) {
   return m;
 }
 
-function sleeveMaterial() {
+// The pattern of the glove takes thousands of steps to work out for a pixel. So
+// it is painted once, on pictures of the hand laid flat, seen from the back and
+// from the palm, and then only looked up. x and y of both: where the hand lies.
+const FLAT = { y: [-13.3, 8], z: [-8, 7], size: [1024, 1536] };
+const LAID = `vec2 laid(vec3 p){return vec2((p.z-(${FLAT.z[0].toFixed(1)}))/${(FLAT.z[1] - FLAT.z[0]).toFixed(1)},(p.y-(${FLAT.y[0].toFixed(1)}))/${(FLAT.y[1] - FLAT.y[0]).toFixed(1)});}`;
+
+function paintGlove(renderer, glove, shape, pictures) {
+  const source = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
+  glove.onBeforeCompile(source);
+  const pattern = source.fragmentShader;
+  const cut = pattern.lastIndexOf('float back=smoothstep(.1,.35,vF)');
+  const m = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { ...glove.look, way: { value: 1 } },
+    vertexShader: `attribute vec3 rest;attribute float face;uniform float way;varying float vF;varying vec3 vR,vRN;${LAID}
+      void main(){vR=rest*100.;vRN=normal;vF=face;gl_Position=vec4(laid(vR)*2.-1.,.5-way*vR.x*.03,1.);}`,
+    fragmentShader: `${pattern.slice(0, cut)}\nvoid main(){vec4 diffuseColor=vec4(1.);${pattern.slice(cut)}
+      float grain=(hgt(vR+vec3(0.,.03,.03),vF)-hgt(vR-vec3(0.,.03,.03),vF))*(1.-sh);gl_FragColor=vec4(sqrt(clamp(diffuseColor.rgb*(1.+3.*grain),0.,1.)),RO);}`,
+  });
+  const scene = new THREE.Scene();
+  const mesh = new THREE.Mesh(shape.g, m);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  const [target, tone, colour, alpha] = [renderer.getRenderTarget(), renderer.toneMapping, renderer.getClearColor(new THREE.Color()), renderer.getClearAlpha()];
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(glove.look.g1.value, 0.7);
+  const camera = new THREE.Camera();
+  pictures.forEach((p, i) => {
+    m.uniforms.way.value = i ? -1 : 1;
+    renderer.setRenderTarget(p);
+    renderer.clear();
+    renderer.render(scene, camera);
+  });
+  renderer.setRenderTarget(target);
+  renderer.toneMapping = tone;
+  renderer.setClearColor(colour, alpha);
+  m.dispose();
+}
+
+/** The same glove from the pictures. */
+function flatGlove(glove, pictures) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.7 });
+  m.onBeforeCompile = (s) => {
+    glove.onBeforeCompile(s);
+    Object.assign(s.uniforms, { over: { value: pictures[0].texture }, under: { value: pictures[1].texture } });
+    s.fragmentShader = THREE.ShaderLib.standard.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vF;varying vec3 vR;uniform sampler2D over,under;${LAID}`)
+      .replace('#include <color_fragment>', 'vec2 at=laid(vR);vec4 paint=mix(texture2D(under,at),texture2D(over,at),smoothstep(-.06,.06,vF));diffuseColor.rgb=paint.rgb*paint.rgb;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(paint.a,.05,1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;');
+  };
+  m.customProgramCacheKey = () => 'flatglove';
+  return m;
+}
+
+/** The hand with fewer triangles: corners closer than so many centimetres become one. */
+function fewer(shape, mirrored, cm) {
+  const { g } = shape;
+  const flat = new THREE.BufferGeometry();
+  flat.setAttribute('position', g.attributes.rest);
+  flat.setAttribute('normal', g.attributes.normal);
+  flat.setIndex(g.index);
+  const index = Uint16Array.from(coarse(flat, [cm / 100, cm / 100, cm / 100], true));
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a);
+  out.setIndex(new THREE.BufferAttribute(mirrored ? index.reverse() : index, 1));
+  return out;
+}
+
+function sleeveMaterial(plain = false, look = null) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, envMapIntensity: 0.7, side: THREE.DoubleSide });
   const col = (x) => ({ value: new THREE.Color(x) });
-  m.look = { c1: col('#23262d'), c2: col(PLAIN.cuff), c3: col('#d8352f') };
+  m.look = look ?? { c1: col('#23262d'), c2: col(PLAIN.cuff), c3: col('#d8352f') };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.look);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=position;');
@@ -156,10 +225,10 @@ function sleeveMaterial() {
       .replace('#include <color_fragment>', `float cuff=smoothstep(-14.4,-14.3,vR.y);float a=atan(vR.z,vR.x);
         vec3 k=mix(c1,c2,cuff)*(.8+.35*fb(vR*1.3))*mix(1.,.75+.25*sin(a*40.),cuff*.8);
         k=mix(k,c3,(1.-smoothstep(.12,.14,abs(vR.y+15.6))));diffuseColor.rgb=k*(1.-.5*smoothstep(.16,.0,abs(vR.y+14.4)));`)
-      .replace('#include <normal_fragment_maps>', `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float h0=hgt(vR);
+      .replace('#include <normal_fragment_maps>', plain ? '#include <normal_fragment_maps>' : `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float h0=hgt(vR);
         float hx=hgt(vR+dFdx(vR))-h0,hy=hgt(vR+dFdy(vR))-h0;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(hx*r1+hy*r2));}`);
   };
-  m.customProgramCacheKey = () => 'techsleeve';
+  m.customProgramCacheKey = () => `techsleeve${plain}`;
   return m;
 }
 
@@ -174,6 +243,7 @@ export function putOn(hands, shape = data) {
   if (!shape) return false;
   const glove = gloveMaterial(shape.inverses);
   const sleeve = sleeveMaterial();
+  const plain = sleeveMaterial(true, sleeve.look);
   hands.scene.updateMatrixWorld(true);
   hands.gloves = [hands.fingers, hands.spread].map(({ mesh }) => {
     mesh.visible = false;
@@ -186,10 +256,35 @@ export function putOn(hands, shape = data) {
     hands.scene.add(own);
     return own;
   });
+  const sleeves = [];
   hands.scene.traverse((o) => {
-    if (o.isMesh && o.geometry === hands.shapes[1]) o.material = sleeve;
+    if (o.isMesh && o.geometry === hands.shapes[1]) sleeves.push(o);
   });
+  sleeves.forEach((o) => (o.material = sleeve));
+  let pictures = null;
+  let flat = null;
+  let stale = true;
+  let was = null;
+  const whole = hands.gloves.map((o) => o.geometry);
+  /** Call before drawing. simple: the glove from pictures; cm: how fine its shape is, 0 for all of it. */
+  hands.ready = (renderer, simple, cm = 0) => {
+    if (simple && stale) {
+      pictures ??= [0, 1].map(() => new THREE.WebGLRenderTarget(...FLAT.size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, depthBuffer: true }));
+      flat ??= flatGlove(glove, pictures);
+      paintGlove(renderer, glove, shape, pictures);
+      stale = false;
+    }
+    if (was === `${simple} ${cm}`) return;
+    was = `${simple} ${cm}`;
+    hands.gloves.forEach((o, i) => {
+      if (o.geometry !== whole[i]) o.geometry.dispose();
+      o.material = simple ? flat : glove;
+      o.geometry = cm ? fewer(shape, whole[i] === shape.mirrored, cm) : whole[i];
+    });
+    sleeves.forEach((o) => (o.material = simple ? plain : sleeve));
+  };
   hands.dress = (look) => {
+    stale = true;
     glove.look.g1.value.set(look.glove);
     glove.look.g2.value.set(look.trim);
     sleeve.look.c1.value.set(look.sleeve);

@@ -815,7 +815,8 @@ function findWay() {
 
 /** Some phones can't keep up with a world: from the next run on it gets simpler graphics. */
 function easeOff() {
-  if (view !== worlds || !view.struggling || prefs.quality === 'smooth' || prefs.picked) return;
+  if (view !== worlds) return;
+  if (!view.struggling || prefs.quality === 'smooth' || prefs.picked) return view.again();
   prefs.quality = 'smooth';
   news = 'Graphics are now on Smooth, to keep the game fast. You can change that in settings.';
   applyPrefs();

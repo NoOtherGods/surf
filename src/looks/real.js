@@ -246,7 +246,7 @@ export function boulders(kit, height, material, count, seed) {
       const y = height(s.p.x, s.p.z);
       if (!way.clear(s.p, size, y, y + size, 260) && y + size > s.p.y - 1500) continue;
       n++;
-      const id = `${Math.round(s.p.x / 12000)} ${Math.round(s.p.z / 12000)}`;
+      const id = `${Math.round(s.p.x / 6000)} ${Math.round(s.p.z / 6000)}`;
       if (!cells.has(id)) cells.set(id, []);
       cells.get(id).push(new THREE.Matrix4().compose(v(s.p.x, y, s.p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5)), v(size, size, size)));
     }

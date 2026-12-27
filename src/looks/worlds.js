@@ -127,10 +127,11 @@ export function fall(w, h, colour, glow = 1) {
 export function clouds(way, colour, r, { count = 90, near = 2600, far = 15000, up = -1500, whole = false } = {}) {
   const heap = merge([[0, 0, 0, 1], [0.95, -0.12, 0.1, 0.72], [-0.9, -0.15, 0.05, 0.68], [1.6, -0.3, 0, 0.42], [-1.55, -0.3, 0.1, 0.4], [0.35, -0.1, 0.55, 0.7], [-0.4, -0.12, -0.5, 0.66]]
     .map(([x, y, z, s]) => new THREE.SphereGeometry(s, 14, whole ? 10 : 7, 0, TAU, 0, Math.PI * (whole ? 1 : 0.62)).scale(1, 0.62, 1).translate(x, y * 0.6, z)));
-  const mesh = new THREE.InstancedMesh(heap, dress(new THREE.MeshLambertMaterial({ color: colour }), {
+  const material = dress(new THREE.MeshLambertMaterial({ color: colour }), {
     key: 'cloud',
     glow: 'float e=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.);outgoingLight=mix(outgoingLight,pow(airAt(normalize(vW-cameraPosition)),vec3(2.2)),.25+.5*e);',
-  }), count);
+  });
+  const cells = new Map();
   const m = new THREE.Matrix4();
   let n = 0;
   for (let i = 0; i < count * 6 && n < count; i++) {
@@ -138,11 +139,19 @@ export function clouds(way, colour, r, { count = 90, near = 2600, far = 15000, u
     const at = way.beside(r() * way.length, (r() < 0.5 ? -1 : 1) * mix(near + s * 1.6, far, r() ** 1.4), up + r() * 700);
     if (!way.clear(at.p, s * 2.7, at.p.y - s, at.p.y + s)) continue;
     m.compose(at.p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), at.yaw + (r() - 0.5)), v(s * 1.3, s, s));
-    mesh.setMatrixAt(n++, m);
+    n++;
+    const id = `${Math.round(at.p.x / 9000)} ${Math.round(at.p.z / 9000)}`;
+    cells.set(id, [...(cells.get(id) ?? []), m.clone()]);
   }
-  mesh.count = n;
-  mesh.frustumCulled = false;
-  return mesh;
+  // In stretches, so that those behind the player cost nothing.
+  const out = new THREE.Group();
+  for (const list of cells.values()) {
+    const mesh = new THREE.InstancedMesh(heap, material, list.length);
+    list.forEach((q, i) => mesh.setMatrixAt(i, q));
+    mesh.computeBoundingSphere();
+    out.add(mesh);
+  }
+  return out;
 }
 
 /** Marches along the course on one side, calling put(spot, i) every step while it stays clear. */

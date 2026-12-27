@@ -7,14 +7,17 @@ import { Effects } from '../effects.js';
 import { AutoPitch } from '../camera.js';
 import { HANDS, Markers, landingFor } from '../markers.js';
 import { AIR, Way, air, layRamps, paintedRamps, rgb, v } from './kit.js';
+import { lighten, pickSteps, steppedIn } from './lod.js';
 import { specks } from './worlds.js';
 import { horizon } from './depth.js';
 import { gloveUp } from './hand.js';
 
 export const QUALITY = {
-  smooth: { ratio: 1.25, shadow: 0 },
-  balanced: { ratio: 2, shadow: 1536 },
-  max: { ratio: 3, shadow: 3072 },
+  // error: by how many pixels something far away may be off. hand: how fine its
+  // shape is, in centimetres, with a painted glove. Max works out every pixel.
+  smooth: { ratio: 1.25, shadow: 0, error: 2.2, hand: 0.22 },
+  balanced: { ratio: 2, shadow: 1536, error: 1.8, hand: 0.12 },
+  max: { ratio: 3, shadow: 3072, error: 1 },
 };
 
 export class View {
@@ -72,6 +75,12 @@ export class View {
     this.stale = true;
   }
 
+  /** A new run starts sharp again: a phone that was hot may have cooled down. */
+  again() {
+    this.ratio = Math.min(devicePixelRatio || 1, QUALITY[this.quality].ratio);
+    this.fresh();
+  }
+
   /** Forgets how fast the last course ran. */
   fresh() {
     this.window = [];
@@ -95,6 +104,7 @@ export class View {
     this.ground = null;
     this.ticks = [];
     this.movers = [];
+    this.stepped = [];
   }
 
   /** Puts up a world's scenery round a course. */
@@ -132,6 +142,9 @@ export class View {
     this.ground = land?.height;
     if (world.horizon) this.world.add(horizon(this.way, world.horizon));
     if (world.specks && !this.calm) this.world.add(specks(world.specks));
+
+    lighten(this.world);
+    this.stepped = steppedIn(this.world);
 
     // Light for the hands, taken from the same sky.
     const dome = new THREE.Scene();
@@ -254,12 +267,16 @@ export class View {
       this.sun.position.copy(aim).addScaledVector(this.sunAt, 12000);
     } else this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunAt, 1000);
 
+    // How far off one unit of change is as big as that many pixels.
+    pickSteps(this.stepped, camera.position, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error));
     this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
     // The hands go first, into the nearest slice of the depth buffer, so that
     // no work goes into the scenery behind them.
     const { renderer: r } = this;
     r.clear();
     if (this.showHands && game.state === 'running') {
+      const { hand } = QUALITY[this.quality];
+      this.hands.ready?.(r, !!hand, hand);
       this.hands.update(game, yaw, dt);
       const gl = r.getContext();
       gl.depthRange(0, HANDS);

@@ -118,13 +118,13 @@ export const paintedSky = (w) => {
         c=laid(c,b,.07);
         ${s.orbSize ? `float e=fwidth(r)+.002;float o=smoothstep(${s.orbSize.toFixed(3)}+e,${s.orbSize.toFixed(3)},r);vec2 mq=(n-uSun).xy*9.;c=mix(c,kO*(.84+.2*fbm2(mq*3.)+.12*(b2.r-.5)),o);` : ''}
         // Heaps of cloud, lit from where the light is.
-        vec2 q=u*vec2(1.25,1.25)+(b.rg-.5)*.16+(b2.rg-.5)*.06+uTime*.0035;float k=puff(q);vec2 to=normalize(uSun.xz-n.xz*.3+1e-3)*.16;float k2=puff(q+to);
+        vec2 q=u*vec2(1.25,1.25)+(b.rg-.5)*.16+(b2.rg-.5)*.06+uTime*.0035;if(h>-.02){float k=puff(q);vec2 to=normalize(uSun.xz-n.xz*.3+1e-3)*.16;
         float cover=smoothstep(${s.cover[0].toFixed(2)},${s.cover[1].toFixed(2)},k)*smoothstep(-.02,.10,h);
-        float l=clamp((k-k2)*2.6+.52+.4*s,0.,1.);vec3 cl=mix(kD,kL,smoothstep(.15,.85,l));cl=mix(cl,uNear,.45*pow(max(0.,s),6.));
-        c=mix(c,laid(mix(a,cl,smoothstep(.0,.22,h)*.75+.25),b2,.13),cover);
-        vec2 m=cameraPosition.xz+n.xz/max(.04,-h)*3200.;float heap=fbm2(m/2600.+vec2(uTime*.012,0.));vec3 lb=texture2D(tB,m/9000.).rgb;
+        if(cover>0.){float k2=puff(q+to);float l=clamp((k-k2)*2.6+.52+.4*s,0.,1.);vec3 cl=mix(kD,kL,smoothstep(.15,.85,l));cl=mix(cl,uNear,.45*pow(max(0.,s),6.));
+        c=mix(c,laid(mix(a,cl,smoothstep(.0,.22,h)*.75+.25),b2,.13),cover);}}
+        vec2 m=cameraPosition.xz+n.xz/max(.04,-h)*3200.;vec3 lb=texture2D(tB,m/9000.).rgb;if(h<0.){float heap=fbm2(m/2600.+vec2(uTime*.012,0.));
         vec3 low=laid(mix(kD,mix(uMist,kL,.5),smoothstep(.25,.7,heap+(lb.r-.5)*.4)),lb,.15);
-        c=mix(c,mix(a,low,smoothstep(.02,-.3,h)),smoothstep(.0,-.12,h)*uFloor.w);
+        c=mix(c,mix(a,low,smoothstep(.02,-.3,h)),smoothstep(.0,-.12,h)*uFloor.w);}
         gl_FragColor=vec4(c+(hash1(gl_FragCoord.xy)-.5)/255.,1.);}`,
   });
 };
@@ -232,7 +232,7 @@ function banks(way, material, { every = 420, near = 3400, far = 17000, low = -24
   // In stretches, so that what is far behind is never drawn.
   const cells = new Map();
   for (const q of list) {
-    const id = `${Math.round(q[0].x / 24000)} ${Math.round(q[0].z / 24000)}`;
+    const id = `${Math.round(q[0].x / 10000)} ${Math.round(q[0].z / 10000)}`;
     cells.set(id, [...(cells.get(id) ?? []), q]);
   }
   for (const [i, cell] of [...cells.values()].entries()) {
