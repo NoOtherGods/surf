@@ -302,7 +302,7 @@ const MAKE = {
       top.setAttribute('normal', new THREE.Float32BufferAttribute(Array(3).fill([0, 1, 0]).flat(), 3));
       const part = solid([...shard(...size), top], p.steel);
       floats.add(part);
-      return { part, home: [size[3] * 1.36, size[4] * 1.3, 0], ...rest };
+      return { part, home: [size[3] * 1.36, size[4] * 1.46, 0], ...rest };
     });
     const claw = [1, -1].map((side) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.5, -0.6], [1.3, 0.1], [1.5, 1.2], [1, 2.2]].map(([x, y]) => new THREE.Vector3(x * side, y, 0))), 20, 0.2, 10));
     g.add(floats, solid([band(-4.4, 0.92, 0.48, 7.6)], p.dark), solid([new THREE.SphereGeometry(0.5, 20, 14).translate(0, 0.1, 0), band(-2.4, 0.97, 0.52, 0.16), band(-4.4, 0.97, 0.52, 0.16), band(-6.4, 0.97, 0.52, 0.16)], p.glow));
