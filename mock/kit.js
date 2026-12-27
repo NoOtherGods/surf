@@ -410,8 +410,12 @@ export class Way {
 
   at(d) {
     const { path } = this;
-    let i = 1;
-    while (i < path.length - 1 && path[i].at < d) i++;
+    let [i, top] = [1, path.length - 1];
+    while (i < top) {
+      const mid = (i + top) >> 1;
+      if (path[mid].at < d) i = mid + 1;
+      else top = mid;
+    }
     const [a, b] = [path[i - 1], path[i]];
     const t = clamp((d - a.at) / (b.at - a.at || 1));
     const yaw = mix(a.yaw, b.yaw, t);

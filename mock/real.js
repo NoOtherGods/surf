@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { AIR, RAMP_HEAD, Soup, air, clamp, dice, dress, fbm, mix, rgb, runsOf, smooth, v } from './kit.js';
 import { terrain } from './land.js';
 import { shapes, birds, specks } from './worlds.js';
+import { gallery } from './life.js';
 
 const loader = new THREE.TextureLoader();
 async function image(name, { colour = true, repeat = true, r }) {
@@ -19,9 +20,9 @@ async function image(name, { colour = true, repeat = true, r }) {
   }
   return t;
 }
-async function load(names, sky, r) {
-  const list = await Promise.all([image(sky, { colour: false, repeat: false, r }), ...names.flatMap((n) => [image(n, { r }), image(`${n}-n`, { colour: false, r })])]);
-  const out = { sky: list[0], all: list };
+export async function load(names, sky, r) {
+  const list = await Promise.all([sky && image(sky, { colour: false, repeat: false, r }), ...names.flatMap((n) => [image(n, { r }), image(`${n}-n`, { colour: false, r })])]);
+  const out = { sky: list[0], all: list.filter(Boolean) };
   names.forEach((n, i) => (out[n] = [list[1 + i * 2], list[2 + i * 2]]));
   return out;
 }
@@ -40,14 +41,14 @@ const skyMaterial = (w, linear) => (kit) => new THREE.ShaderMaterial({
 });
 
 /** Photo surfaces projected from the sides and from above, bent by their normal maps. */
-const TRI = `
+export const TRI = `
 void side(sampler2D t,sampler2D b,vec3 w,vec3 n,float s,out vec3 c,out vec3 k){
   vec2 m=pow(abs(n.zx),vec2(4.));m/=m.x+m.y+1e-4; // x: seen along z, y: seen along x
   vec2 u=w.xy/s,q=w.zy/s;c=texture2D(t,u).rgb*m.x+texture2D(t,q).rgb*m.y;
   vec2 a=texture2D(b,u).xy*2.-1.,e=texture2D(b,q).xy*2.-1.;k=vec3(a.x,a.y,0.)*m.x+vec3(0.,e.y,e.x)*m.y;}
 void top(sampler2D t,sampler2D b,vec3 w,float s,out vec3 c,out vec3 k){vec2 u=vec2(w.x,-w.z)/s;c=texture2D(t,u).rgb;vec2 a=texture2D(b,u).xy*2.-1.;k=vec3(a.x,0.,-a.y);}
 `;
-const BEND = 'normal=normalize((viewMatrix*vec4(normalize(normalize(vWN)*faceDirection+bend),0.)).xyz);';
+export const BEND = 'normal=normalize((viewMatrix*vec4(normalize(normalize(vWN)*faceDirection+bend),0.)).xyz);';
 
 /** Rock on what is steep, grass on what is not, wet and bare near the water. */
 const groundMaterial = ({ assets: a }, { rock, grass, tint, green, sea = { value: -1e9 }, scale = 1500, line = 0.72 }) => dress(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
@@ -69,7 +70,7 @@ const groundMaterial = ({ assets: a }, { rock, grass, tint, green, sea = { value
 });
 
 /** Cut stone, concrete or plaster in any tint, for buildings. */
-const stoneMaterial = ({ assets: a }, name, { scale = 620, moss = 0, gain = 1, colour = 1 }) => dress(new THREE.MeshStandardMaterial({ roughness: 0.9 }), {
+export const stoneMaterial = ({ assets: a }, name, { scale = 620, moss = 0, gain = 1, colour = 1 }) => dress(new THREE.MeshStandardMaterial({ roughness: 0.9 }), {
   key: `stone${name}${moss}${scale}`,
   vertex: 'attribute vec4 tint;varying vec4 vT;',
   move: 'vT=tint;',
@@ -86,7 +87,7 @@ const stoneMaterial = ({ assets: a }, name, { scale = 620, moss = 0, gain = 1, c
 });
 
 /** Ramps as they would be built: slabs of stone or concrete, a worn stripe of paint, and a rail. */
-const rampMaterial = ({ assets: a }, name, look) => {
+export const rampMaterial = ({ assets: a }, name, look) => {
   const c = (x) => ({ value: new THREE.Color(x) });
   return dress(new THREE.MeshStandardMaterial({ roughness: look.rough ?? 0.75, side: THREE.DoubleSide }), {
     key: `realramp${name}`,
@@ -123,7 +124,7 @@ const rampMaterial = ({ assets: a }, name, look) => {
 };
 
 /** Legs under the ramps, down to whatever ground there is. */
-function legs({ map, way }, ground, put, every = 2600) {
+export function legs({ map, way }, ground, put, every = 2600) {
   for (const run of runsOf(map)) {
     if (run.mover) continue;
     let since = every * 0.6;
@@ -208,7 +209,7 @@ function water(kit, w, height, level, { deep, shallow }) {
   return mesh;
 }
 
-function boulders(kit, height, material, count, seed) {
+export function boulders(kit, height, material, count, seed) {
   const { way } = kit;
   const r = dice(seed);
   const rock = (k) => {
@@ -255,7 +256,7 @@ function boulders(kit, height, material, count, seed) {
   return out;
 }
 
-const elevated = (azimuth, elevation) => {
+export const elevated = (azimuth, elevation) => {
   const [a, e] = [azimuth, elevation].map((d) => (d * Math.PI) / 180);
   return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
 };
@@ -267,7 +268,7 @@ export const saltwind = {
   photo: { u: 0.5918 }, sunAt: elevated(26, 38), sunColour: '#fff1da', sunLight: 3.9, hemi: ['#bcd8ff', '#8a7d62', 0.35], environment: 0.75,
   near: '#dfe6ea', far: '#a9bccf', mist: '#8fa6b8', dens: 0.0000125, floor: [-6000, 100, 0],
   tone: THREE.ACESFilmicToneMapping, exposure: 0.92,
-  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ff6a3c', theme: 'saltwind',
+  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ff6a3c', theme: 'saltwind', heavy: true,
   streaks: ['#ffffff'], handEnv: 0.9, handLight: 1.1,
   load: ({ renderer }) => load(['cliff', 'crag', 'grass', 'concrete'], 'day', renderer),
   skyMaterial(kit) { return skyMaterial(this)(kit); },
@@ -326,6 +327,7 @@ export const saltwind = {
     lighthouse(spot, 1.7);
     const end = way.at(way.length);
     lighthouse(end.p.clone().addScaledVector(end.ahead, 7000).addScaledVector(end.right, 1500), 0.9);
+    group.add(gallery(way, soup, { unit: G.unit, deck: '#d9d6cf', trim: '#e4562e', coats: ['#e4562e', '#1f6f96', '#f4f0e6', '#e8c040'], flags: ['#e4562e', '#ffffff', '#1f6f96'], ground: land.height }));
     soup.build(stoneMaterial(kit, 'concrete', { scale: 900, gain: 2.6, colour: 0.2 }), group);
     group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#efe5d3', green: '#8fa05a', sea: levels, scale: 700, line: 0.86 }), Math.round(130 * way.size), 5));
     const r = dice(9);
@@ -341,7 +343,11 @@ export const ruins = {
   photo: { u: 0.6426 }, sunAt: elevated(-14, 9.5), sunColour: '#ffb067', sunLight: 5.2, hemi: ['#8f97c8', '#7a5a48', 0.75], environment: 0.95,
   near: '#ffd9a0', far: '#7f7a92', mist: '#a58f94', dens: 0.0000215, floor: [-2050, 1000, 0.85],
   tone: THREE.ACESFilmicToneMapping, exposure: 1.18,
-  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ffcf80', theme: 'arcadia',
+  ramp: { keel: '#888888', face2: '#dddddd' }, gate: '#ffcf80', theme: 'arcadia', heavy: true,
+  horizon: [
+    { far: 60000, high: 22000, up: -5000, kind: 'peaks', size: 0.95, colour: '#6e6478', haze: 0.42 },
+    { far: 170000, high: 82000, up: -13000, kind: 'peaks', size: 0.65, colour: '#80788f', haze: 0.66 },
+  ],
   streaks: ['#ffe2b0'], handEnv: 0.9, handLight: 1.1,
   specks: { count: 170, size: 3.2, colour: '#ffdf9e', wind: [40, 14, 50], glow: 1, alpha: 0.55 },
   load: ({ renderer }) => load(['crag', 'grass', 'blocks', 'cliff'], 'dusk', renderer),
@@ -402,6 +408,7 @@ export const ruins = {
     const end = way.at(way.length);
     const goal = end.p.clone().addScaledVector(end.ahead, 6500);
     colossus(goal.setY(end.p.y - 3000), end.yaw, 300);
+    group.add(gallery(way, soup, { unit: G.unit, deck: STONE, trim: DARK, coats: ['#a03a2a', '#d9a24a', '#e8dcc4', '#4a5a7a'], flags: ['#a03a2a', '#d9a24a'], ground: land.height }));
     soup.build(stoneMaterial(kit, 'blocks', { scale: 760, moss: 0.75 }), group);
     group.add(boulders(kit, land.height, groundMaterial(kit, { rock: 'cliff', grass: 'grass', tint: '#b9a894', green: '#71803f', scale: 700, line: 0.8 }), Math.round(120 * way.size), 7));
     const r = dice(5);

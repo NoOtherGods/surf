@@ -3,13 +3,15 @@
 import * as THREE from 'three';
 import { AIR, Soup, air, clamp, dice, dress, fbm, mix, paintedRamps, rgb, smooth, v } from './kit.js';
 import { birds, fall, parade, shapes } from './worlds.js';
+import { gallery } from './life.js';
+import { banners } from './depth.js';
 
 const TAU = Math.PI * 2;
 
 // --- Brushwork -------------------------------------------------------------------
 let tile;
 /** red: how light a stroke is. green: warm or cool. blue: bristles. Repeats without a seam. */
-function strokes() {
+export function strokes() {
   if (tile) return tile;
   const n = 512;
   const r = dice(11);
@@ -53,13 +55,13 @@ function strokes() {
   return tile;
 }
 
-const BRUSH = `uniform sampler2D tB;
+export const BRUSH = `uniform sampler2D tB;
 vec3 brushAt(vec3 w,vec3 n,float s){vec3 m=pow(abs(n),vec3(4.));m/=m.x+m.y+m.z;return texture2D(tB,w.zy/s).rgb*m.x+texture2D(tB,w.xz/s).rgb*m.y+texture2D(tB,w.xy/s).rgb*m.z;}
 vec3 laid(vec3 c,vec3 b,float k){ // warm paint in the light strokes, cool in the dark ones
   float l=(b.r-.5)*2.,h=(b.g-.5)*2.;c*=1.+l*k;c=mix(c,c*vec3(1.16,1.,.80),clamp(h*k*1.6,0.,1.));return mix(c,c*vec3(.80,.94,1.24),clamp(-h*k*1.6,0.,1.));}`;
 
 /** Paint over a colour per vertex. tint.a as in kit.js: above 0.9 it shines; 0.2 is masonry. */
-function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, ...rest } = {}) {
+export function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, ...rest } = {}) {
   return dress(new THREE.MeshLambertMaterial(rest), {
     key: `${key}${size}${amount}${rim}`,
     vertex: 'attribute vec4 tint;varying vec4 vT;',
@@ -99,7 +101,7 @@ function cloudMaterial(light, shade) {
   });
 }
 
-const paintedSky = (w) => {
+export const paintedSky = (w) => {
   const c = (x) => ({ value: rgb(x) });
   const s = w.sky;
   return new THREE.ShaderMaterial({
@@ -127,7 +129,7 @@ const paintedSky = (w) => {
   });
 };
 
-const brushRamps = (look) => paintedRamps(look, 640, {
+export const brushRamps = (look) => paintedRamps(look, 640, {
   key: 'brush', head: BRUSH, uniforms: { tB: { value: strokes() } },
   body: `if(q<1.5){vec2 bu=hop>.5?vW.xz/520.:vec2(vR.x/980.,vR.y*1.1);vec3 b=texture2D(tB,bu).rgb,b1=texture2D(tB,bu*.27+.4).rgb;c=laid(laid(c,b1,.30),b,.34);light*=.75+.5*b.r;}else c=laid(c,brushAt(vW,normalize(vWN),700.),.4);`,
 });
@@ -206,7 +208,7 @@ const trunk = (k) => {
 };
 
 let forms;
-const F = () => (forms ??= {
+export const F = () => (forms ??= {
   ...shapes(), isle: [0, 1, 2, 3].map(isle), leaf: [0, 1, 2].map((k) => lump(k, 2, 0.6)), cloud: [4, 5, 6].map((k) => lump(k, 4, 0.75)), trunk: [0, 2, 4].map(trunk),
   stem: new THREE.CylinderGeometry(0.6, 1, 1, 8, 1, true).translate(0, 0.5, 0), cone: new THREE.ConeGeometry(1, 1, 20).translate(0, 0.5, 0), ball: new THREE.SphereGeometry(1, 10, 7), cap: new THREE.SphereGeometry(1, 16, 5, 0, TAU, 0, Math.PI / 2), disc: new THREE.CylinderGeometry(1, 1, 1, 12, 1).translate(0, 0.5, 0),
   balloon: new THREE.LatheGeometry([[0.001, -1.25], [0.22, -1.22], [0.42, -0.95], [0.82, -0.45], [1, 0.05], [0.92, 0.5], [0.62, 0.84], [0.001, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 32),
@@ -252,7 +254,12 @@ export const isles = {
   sunAt: [-0.42, 0.30, -0.86], sunColour: '#ffd08a', sunLight: 3.3, hemi: ['#a9b8f0', '#c98f8a', 1.5],
   near: '#ffd79a', far: '#c3b4d6', mist: '#e9cfc4', dens: 0.0000185, floor: [-2500, 1500, 0.9],
   ramp: { face: '#f0a35c', face2: '#ffc584', edge: '#fff0cf', keel: '#a65f5c', seam: '#b8654a', boost: '#fff2b0', hop: '#4f9c9a', hop2: '#74bdb0', seamAmount: 0.45 },
-  gate: '#ffd37a', theme: 'arcadia', streaks: ['#fff1cf'],
+  gate: '#ffd37a', theme: 'arcadia',
+  horizon: [
+    { far: 36000, high: 9000, up: -2600, kind: 'clouds', size: 1.4, colour: '#f3cfc0', haze: 0.18 },
+    { far: 90000, high: 34000, up: -6000, kind: 'peaks', size: 0.8, colour: '#8f7fb4', haze: 0.34 },
+    { far: 200000, high: 105000, up: -16000, kind: 'peaks', size: 0.6, colour: '#a493c4', haze: 0.55 },
+  ], streaks: ['#fff1cf'],
   specks: { count: 130, size: 6, colour: '#ffe7a8', wind: [70, -25, 60], glow: 1, alpha: 0.8 },
   skyMaterial() { return paintedSky(this); },
   rampMaterial() { return brushRamps(this.ramp); },
@@ -340,6 +347,8 @@ export const isles = {
     giant(way.landmark(first, 30000, 1500, -2500, 6500, -9500, 9500), 6200);
     const end = way.at(way.length);
     giant(end.p.clone().addScaledVector(end.ahead, 9000).add(v(0, -1700, 0)), 2600);
+    group.add(gallery(way, soup, { unit: G.unit, deck: '#b9835c', trim: '#fff0d2', coats: ['#d2573f', '#fbe3b6', '#3f8f95', '#7a5aa0'], flags: ['#d2573f', '#f0c04e', '#3f8f95'] }));
+    group.add(banners(way, soup, G.unit, { colours: ['#d2573f', '#fbe3b6', '#3f8f95'], pole: '#8a5a48', every: 2600, wide: 560, tall: 190 }));
     const material = brushed({});
     soup.build(material, group);
     // Sails that turn and balloons that drift.
@@ -390,7 +399,11 @@ export const moonwood = {
   sunAt: [0.22, 0.36, -0.9], sunColour: '#b9d2ff', sunLight: 2.3, hemi: ['#5a83c8', '#2c5a62', 1.55],
   near: '#8fc0d6', far: '#2a4a78', mist: '#3f7f8f', dens: 0.0000285, floor: [-2100, 1500, 0.95],
   ramp: { face: '#5c55a6', face2: '#8478cc', edge: '#ffd48a', keel: '#2b2c5e', seam: '#2f2f6c', boost: '#7ff0d8', hop: '#c9763f', hop2: '#f0a45c', seamAmount: 0.4, glow: 0.35, self: 0.1 },
-  gate: '#ffd48a', theme: 'nightline', streaks: ['#bfe6ff'], handLight: 0.85,
+  gate: '#ffd48a', theme: 'nightline',
+  horizon: [
+    { far: 30000, high: 11000, up: -2200, kind: 'hills', size: 1.7, colour: '#1f4668', haze: 0.2 },
+    { far: 90000, high: 38000, up: -6000, kind: 'peaks', size: 0.8, colour: '#2a507c', haze: 0.42 },
+  ], streaks: ['#bfe6ff'], handLight: 0.85,
   specks: { count: 190, size: 7, colour: '#ffe08a', wind: [22, 16, 18], glow: 1, alpha: 0.95 },
   skyMaterial() { return paintedSky(this); },
   rampMaterial() { return brushRamps(this.ramp); },
@@ -469,6 +482,7 @@ export const moonwood = {
         soup.add(G.cap, at.clone().add(v(0, h * 0.94, 0)), { scale: [h * 0.55, h * 0.42, h * 0.55], colour: pick(['#ff7f5c', '#6ff0d0', '#ffb765'], r), kind: k % 2 });
       }
     }
+    group.add(gallery(way, soup, { unit: G.unit, deck: '#4a4378', trim: '#ffc46b', coats: ['#ffc46b', '#6ff0d0', '#d06a5a', '#d8d0f0'], flags: ['#ffc46b', '#6ff0d0'], lit: 0.25, glow: 0.3 }));
     soup.build(brushed({ size: 1000, amount: 0.5, rim: 0.6 }), group);
     group.add(banks(way, cloudMaterial('#8fc3cf', '#2c5876'), { low: -2900, high: -2100, size: [900, 2200], near: 1500, far: 12000, flat: 0.32, every: 520, seed: 8 }));
     group.add(birds(Array.from({ length: Math.round(way.length / 2200) }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 4000, 500 + r() * 1300); return { p: s.p, r: 300 + r() * 700 }; }), '#0f1636', 60));

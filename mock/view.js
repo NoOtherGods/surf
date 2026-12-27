@@ -6,6 +6,7 @@ import { Effects } from '../src/effects.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { AIR, Way, air, layRamps, paintedRamps, painted, rgb, v } from './kit.js';
 import { specks } from './worlds.js';
+import { horizon } from './depth.js';
 import { gloveUp } from './hand.js';
 
 export const QUALITY = {
@@ -63,12 +64,14 @@ export class View {
   setQuality(name) {
     const q = QUALITY[name];
     this.quality = name;
-    this.ratio = Math.min(devicePixelRatio || 1, q.ratio);
+    // Photo surfaces cost far more per pixel, and past this nobody sees the difference.
+    this.ratio = Math.min(devicePixelRatio || 1, this.look?.heavy ? Math.min(q.ratio, 2.1) : q.ratio);
     this.window = [];
     this.before = null;
     this.capped = false;
     this.sun.castShadow = !!q.shadow;
-    if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+    const shadow = this.look?.heavy ? Math.min(q.shadow, 2048) : q.shadow;
+    if (shadow) this.sun.shadow.mapSize.set(shadow, shadow);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
     this.stale = true;
@@ -86,7 +89,9 @@ export class View {
     this.assets = null;
     delete this.world.userData.isles;
     this.map = map;
+    const heavy = !!this.look?.heavy !== !!world.heavy;
     this.look = world;
+    if (heavy) this.setQuality(this.quality);
     this.way = new Way(map);
     this.ticks = [];
     this.floorAt = null;
@@ -107,13 +112,14 @@ export class View {
     this.hemi.intensity = world.hemi[2];
     this.scene.environment = null;
     this.sky.material.dispose();
-    const kit = { way: this.way, group: this.world, map, ticks: this.ticks, renderer: r, scene: this.scene, pmrem: this.pmrem };
+    const kit = { way: this.way, group: this.world, map, ticks: this.ticks, renderer: r, scene: this.scene, pmrem: this.pmrem, view: this };
     if (world.load) this.assets = kit.assets = await world.load(kit);
     this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
     this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape);
     this.addEnds(world, kit);
     const land = world.build(kit);
     this.ground = land?.height;
+    if (world.horizon) this.world.add(horizon(this.way, world.horizon));
     if (world.specks && !this.calm) this.world.add(specks(world.specks));
     this.effects.setColours(world.streaks ?? ['#ffffff']);
 
@@ -196,10 +202,11 @@ export class View {
 
     // The mist sinks along with the course.
     const [under, thick, amount = 1] = this.look.floor;
-    const y = this.map.nearest(game.state === 'ready' && this.tour ? this.tour.p.toArray() : pos).p[1];
+    const here = this.map.nearest(game.state === 'ready' && this.tour ? this.tour.p.toArray() : pos);
+    const y = here.p[1];
     this.floorAt = this.floorAt === null || Math.abs(y - this.floorAt) > 4000 ? y : this.floorAt + (y - this.floorAt) * ease(1.2);
     air.uFloor.value.set(this.floorAt + under, Math.max(this.way.low, this.floorAt - 19000) + under * 1.5, thick, amount);
-    for (const f of this.ticks) f(this.time, dt, this.floorAt, pos);
+    for (const f of this.ticks) f(this.time, dt, this.floorAt, pos, here.at);
 
     const touring = game.state === 'ready';
     const pitch = touring ? -0.12 : this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying, hopping: game.hopping }, dt);

@@ -9,9 +9,12 @@ import { View } from './view.js';
 import { minimal } from './worlds.js';
 import { ruins, saltwind } from './real.js';
 import { isles, moonwood } from './paint.js';
+import { whales } from './whales.js';
+import { festival } from './festival.js';
+import { volcano } from './volcano.js';
 import { PLACES, SUITS, SUIT_LEVELS } from '../src/suits.js';
 
-const LOOKS = { ...minimal, saltwind, ruins, isles, moonwood };
+const LOOKS = { ...minimal, saltwind, ruins, isles, moonwood, whales, festival, volcano };
 const LEVELS = SUIT_LEVELS;
 const byId = new Map(LEVELS.map((l) => [l.id, l]));
 
@@ -138,6 +141,7 @@ function menu() {
     b.classList.toggle('done', !!best[l.id]);
     return b;
   }));
+  $('worlds').querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   if (same) $('levels').scrollLeft = at;
   $('levels').querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: same ? 'nearest' : 'center', block: 'nearest' });
 }

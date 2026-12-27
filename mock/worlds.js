@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Soup, air, clamp, dice, dress, fbm, mix, painted, rgb, smooth, v, AIR } from './kit.js';
 import { mergeGeometries } from './merge.js';
 import { terrain } from './land.js';
+import { gallery } from './life.js';
+import { banners } from './depth.js';
 
 const S = 80; // the scenery is modelled at a smaller scale
 const TAU = Math.PI * 2;
@@ -122,7 +124,7 @@ export function fall(w, h, colour, glow = 1) {
 }
 
 /** Soft banks of cloud lying in the mist: smooth heaps, not sprites. */
-function clouds(way, colour, r, { count = 90, near = 2600, far = 15000, up = -1500 } = {}) {
+export function clouds(way, colour, r, { count = 90, near = 2600, far = 15000, up = -1500 } = {}) {
   const heap = merge([[0, 0, 0, 1], [0.95, -0.12, 0.1, 0.72], [-0.9, -0.15, 0.05, 0.68], [1.6, -0.3, 0, 0.42], [-1.55, -0.3, 0.1, 0.4], [0.35, -0.1, 0.55, 0.7], [-0.4, -0.12, -0.5, 0.66]]
     .map(([x, y, z, s]) => new THREE.SphereGeometry(s, 14, 7, 0, TAU, 0, Math.PI * 0.62).scale(1, 0.62, 1).translate(x, y * 0.6, z)));
   const mesh = new THREE.InstancedMesh(heap, dress(new THREE.MeshLambertMaterial({ color: colour }), {
@@ -163,6 +165,11 @@ const arcadia = {
   ramp: { face: '#ff7a5c', face2: '#ff9474', edge: '#fff8ee', keel: '#e2604a', seam: '#ffffff', boost: '#ffe08a', hop: '#ff7a5c', hop2: '#ff9a7c', seamAmount: 0.3 },
   specks: { count: 160, size: 7, colour: '#ffffff', wind: [60, -40, 90] },
   gate: '#ff7a5c', theme: 'arcadia',
+  horizon: [
+    { far: 30000, high: 6000, up: -1900, kind: 'clouds', size: 1.6, colour: '#ffffff', haze: 0.12 },
+    { far: 80000, high: 25000, up: -5000, kind: 'peaks', size: 0.9, colour: '#8fc4cc', haze: 0.30 },
+    { far: 190000, high: 90000, up: -12000, kind: 'peaks', size: 0.6, colour: '#a9d4d8', haze: 0.55 },
+  ],
   build({ way, group, map }) {
     const r = dice(4);
     const soup = new Soup();
@@ -264,6 +271,8 @@ const arcadia = {
     ring(goal, end.yaw, 6500);
     soup.add(plinth(1, 1.9), goal.clone().add(v(0, -3200, 0)), { scale: 4200, colour: PALE });
     temple(goal.clone().add(v(0, -3200, 0)), 110, end.yaw);
+    group.add(gallery(way, soup, { unit: box(1, 1, 1), deck: PALE, trim: '#ff8264', coats: ['#ff7a5c', '#2c8c86', '#ffffff', '#ffd27a'], flags: ['#ff7a5c', '#2c8c86'] }));
+    group.add(banners(way, soup, box(1, 1, 1), { colours: ['#ff7a5c', '#ffffff', '#3aa79b'], pole: PALE, every: 2600, wide: 560, tall: 170 }));
     soup.build(stone, group);
     group.add(clouds(way, '#ffffff', r, { count: Math.round(90 * way.size) }));
     group.add(birds(Array.from({ length: Math.round(60 * way.size) }, () => { const s = way.beside(r() * way.length, (r() - 0.5) * 5000, 500 + r() * 1400); return { p: s.p, r: 300 + r() * 700 }; }), '#5b6f78'));
@@ -277,6 +286,10 @@ const nightline = {
   sky: { high: '#0b0d33', mid: '#241c5e', sunSize: 0.12, sun: '#fbeee6', stars: 1, bands: '#5a3f96' },
   sunAt: [0.34, 0.36, -0.87], sunColour: '#c9c2ff', sunLight: 1.7, hemi: ['#6a64d8', '#7a2f86', 1.5],
   near: '#8a5cc0', far: '#3b2a7c', mist: '#6a3f9a', dens: 0.00004, floor: [-2100, 1700],
+  horizon: [
+    { far: 26000, high: 8500, up: -2200, kind: 'city', colour: '#2c2068', haze: 0.22, lights: 0.5 },
+    { far: 70000, high: 24000, up: -5000, kind: 'city', colour: '#37297c', haze: 0.5, lights: 0.25 },
+  ],
   ramp: { face: '#d9cff6', face2: '#f6f0ff', edge: '#ff5fc0', keel: '#4b3a94', seam: '#8a7ad0', boost: '#ff5fc0', hop: '#d9cff6', hop2: '#b7a8ea', glow: 0.9, self: 0.28, seamAmount: 0.35 },
   specks: { count: 260, size: 1.6, colour: '#c8bcff', wind: [40, -1500, 60], long: 26, alpha: 0.35 },
   gate: '#ff5fc0', theme: 'nightline',
@@ -345,6 +358,7 @@ const nightline = {
     spire(way.landmark(first, 40000, -9000, -9000, 4700, -20000, 22000), 1.25);
     const end = way.at(way.length);
     spire(end.p.clone().addScaledVector(end.ahead, 9500).add(v(0, -2500, 0)), 0.7);
+    group.add(gallery(way, soup, { unit: box(1, 1, 1), deck: '#3a2c80', trim: '#ff6fc4', kind: 0, coats: ['#ff6fc4', '#7fe9ff', '#f6f0ff', '#ffcf8f'], flags: ['#ff5fc0', '#7fe9ff'], lit: 0.35, glow: 0.5 }));
     soup.build(wall, group);
     // Traffic: lanes of lights beside the course.
     const cars = new THREE.InstancedMesh(box(46, 26, 150).translate(0, -13, 0), new THREE.MeshBasicMaterial(), Math.round(150 * way.size));
@@ -383,6 +397,11 @@ const ember = {
   ramp: { face: '#3b1c46', face2: '#5a2b58', edge: '#ffc46a', keel: '#2a1236', seam: '#ff8a5a', boost: '#ffc46a', hop: '#3b1c46', hop2: '#6a3260', glow: 0.75, seamAmount: 0.4 },
   specks: { count: 260, size: 5, colour: '#ffb24a', wind: [120, 170, 60], glow: 1 },
   gate: '#ffc46a', theme: 'ember',
+  horizon: [
+    { far: 34000, high: 12500, up: -2600, kind: 'mesa', size: 1.3, colour: '#a63a48', haze: 0.22 },
+    { far: 90000, high: 36000, up: -6000, kind: 'mesa', size: 0.9, colour: '#b8434a', haze: 0.42 },
+    { far: 200000, high: 80000, up: -12000, kind: 'peaks', size: 0.6, colour: '#c2504a', haze: 0.62 },
+  ],
   build({ way, group, ticks, map }) {
     const r = dice(23);
     const land = terrain(way, {
@@ -431,6 +450,7 @@ const ember = {
       n++;
       soup.add(needle, v(s.p.x, y - 120, s.p.z), { scale: [h * 0.24, h, h * 0.24], turn: r() * 6, tip: [(r() - 0.5) * 0.3, (r() - 0.5) * 0.3], colour: '#3b1c46' });
     }
+    group.add(gallery(way, soup, { unit: box(1, 1, 1), deck: '#5a2b58', trim: '#ffc46a', every: 6000, coats: ['#ffc46a', '#ff8a5a', '#f6e0c8', '#7a3a70'], flags: ['#ffc46a', '#ff6a4a'], ground: land.height }));
     soup.build(rock, group);
     // The moon: a dark shell, split, with fire inside.
     const moon = (p, R) => {
