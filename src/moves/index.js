@@ -2,7 +2,7 @@
 // now and then in the air.
 import { butterfly } from './butterfly.js';
 import { bayonet, m9, paracord } from './fixed.js';
-import { fin, prism, riptide } from './original.js';
-import { karambit, key } from './ring.js';
+import { fin, prism } from './original.js';
+import { karambit } from './ring.js';
 
-export const MOVES = { butterfly, karambit, bayonet, m9, paracord, fin, riptide, key, prism };
+export const MOVES = { butterfly, karambit, bayonet, m9, paracord, fin, prism };

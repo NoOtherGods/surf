@@ -1,4 +1,4 @@
-// How the fin, riptide and prism move.
+// How the fin and prism move.
 import { LOW, UP, clip, show } from './rig.js';
 
 const draw = clip([
@@ -31,5 +31,4 @@ const drift = clip([
 ]);
 
 export const fin = { draw, inspects: [inspect] };
-export const riptide = { draw, inspects: [inspect] };
 export const prism = { draw, inspects: [drift] };

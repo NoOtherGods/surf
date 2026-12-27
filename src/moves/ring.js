@@ -1,4 +1,4 @@
-// How the knives with a ring move: the karambit and the night key.
+// How the karambit moves.
 import { clip, show } from './rig.js';
 
 const draw = clip([
@@ -26,4 +26,3 @@ const inspect = clip([
 ]);
 
 export const karambit = { draw, inspects: [inspect] };
-export const key = { draw, inspects: [inspect] };
