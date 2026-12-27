@@ -19,6 +19,8 @@ import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
+import { LAYERS, RATE, STYLES, render, timing } from '../src/synth.js';
+import { Music } from '../src/music.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
 import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf } from '../src/campaign.js';
@@ -753,4 +755,41 @@ test('the swinging knife never cuts through the hand', () => {
   hands.clip = null;
   hands.air = 0;
   watch(6);
+});
+
+// A different world for each style keeps this quick and still covers them all but one.
+for (const [style, world] of [['liquid', 'ember'], ['synthwave', 'saltwind'], ['trance', 'nightline']]) {
+  test(`${style} loops cleanly and is evenly mixed`, () => {
+    const { seconds, bar } = timing(style);
+    assert.ok(Math.abs(seconds / bar - STYLES[style].bars) < 1e-9);
+    const mix = new Float32Array(Math.round(seconds * RATE));
+    for (const layer of LAYERS) {
+      const [c] = render(style, world, layer);
+      assert.equal(c.length, mix.length, layer);
+      let sum = 0;
+      c.forEach((x, i) => {
+        sum += x * x;
+        mix[i] += x;
+      });
+      const loud = Math.sqrt(sum / c.length);
+      assert.ok(loud > 0.04 && loud < 0.15, `${layer} ${loud}`); // also fails on NaN
+      assert.ok(Math.abs(c[0] - c.at(-1)) < 0.05, `${layer} clicks where it loops`);
+    }
+    const peak = mix.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+    assert.ok(peak * 0.55 < 0.85, `peak ${peak}`);
+  });
+}
+
+test('the drop lands on a bar line and brings in the tune', () => {
+  const music = new Music({ currentTime: 10.3 }, null, { rise() {}, hiss() {}, thump() {} });
+  const plan = {};
+  const gain = (k) => ({ cancelScheduledValues() {}, setTargetAtTime: (v, t) => (plan[k] = [v, t]) });
+  music.loop = { start: 1, seconds: 32, bar: 2, step: 0.125, sources: [], bus: { gain: gain('bus') }, gains: Object.fromEntries(LAYERS.map((k) => [k, gain(k)])) };
+  music.update(0.2, true);
+  assert.ok(plan.pad[0] > 0 && plan.lead[0] === 0 && plan.drums[0] === 0);
+  music.update(1, true);
+  assert.ok(plan.drums[0] === 1 && plan.keys[0] === 1 && plan.lead[0] === 0);
+  music.drop();
+  for (const k of LAYERS) assert.equal(plan[k][1], 13);
+  assert.deepEqual([plan.lead[0], plan.bass[0], plan.beat[0]], [1, 1, 0]);
 });

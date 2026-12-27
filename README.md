@@ -66,7 +66,8 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 - `src/campaign.js`: which levels are open, medals, goals and stars
 - `src/unlocks.js`: knives, gloves and streaks, and what they cost
 - `src/effects.js`: speed streaks and sparks
-- `src/sound.js`: all sound and music, made in the browser
+- `src/sound.js`: wind, ramps, landings and chimes
+- `src/synth.js`: composes and renders the music, in `src/musicworker.js`; `src/music.js` plays it
 - `scripts/bake.mjs`: tunes each level until a bot rides it cleanly and writes `src/baked.js` (run it after changing a recipe)
 - `src/hands.js`: the hands and butterfly knife
 - `src/skeleton.js`, `scripts/sculpt.mjs`, `src/handmesh.js`: the hand's bones, the script that sculpts the glove round them, and what it wrote

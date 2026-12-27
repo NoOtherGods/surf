@@ -33,10 +33,12 @@ export function nextLevel(id, done) {
   return next && open.has(next.id) ? next : LEVELS.find((l) => open.has(l.id) && !done(l.id) && l.id !== id);
 }
 
+/** The speed a level asks for. */
+export const targetOf = (id) => Math.floor((baked[id].top * 0.96) / 50) * 50;
+
 /** Two things to try in a level besides a fast time. */
 export function goalsOf(id) {
-  const { top } = baked[id];
-  const speed = Math.floor((top * 0.96) / 50) * 50;
+  const speed = targetOf(id);
   return [
     { text: 'No falls', met: (run) => run.falls === 0 },
     { text: `Reach ${speed} speed`, met: (run) => run.top >= speed },

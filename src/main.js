@@ -1,6 +1,6 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel } from './levels.js';
-import { ALL_STARS, addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf } from './campaign.js';
+import { ALL_STARS, addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, starsOf, targetOf } from './campaign.js';
 import { LOCKER, chosen, newlyOpen, nextOpen } from './unlocks.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
@@ -33,9 +33,11 @@ const buzz = (ms) => {
   } catch {}
 };
 
-const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, music: true, wear: {}, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
+const prefs = { mode: 'one', sens: 0.22, flick: 2.5, sound: true, style: 'liquid', wear: {}, ghost: true, hands: true, rescue: true, guide: true, fps: false, course: null, code: '', share: true, player: '', name: '', learned: false, ...load('prefs', {}) };
 // Who this is on the leaderboard: a random id that says nothing about the player.
 prefs.player ||= 'p' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
+if (prefs.music === false) prefs.style = 'off'; // from when music was only on or off
+delete prefs.music;
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
 /** A course that ships with the game. */
 const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : buildLevel(id));
@@ -434,7 +436,8 @@ function applyPrefs() {
   $('flick').value = prefs.flick;
   $('flick-out').textContent = prefs.flick > 1 ? `up to ${prefs.flick}×` : 'Off';
   sound.enabled = prefs.sound;
-  sound.music = $('music').checked = prefs.music;
+  sound.style = prefs.style;
+  $('style-' + prefs.style).checked = true;
   $('mode-' + prefs.mode).checked = true;
   $('sens').value = prefs.sens;
   $('sens-out').textContent = `${Math.round(prefs.sens * 100)}° per 100 px`;
@@ -453,6 +456,7 @@ function showCourse() {
   dots = [...$('dots').children];
   document.body.dataset.map = map.id;
   document.body.dataset.theme = sound.theme = map.theme ?? '';
+  sound.target = levelOf(map.id) ? targetOf(map.id) : map.id === 'utopia' ? 2800 : 1500;
 }
 
 let loaded = null; // the converted utopia, once fetched
@@ -602,6 +606,7 @@ function openPanel(open) {
   paused = open;
   $('levels').hidden = $('locker').hidden = $('board').hidden = true;
   $('panel').hidden = !open;
+  sound.preview(false);
   if (open) document.exitPointerLock?.();
   input.clear();
 }
@@ -632,7 +637,16 @@ $('flick').addEventListener('input', (e) => {
   prefs.flick = Number(e.target.value);
   applyPrefs();
 });
-for (const k of ['sound', 'music', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
+for (const style of ['liquid', 'synthwave', 'trance', 'off']) {
+  // click, not change: tapping the chosen one plays it again.
+  $('style-' + style).addEventListener('click', () => {
+    prefs.style = style;
+    applyPrefs();
+    sound.unlock();
+    sound.preview(style !== 'off');
+  });
+}
+for (const k of ['sound', 'ghost', 'hands', 'rescue', 'guide', 'fps']) {
   $(k).addEventListener('change', (e) => {
     prefs[k] = e.target.checked;
     applyPrefs();
@@ -709,6 +723,7 @@ function frame(now) {
   $('padD').classList.toggle('on', input.keys === 1);
   if (++frames % 4) return; // the rest is readable at 15 Hz
   sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running');
+  if (!$('panel').hidden) put('music-status', prefs.style === 'off' ? 'No music.' : sound.sample < 0 ? 'Pick one to hear it.' : sound.tune?.loading ? 'Making the music…' : 'Playing: slow, then fast, then the drop.');
   put('time', game.time.toFixed(2));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);

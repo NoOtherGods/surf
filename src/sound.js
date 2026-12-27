@@ -1,29 +1,20 @@
-// Everything heard is made here: wind, ramps, landings, chimes, and music that
-// gains layers as the player gains speed.
-const TEMPO = 132;
-const STEP = 60 / TEMPO / 4; // a sixteenth
-const LOOKAHEAD = 0.18; // seconds of notes to keep queued
+// Wind, ramps, landings and chimes, all made here, and when the music plays.
+import { Music } from './music.js';
 
-// Each world's four chords, as semitones above its root, and its colour.
-const TUNES = {
-  nightline: { root: 45, chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 9]], wave: 'sawtooth' },
-  arcadia: { root: 48, chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [-5, -1, 2, 7]], wave: 'triangle' },
-  saltwind: { root: 50, chords: [[0, 4, 7, 14], [-5, -1, 2, 7], [-3, 0, 4, 9], [-7, -3, 0, 4]], wave: 'triangle' },
-  ember: { root: 43, chords: [[0, 3, 7, 12], [1, 5, 8, 12], [-2, 2, 5, 10], [-4, 0, 3, 8]], wave: 'sawtooth' },
-};
-const ARP = [0, 2, 1, 3, 2, 1, 3, 2, 0, 3, 1, 2, 3, 1, 2, 3];
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
 export class Sound {
   enabled = true;
-  music = true;
+  style = 'liquid';
+  target = Infinity; // the speed that sets off the drop
+  sample = -1;
   theme = '';
   heat = 0; // 0 to 1, follows speed slowly so the music does not flicker
 
   /** Must be called from a user gesture. */
   unlock() {
-    if (!this.enabled && !this.music) return;
+    if (!this.enabled && this.style === 'off') return;
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
@@ -37,13 +28,7 @@ export class Sound {
       this.wind = this.channel('lowpass', 300, 0.6);
       this.rush = this.channel('bandpass', 2600, 0.8);
       this.scrape = this.channel('bandpass', 900, 2.5);
-      this.band = {};
-      for (const k of ['pad', 'bass', 'drums', 'arp']) {
-        this.band[k] = new GainNode(ctx, { gain: 0 });
-        this.band[k].connect(this.out);
-      }
-      this.step = 0;
-      this.next = ctx.currentTime + 0.1;
+      this.tune = new Music(ctx, this.out, this);
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
@@ -68,39 +53,57 @@ export class Sound {
     this.rush.filter.frequency.setTargetAtTime(2200 + fast * 2600, now, 0.12);
     this.scrape.gain.gain.setTargetAtTime(onRamp ? s * 0.12 : 0, now, 0.03);
     this.scrape.filter.frequency.setTargetAtTime(600 + s * 1400, now, 0.05);
-    this.play(playing ? clamp((speed - 500) / 1900) : 0, playing, now);
+    this.play(speed, playing);
   }
 
-  /** Queues the next few notes and sets how loud each layer is. */
-  play(heat, playing, now) {
-    const tune = TUNES[this.theme] ?? TUNES.arcadia;
-    this.heat += (heat - this.heat) * (heat > this.heat ? 0.03 : 0.012);
-    const on = this.music && playing ? 1 : 0;
-    const h = this.heat;
-    const level = { pad: 0.5, bass: clamp(h * 5), drums: clamp((h - 0.22) * 4), arp: clamp((h - 0.45) * 3) };
-    for (const k in level) this.band[k].gain.setTargetAtTime(on * level[k], now, 0.25);
-    if (this.next < now) this.next = now + 0.05; // the page was asleep
-    while (this.next < now + LOOKAHEAD) {
-      if (on) this.beat(tune, this.step, this.next, level);
-      this.step = (this.step + 1) % 256;
-      this.next += STEP;
+  /** Plays the chosen style from quiet to full, drop and all, for the settings. */
+  preview(on) {
+    this.sample = on ? 0 : -1;
+    this.sampled = false;
+    if (this.tune) this.tune.dropAt = this.tune.dropEnd = -1;
+  }
+
+  play(speed, playing) {
+    const { tune } = this;
+    // As soon as a course is picked, so the music is ready before the run.
+    tune.choose(this.style, this.theme || 'arcadia');
+    if (this.sample >= 0) {
+      const now = this.ctx.currentTime;
+      if (this.sample === 0 && !tune.loading) this.sample = now;
+      const t = this.sample ? now - this.sample : 0;
+      tune.update(clamp(t / 7), this.sample > 0);
+      if (t > 8 && !this.sampled) tune.drop();
+      this.sampled = t > 8;
+      return;
+    }
+    if (playing && !this.was) this.dropped = false;
+    this.was = playing;
+    const heat = playing ? clamp((speed - 500) / 1900) : 0;
+    // Slowly, so a small loss of speed doesn't strip the music.
+    this.heat += (heat - this.heat) * (heat > this.heat ? 0.05 : 0.015);
+    tune.update(this.heat, playing);
+    if (playing && speed >= this.target && !this.dropped) {
+      this.dropped = true;
+      tune.drop();
     }
   }
 
-  beat({ root, chords, wave }, step, t, level) {
-    const chord = chords[(step >> 5) % chords.length];
-    const s = step % 16;
-    if (step % 32 === 0) for (const n of chord) this.note('pad', 'triangle', root + 12 + n, t, STEP * 32, 0.05, 900, 0.5);
-    if (level.bass > 0 && (s % 4 === 2 || s === 0 || s === 11)) this.note('bass', wave, root - 12 + chord[0], t, STEP * 1.7, 0.16, 420, 0.005);
-    if (level.drums > 0) {
-      if (s % 4 === 0) this.thump(this.band.drums, t, 130, 0.45, 0.16);
-      if (s % 8 === 4) this.hiss(this.band.drums, t, 1700, 0.16, 0.12);
-      if (s % 2 === 0) this.hiss(this.band.drums, t, 8000, s % 4 === 2 ? 0.1 : 0.04, 0.035);
-    }
-    if (level.arp > 0) this.note('arp', wave, root + 24 + chord[ARP[s]], t, STEP * 0.9, 0.045, 2600, 0.004);
+  /** Noise that climbs until the drop. */
+  rise(to, t, end) {
+    const src = new AudioBufferSourceNode(this.ctx, { buffer: this.noise, loop: true });
+    const filter = new BiquadFilterNode(this.ctx, { type: 'bandpass', frequency: 500, Q: 1.2 });
+    const gain = new GainNode(this.ctx, { gain: 0 });
+    filter.frequency.setValueAtTime(500, t);
+    filter.frequency.exponentialRampToValueAtTime(7000, end);
+    gain.gain.setValueAtTime(0.02, t);
+    gain.gain.exponentialRampToValueAtTime(0.4, end - 0.03);
+    gain.gain.linearRampToValueAtTime(0, end);
+    src.connect(filter).connect(gain).connect(to);
+    src.start(t);
+    src.stop(end + 0.05);
   }
 
-  note(layer, type, note, t, long, loud, cutoff, attack) {
+  note(to, type, note, t, long, loud, cutoff, attack) {
     const { ctx } = this;
     const osc = new OscillatorNode(ctx, { type, frequency: hz(note), detune: Math.random() * 8 - 4 });
     const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: cutoff });
@@ -108,7 +111,7 @@ export class Sound {
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(loud, t + attack);
     gain.gain.setTargetAtTime(0, t + Math.max(attack, long * 0.6), long * 0.2);
-    osc.connect(filter).connect(gain).connect(typeof layer === 'string' ? this.band[layer] : layer);
+    osc.connect(filter).connect(gain).connect(to);
     osc.start(t);
     osc.stop(t + long * 2 + attack);
   }
