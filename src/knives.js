@@ -169,6 +169,8 @@ const MAKE = {
     safe.position.x = 0.62;
     bite.position.x = -0.62;
     g.add(flips, safe, bite);
+    // Blade and handles grow together, so that it still folds shut.
+    g.traverse((o) => o.geometry?.scale(1, 1.08, 1));
     return { edges: [edge], flips, bite, trick: 'flip', sized: true };
   },
 
@@ -187,7 +189,7 @@ const MAKE = {
     const back = along([[446, 14], [560, 26], [660, 68], [738, 142], [778, 208], [792, 256]]);
     const belly = along([[430, 162], [500, 140], [565, 130], [650, 146], [728, 192], [792, 256]]);
     const edge = solid(blade((t) => {
-      const grow = mix(1.1, 1.5, t ** 0.7);
+      const grow = mix(1.1, 1.65, t ** 0.7);
       return { spine: back(t).map((c) => c * grow), edge: belly(t).map((c) => c * grow) };
     }, { rows: 90, thick: 0.3, bevel: 0.62, swedge: 0.27, clip: 0.06, ground: 0.03, point: 0.4 }), p.steel);
     const slim = (points, fat) => points.map((q) => at(q, fat));
@@ -334,7 +336,7 @@ function enlarge(knife, group) {
       const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
       const k = ease01((y + 0.9) / 1.3);
       const butt = ease01((-7.2 - y) / 0.9);
-      at.setXYZ(i, x * (1 + 0.36 * k + 0.2 * butt), y > 0 ? y * 1.3 : y - 0.9 * butt, z * (1 + 0.3 * k + 0.15 * butt));
+      at.setXYZ(i, x * (1 + 0.36 * k + 0.2 * butt), y > 0 ? y * 1.46 : y - 0.9 * butt, z * (1 + 0.3 * k + 0.15 * butt));
     }
     o.geometry.computeVertexNormals();
   });
