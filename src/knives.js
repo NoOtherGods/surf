@@ -210,7 +210,7 @@ const MAKE = {
       return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
     }));
     g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
-    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
+    return { edges: [edge], pivot: middle, trick: 'swing', sized: true, lean: 0.5 };
   },
 
   bayonet(g, p) {
@@ -272,7 +272,7 @@ const MAKE = {
     g.add(edge, solid([slab(base, 0.66, 0, 0.12), band(-8.5, 0.9, 0.5, 0.4)], p.grip));
     const stripes = Array.from({ length: 10 }, (_, i) => band(-0.72 - i * 0.78, i % 2 ? 0.96 : 1.02, i % 2 ? 0.46 : 0.5, 0.8));
     g.add(solid(stripes.filter((_, i) => i % 2), p.cord), solid(stripes.filter((_, i) => i % 2 === 0), p.cream));
-    return { edges: [edge], trick: 'toss' };
+    return { edges: [edge], trick: 'toss', lean: 0.22 };
   },
 
   // Original: shards of light that hang in the air above the handle.
