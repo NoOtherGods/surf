@@ -10,6 +10,7 @@ import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { addLevels, buildLevel } from '../src/levels.js';
+import { MAPS } from '../src/maps.js';
 import { PLACES, SHORT, LONG } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
 import { made } from '../src/suitlevels.js';
@@ -180,6 +181,7 @@ else {
   const until = Date.now() + Number(option('--time') ?? 1e6) * 1000;
   const jobs = [];
   PLACES.forEach((w, place) => {
+    if (MAPS[w.key]) return; // it has its map, and what is left of its levels is for practice
     if (option('--only') && w.key !== option('--only')) return;
     made[w.key] ??= {};
     for (const k of Object.keys(made[w.key])) if (Number(k.slice(1)) >= (k[0] === 's' ? SHORT : LONG)) delete made[w.key][k];

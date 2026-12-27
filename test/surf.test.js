@@ -318,9 +318,9 @@ test('everyone can send runs, and finished ones are ranked', async () => {
   assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player = ?').get(ann).n, 0);
 });
 
-test('a run through a whole marathon can be sent and ranked', async () => {
+test('a run through a whole map can be sent and ranked', async () => {
   const { call } = site();
-  const run = recorded('arc-m0', 0, { ...LINES[0], limit: 450 });
+  const run = recorded('neo-map', 0, { ...LINES[0], limit: 450 });
   // A thumb that never rests, on a fast screen.
   run.thumb = Array.from({ length: 60000 }, (_, i) => (i % 3 ? Math.round(i * 7.3 * 10) / 10 : 0));
   const sent = await call('POST', '/api/runs', { player: PLAYERS[0], body: await squeeze(JSON.stringify(run)) });

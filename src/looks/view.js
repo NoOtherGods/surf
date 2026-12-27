@@ -274,6 +274,8 @@ export class View {
     this.window.push(dt);
     if (this.window.length < 30) return;
     const typical = this.window.sort((a, b) => a - b)[15];
+    // A phone saving power shows exactly 30 a second, however little there is to draw.
+    const held = typical > 0.0325 && typical < 0.0342 && this.window[26] < 0.036 && this.window[3] > 0.0305;
     this.window = [];
     this.fps = Math.round(1 / typical);
     if (this.before) {
@@ -289,7 +291,7 @@ export class View {
       this.stale = true;
     } else if (riding) {
       // Half-seconds of riding below 50 frames a second, less the good ones.
-      this.slow = Math.max(0, this.slow + (typical > 0.0195 ? 1 : -1));
+      this.slow = Math.max(0, this.slow + (typical > 0.0195 && !(held && this.capped) ? 1 : -1));
     }
   }
 

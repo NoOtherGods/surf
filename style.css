@@ -176,7 +176,8 @@ fieldset .tabs+p{min-height:20px}
 #suits button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .cards button{display:flex;flex-direction:column;justify-content:flex-end;min-height:76px;padding:9px 11px;border:0;border-radius:12px;color:#fff;font:inherit;line-height:1.15;text-align:left;cursor:pointer}
-.cards button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.cards .big{min-height:128px}.cards .about{margin:2px 0 6px;opacity:.95}.cards .medal{margin-left:6px}
+.cards button:is([aria-expanded=true],.here){box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
 .cards b{font-size:18px}.cards span{font-size:15px}
 .list{display:grid;gap:6px;margin-top:16px}
 .list h3{margin:12px 0 0!important}

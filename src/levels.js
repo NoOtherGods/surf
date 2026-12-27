@@ -11,6 +11,7 @@
 //   l set off to the left   r to the right   h higher up   f further away
 //   m with a block that moves       N>20 the flight before this ridge bends 20
 //   degrees to the right            H4>60 the blocks themselves bend round
+//   N*2 twice as long, a curve twice as wide, or a drop twice as deep
 // The number before each recipe is how hard it is, from 0 to 1. It sets how long
 // the flights are and how short, narrow and far to the side the ramps. It was
 // chosen by measuring: scripts/difficulty.mjs has a bot with a human's delays and
@@ -90,7 +91,7 @@ const rad = (d) => (d * Math.PI) / 180;
 const TUNE = { drop: 0, v: [], flip: 0 };
 const KEEP = 0.35; // share of each drop that riders turn into speed, for the guess
 
-const MOVE = /^([lrhfm]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?$/;
+const MOVE = /^([lrhfm]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
 
 const HOP = (2 * HOP_SPEED) / 800; // seconds from one bounce to the next at the same height
 // Where the blocks of a section are, from side to side.
@@ -121,7 +122,7 @@ function blocksFor(count, v, hard, i, sways) {
 }
 
 /** Turns a recipe into pieces. */
-function read({ recipe, hard: range }, tune) {
+function read({ recipe, hard: range, hards }, tune) {
   const pieces = [];
   const moves = recipe.split(' ');
   // Gaps and ramps are sized for the speed a rider should have by then, so
@@ -131,10 +132,11 @@ function read({ recipe, hard: range }, tune) {
   const fall = (drop) => (v = Math.min(3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
   moves.forEach((move, i) => {
     // A marathon goes from one difficulty to another on the way.
-    const hard = Array.isArray(range) ? mix(range[0], range[1], i / moves.length) : range;
+    const hard = hards ? hards[i] : Array.isArray(range) ? mix(range[0], range[1], i / moves.length) : range;
     const face = Math.round(mix(1040, 380, hard));
     v = tune.v[i] || v;
-    const [, before, kind, degrees, bend, by] = move.match(MOVE);
+    const [, before, kind, degrees, bend, by, times = 1] = move.match(MOVE);
+    const size = Number(times);
     const spiral = '()'.includes(kind);
     const curve = spiral || '<>'.includes(kind);
     const slab = '[]'.includes(kind);
@@ -148,7 +150,7 @@ function read({ recipe, hard: range }, tune) {
       const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1), cross);
       const len = Math.round(Math.max(520, v * time));
       const arc = len * Math.tan(rad(4)) + 400 * (len / v) ** 2;
-      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? 260 : mix(200, 90, hard);
+      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? 260 * size : mix(200, 90, hard);
       // Off the last block riders are still bouncing up.
       const bounce = last.type === 'hops' ? HOP_SPEED * (len / v) - len * Math.tan(rad(4)) : 0;
       // A first block is long and flat, so it can hang low enough for riders who come in
@@ -167,7 +169,7 @@ function read({ recipe, hard: range }, tune) {
       const left = '<('.includes(kind) !== !!((tune.flip >> curves++) & 1);
       const turn = Number(degrees) * (left ? 1 : -1);
       // A spiral has to clear its own roof on every lap.
-      const radius = Math.round(spiral ? Math.max(3500, (v + 300) ** 2 / 1050) : Math.max((v * v) / 1150, mix(4600, 3400, hard) + Math.max(0, v - 1700) * mix(1.6, 1.1, hard)));
+      const radius = Math.round(spiral ? Math.max(3500, (v + 300) ** 2 / 1050) : Math.max((v * v) / 1150, mix(4600, 3400, hard) + Math.max(0, v - 1700) * mix(1.6, 1.1, hard))) * size;
       const tilt = spiral ? (Math.atan(3560 / (2 * Math.PI * radius)) * 180) / Math.PI : mix(5, 6, hard);
       const slope = Math.max(52, Math.min(60, (Math.atan((v * v) / radius / 800) * 180) / Math.PI));
       pieces.push({ type: 'curve', name: spiral ? 'Spiral' : 'Curve', turn, radius, tilt, face: face + Math.round(mix(320, 200, hard)) + (pieces.at(-2)?.type === 'lanes' ? 240 : 0), slope });
@@ -177,7 +179,7 @@ function read({ recipe, hard: range }, tune) {
     const ridge = (time, tilt, more) => {
       // Steps and the ramps after big drops are short as they are: any shorter and riders fly right over them.
       const short = 'SLD'.includes(kind) ? 0.85 : 0.55;
-      const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, short, hard)));
+      const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, short, hard)) * (kind === 'D' ? 1 : size));
       pieces.push({ type: 'ridge', len, tilt, face, off, ...more });
       fall((Math.tan(rad(tilt[0])) + Math.tan(rad(tilt[1]))) * len * 0.5);
     };
@@ -199,6 +201,9 @@ function read({ recipe, hard: range }, tune) {
       v = Math.max(v, boost);
     }
   });
+  // Which ramp of the recipe each piece is, or leads to.
+  let step = 0;
+  for (const p of pieces) p.step = step = p.move ?? step;
   v = tune.v[moves.length] || v;
   // The way out: a long leap through the gate, from however slow a finish.
   const leap = Math.round(v * 1.2);
@@ -234,7 +239,7 @@ function lowNear(map, pos) {
 export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard) {
   const found = levelOf(id);
   if (!found) return undefined;
-  const level = { ...found, hard: hard ?? found.hard };
+  const level = { ...found, hard: hard ?? found.hard, hards: hard == null ? found.hards : undefined };
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
   if (level.place) map.underground = (pos) => pos[1] < lowNear(map, pos) - 3400;
   return map;

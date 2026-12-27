@@ -1,7 +1,8 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
-import { PLACES, SHORT, SUITS, placeOf } from './suits.js';
-import { ALL, ALL_STARS, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, starsBefore, starsOf, targetOf } from './campaign.js';
+import { PLACES, PRACTICE, SHORT, SUITS, placeOf } from './suits.js';
+import { TIERS as TIER } from './maps.js';
+import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, starsBefore, starsOf, targetOf } from './campaign.js';
 import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, trailOf, worn } from './unlocks.js';
 import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
@@ -240,15 +241,18 @@ function showState() {
 function titleOf(level) {
   const place = placeOf(level.id);
   if (!place) return `${WORLDS[level.world].name} ${level.n}: ${level.name}`;
+  if (level.big) return `${place.name}, tier ${level.tier}`;
+  if (level.practice) return `Practice: ${level.name}`;
   return `${place.name}, ${numberOf(level)}: ${level.name}`;
 }
-const numberOf = (level) => (level.marathon ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
+const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
+const NEWS = 2; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (!prefs.seen && prefs.learned) $('notice').textContent = `New: ${PLACES.length} worlds with ${ALL.length - LEVELS.length} levels. They are under Levels.`;
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = `New: ${BIG.length} long maps, in tiers from easy to hard. They are under Levels.`;
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -278,6 +282,9 @@ function helpBack(dt) {
 }
 const teach = (text) => hint(prefs.learned || map.id !== 'sunset' ? '' : text);
 
+/** Which part of a big map a section belongs to. */
+const actAt = (n) => (n < 0 ? 0 : levelOf(map.id).acts.filter((a) => a.from <= map.steps[n]).length - 1);
+
 function stage({ stage: n, time }) {
   splits[n] = time;
   const best = getBest()?.splits?.[n];
@@ -287,7 +294,10 @@ function stage({ stage: n, time }) {
     splitTimer = 2;
   }
   if (map.id === 'tutorial') lesson(n);
-  else if (levelOf(map.id)) {
+  else if (levelOf(map.id)?.big) {
+    const act = actAt(n);
+    if (act !== actAt(n - 1)) hint(`Part ${act + 1} of ${levelOf(map.id).acts.length}`, levelOf(map.id).acts[act].name);
+  } else if (levelOf(map.id)) {
     if (n > 0) hint('');
   } else if (prefs.mode === 'one') {
     teach(['Steer into the ramp to climb, away to drop and speed up.', 'Fly to the next painted line.', 'Smooth turns in the air build speed.'][n] ?? '');
@@ -324,7 +334,8 @@ function finish({ time, falls, top }) {
   prefs.told = true;
   showNotice();
   if (level) {
-    const shut = level.place && levelsIn(level.place).filter((l) => l.marathon && !openIn(level.place, done).has(l.id));
+    const waits = level.place && !level.big && !level.practice && level.place !== CAMPAIGN.key;
+    const shut = waits && levelsIn(level.place).filter((l) => l.marathon && !openIn(level.place, done).has(l.id));
     const before = starsOf(results);
     const had = results[map.id];
     results[map.id] = addRun(map.id, had, { time, falls, top });
@@ -361,7 +372,7 @@ function finish({ time, falls, top }) {
   $('detail').textContent = `Top speed ${Math.round(top)} u/s, ${falls === 0 ? 'no falls' : falls === 1 ? '1 fall' : falls + ' falls'}`;
   const next = following();
   $('next').hidden = !next;
-  if (next) $('next').textContent = next.place === level?.place ? 'Next level' : `On to ${placeOf(next.id)?.name ?? WORLDS[next.world].name}`;
+  if (next) $('next').textContent = next.practice ? `Practice: ${next.name}` : next.place === level?.place && !level?.practice ? 'Next level' : `On to ${placeOf(next.id)?.name ?? WORLDS[next.world].name}`;
   document.exitPointerLock?.();
   sound.finish(level ? medal(map.id, time) === 'gold' : record);
   buzz([20, 40, 60]);
@@ -428,7 +439,7 @@ const done = (id) => !!results[id]?.done;
 const following = () => nextLevel(map.id, done);
 
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
-let tab = null; // what the levels screen shows: a suit, or the classics, and a world
+let tab = null; // what the levels screen shows: maps, campaign, practice or classics, and a world whose map is not built yet
 
 function showLevels(open) {
   paused = open;
@@ -437,33 +448,32 @@ function showLevels(open) {
   if (!open) return;
   document.exitPointerLock?.();
   $('panel').hidden = true;
-  if (!prefs.seen) {
-    prefs.seen = true;
+  if (prefs.seen !== NEWS) {
+    prefs.seen = NEWS;
     save('prefs', prefs);
     showNotice();
   }
-  // Opens where the player is, or at the first world with something left to do.
-  const here = placeOf(map.id) ?? PLACES.find((p) => levelsIn(p.key).some((l) => !done(l.id))) ?? PLACES[0];
-  tab = { suit: LEVELS.some((l) => l.id === map.id) && prefs.last === 'classics' ? 'classics' : SUITS.find((s) => s.places.includes(here)).key, place: here.key };
+  // Opens where the player is.
+  const level = levelOf(map.id);
+  const kind = !level ? 'maps' : level.practice ? 'practice' : !level.place ? (prefs.last === 'classics' ? 'classics' : 'maps') : level.place === CAMPAIGN.key ? 'campaign' : 'maps';
+  tab = { suit: kind, place: kind === 'maps' && level?.place && !level.big ? level.place : null };
   fillLevels();
   $('levels').querySelector('.here')?.scrollIntoView({ block: 'center' });
 }
 
 function fillLevels() {
   $('tally').textContent = `${ALL.filter((l) => done(l.id)).length} of ${ALL.length} finished, ${starsOf(results)} of ${ALL_STARS} stars`;
-  const suit = SUITS.find((s) => s.key === tab.suit);
-  $('suits').replaceChildren(...[...SUITS, { key: 'classics', name: 'Classics' }].map((s) => {
-    const button = make('button', '', s.name);
-    button.id = 'suit-' + s.key;
-    button.setAttribute('aria-pressed', s.key === tab.suit);
+  $('suits').replaceChildren(...Object.keys(SHELVES).map((key) => {
+    const button = make('button', '', key[0].toUpperCase() + key.slice(1));
+    button.id = 'suit-' + key;
+    button.setAttribute('aria-pressed', key === tab.suit);
     button.addEventListener('click', () => {
-      prefs.last = tab.suit = s.key;
-      if (s.places && !s.places.some((p) => p.key === tab.place)) tab.place = s.places[0].key;
+      prefs.last = tab.suit = key;
       fillLevels();
     });
     return button;
   }));
-  $('worlds').replaceChildren(...(suit ? suitShelf(suit) : classicShelf()));
+  $('worlds').replaceChildren(...SHELVES[tab.suit]());
   for (const b of $('levels').querySelectorAll('[id^=map-]')) b.classList.toggle('here', b.id === 'map-' + map.id);
 }
 
@@ -495,33 +505,86 @@ function levelButton(level, open, className, inside) {
   return button;
 }
 
-/** The worlds of a suit, and the levels of the one that is open. */
-function suitShelf(suit) {
-  const cards = make('div', 'cards');
-  for (const p of suit.places) {
-    const all = levelsIn(p.key);
-    const card = make('button');
-    card.id = 'place-' + p.key;
-    card.style.background = `linear-gradient(#0000,#000b),linear-gradient(135deg,${p.css[0]} 52%,${p.css[1]} 52%)`;
-    card.setAttribute('aria-pressed', p.key === tab.place);
-    card.append(make('b', '', p.name), make('span', '', `${all.filter((l) => done(l.id)).length} of ${all.length}`));
-    card.addEventListener('click', () => {
-      tab.place = p.key;
-      fillLevels();
-    });
-    cards.append(card);
-  }
-  const open = openIn(tab.place, done);
+const styleOf = (place) => SUITS.find((s) => s.places.includes(place)).name;
+const minutes = (level) => `${Math.max(1, Math.round(level.par / 30) / 2)} min`.replace('.5', '½').replace('0½', '½');
+
+/** A card with a world's colours. */
+function worldCard(p, lines) {
+  const card = make('button');
+  card.style.background = `linear-gradient(${lines.length > 1 ? '#0005' : '#0000'},#000b),linear-gradient(135deg,${p.css[0]} 52%,${p.css[1]} 52%)`;
+  card.append(make('b', '', p.name), ...lines);
+  return card;
+}
+
+/** Every world by tier: its map, or the levels it has until its map is built. */
+function mapShelf() {
+  return TIER.flatMap(({ n, about }) => {
+    const cards = make('div', 'cards');
+    const here = PLACES.filter((p) => p.tier === n).sort((a, b) => BIG.indexOf(levelsIn(a.key)[0]) - BIG.indexOf(levelsIn(b.key)[0]));
+    for (const p of here) {
+      const all = levelsIn(p.key);
+      const [level] = all;
+      if (level.big) {
+        const { time } = results[level.id] ?? {};
+        const score = make('span', '', time != null ? `Best ${clock(time)}` : `${styleOf(p)}, ${minutes(level)}`);
+        if (time != null) score.append(badge(medal(level.id, time)));
+        const card = worldCard(p, [make('span', 'about', level.about), score]);
+        card.id = 'map-' + level.id;
+        card.className = 'big';
+        card.addEventListener('click', () => {
+          prefs.last = 'maps';
+          pick(level.id);
+        });
+        cards.append(card);
+      } else {
+        const card = worldCard(p, [make('span', '', `Map to come. ${all.filter((l) => done(l.id)).length} of ${all.length} levels`)]);
+        card.id = 'place-' + p.key;
+        card.setAttribute('aria-expanded', p.key === tab.place);
+        card.addEventListener('click', () => {
+          tab.place = tab.place === p.key ? null : p.key;
+          fillLevels();
+        });
+        cards.append(card);
+      }
+    }
+    const open = here.find((p) => p.key === tab.place);
+    return [make('h3', '', `Tier ${n}`), make('p', '', about), cards, ...(open ? [levelList(open.key)] : [])];
+  });
+}
+
+/** The short levels and marathons of a world. */
+function levelList(key) {
+  const open = openIn(key, done);
   const list = make('div', 'list');
-  for (const level of levelsIn(tab.place)) {
-    if (level.n === SHORT + 1) list.append(make('h3', '', 'Marathons'));
+  const campaign = key === CAMPAIGN.key;
+  for (const level of levelsIn(key)) {
+    if (level.n === SHORT + 1 && !campaign) list.append(make('h3', '', 'Marathons'));
     const { n, marathon } = level;
-    const wait = marathon ? (n > SHORT + 1 ? SHORT : SHORT / 2) : Math.max(1, n - 2);
+    const wait = campaign ? n - 1 : marathon ? (n > SHORT + 1 ? SHORT : SHORT / 2) : Math.max(1, n - 2);
     const text = make('span', 'what');
     text.append(make('b', '', level.name), make('small', '', open.has(level.id) ? level.about + (marathon ? `, about ${Math.max(2, Math.round(level.par / 60))} minutes` : '') : `Opens after level ${wait}`));
-    list.append(levelButton(level, open.has(level.id), 'level', [make('i', 'n', marathon ? 'M' + (n - SHORT) : n), text]));
+    list.append(levelButton(level, open.has(level.id), 'level', [make('i', 'n', marathon && !campaign ? 'M' + (n - SHORT) : n), text]));
   }
-  return [make('p', '', suit.about), cards, list];
+  return list;
+}
+
+function campaignShelf() {
+  const all = levelsIn(CAMPAIGN.key);
+  return [
+    make('h3', '', CAMPAIGN.name),
+    make('p', '', `${all.length} levels, from start to finish. Each one opens the next, and the last two are marathons.`),
+    levelList(CAMPAIGN.key),
+  ];
+}
+
+function practiceShelf() {
+  const list = make('div', 'list');
+  for (const level of PRACTICE) {
+    const text = make('span', 'what');
+    text.append(make('b', '', level.name), make('small', '', level.about));
+    list.append(levelButton(level, true, 'level', [make('i', 'n', level.n), text]));
+  }
+  return [make('p', '', 'One skill at a time, easiest first. All of them are open.'), list];
 }
 
 function classicShelf() {
@@ -535,6 +598,8 @@ function classicShelf() {
     return box;
   })];
 }
+
+const SHELVES = { maps: mapShelf, campaign: campaignShelf, practice: practiceShelf, classics: classicShelf };
 
 /** Dresses the hands and the streaks in whatever is chosen. */
 function wear() {
@@ -629,11 +694,16 @@ async function showBoard(open, level, kind) {
     const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
     list.append(option('all', 'All levels'));
     list.append(option('tutorial', 'Tutorial'), option('sunset', 'Sunset'));
-    for (const place of PLACES) {
-      const group = Object.assign(document.createElement('optgroup'), { label: place.name });
-      group.append(...levelsIn(place.key).map((l) => option(l.id, `${place.name} ${l.marathon ? 'M' + (l.n - SHORT) : l.n}. ${l.name}`)));
+    const shelf = (label, levels, text) => {
+      const group = Object.assign(document.createElement('optgroup'), { label });
+      group.append(...levels.map((l) => option(l.id, text(l))));
       list.append(group);
-    }
+    };
+    shelf('Maps', BIG, titleOf);
+    const numbered = (l) => `${placeOf(l.id).name} ${l.marathon && l.place !== CAMPAIGN.key ? 'M' + (l.n - SHORT) : l.n}. ${l.name}`;
+    shelf('Campaign', levelsIn(CAMPAIGN.key), numbered);
+    for (const p of PLACES) if (p !== CAMPAIGN && !levelsIn(p.key)[0].big) shelf(p.name, levelsIn(p.key), numbered);
+    shelf('Practice', PRACTICE, (l) => l.name);
     for (const [w, { name }] of WORLDS.entries()) {
       const group = Object.assign(document.createElement('optgroup'), { label: `Classics: ${name}` });
       group.append(...LEVELS.filter((l) => l.world === w).map((l) => option(l.id, `${l.n}. ${l.name}`)));
@@ -666,7 +736,8 @@ async function showBoard(open, level, kind) {
     li.className = row.me ? 'me' : '';
     const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
     const who = el('span', row.name);
-    const where = list.value === 'all' ? (levelOf(row.board.split('.')[0]) && titleOf(levelOf(row.board.split('.')[0]))) ?? (row.board === 'sunset' ? 'Sunset' : 'Tutorial') : '';
+    const on = levelOf(row.board.split('.')[0]);
+    const where = list.value !== 'all' ? '' : on ? titleOf(on) : { sunset: 'Sunset', tutorial: 'Tutorial' }[row.board] ?? 'A level that is gone';
     const note = [row.me && 'You', where, row.mode === 'pro' && 'Pro controls'].filter(Boolean).join(', ');
     if (note) who.append(el('small', note));
     li.append(el('b', row.rank), who, el('b', by === 'time' ? clock(row.value) : Math.round(row.value)));
@@ -753,7 +824,7 @@ function easeOff() {
 
 function showCourse() {
   showWay();
-  $('dots').innerHTML = '<i></i>'.repeat(Math.min(14, map.sections));
+  $('dots').innerHTML = '<i></i>'.repeat(levelOf(map.id)?.acts?.length ?? Math.min(14, map.sections));
   dots = [...$('dots').children];
   document.body.dataset.map = map.id;
   document.body.dataset.theme = view === worlds ? 'suit' : map.theme ?? '';
@@ -1178,7 +1249,8 @@ function frame(now) {
   put('time', clock(game.time));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);
-  dots.forEach((d, i) => d.classList.toggle('on', (i + 1) / dots.length <= (game.stage + 1) / map.sections));
+  const act = levelOf(map.id)?.big ? (game.state === 'finished' ? dots.length : game.stage < 0 ? 0 : actAt(game.stage) + 1) : null;
+  dots.forEach((d, i) => d.classList.toggle('on', act == null ? (i + 1) / dots.length <= (game.stage + 1) / map.sections : i < act));
   if (prefs.fps) put('meter', `${view.fps} fps, ${view.canvas.width} × ${view.canvas.height}`);
 }
 

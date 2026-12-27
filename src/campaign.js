@@ -2,23 +2,30 @@
 // { done, time, goals: [two booleans] } under the level's id.
 import { LEVELS, levelOf } from './levels.js';
 import { baked } from './baked.js';
-import { PLACES, SHORT, SUIT_LEVELS } from './suits.js';
+import { PLACES, PRACTICE, SHORT, SUIT_LEVELS } from './suits.js';
 import { layoutOf } from './boards.js';
 
 const OPEN = 2; // unfinished levels on offer at once, so one hard level never blocks the way
 
 /** Every level that counts: the worlds of the suits, then the classics. */
 export const ALL = [...SUIT_LEVELS, ...LEVELS];
-const inside = new Map(PLACES.map((p) => [p.key, SUIT_LEVELS.filter((l) => l.place === p.key)]));
+const inside = new Map(PLACES.map((p) => [p.key, SUIT_LEVELS.filter((l) => l.place === p.key && !l.practice)]));
 /** A world's levels in order, marathons last. */
 export const levelsIn = (place) => inside.get(place);
+/** The big maps, easiest first. */
+export const BIG = SUIT_LEVELS.filter((l) => l.big).sort((a, b) => a.tier - b.tier || (a.ease ?? 0) - (b.ease ?? 0));
+/** The world whose levels are played from start to finish. */
+export const CAMPAIGN = PLACES.find((p) => p.campaign);
 
 /**
  * The open levels of a world. The first always is, and finishing one opens the
- * next two. A marathon opens halfway, and the other one after the finale.
+ * next two. A marathon opens halfway, and the other one after the finale. In the
+ * campaign finishing a level only opens the next. Maps are always open.
  */
 export function openIn(place, done) {
   const all = levelsIn(place);
+  if (all[0].big) return new Set([all[0].id]);
+  if (place === CAMPAIGN.key) return new Set([...all.filter((l) => done(l.id)), all.find((l) => !done(l.id)) ?? all[0]].map((l) => l.id));
   const short = all.filter((l) => !l.marathon);
   const open = short.filter((l, i) => !i || [i - 1, i - 2].some((k) => k >= 0 && done(short[k].id)));
   const long = all.filter((l) => l.marathon).filter((l, i) => done(short[i ? SHORT - 1 : SHORT / 2 - 1].id));
@@ -51,28 +58,22 @@ export function nextMedal(id, time) {
   return { name, time: Math.floor(best(id).par * limit * 100) / 100 };
 }
 
-/** The level to offer after this one: the next in line, or the first that is open and unfinished. */
+// What there is to play, in the order it is offered: maps, the campaign, the
+// worlds that still wait for their map, practice.
+const SHELVES = [BIG, levelsIn(CAMPAIGN.key), ...PLACES.map((p) => levelsIn(p.key)).filter((all) => !all[0].big && all[0].place !== CAMPAIGN.key), PRACTICE];
+const openOn = (shelf, done) => (shelf === BIG || shelf === PRACTICE ? shelf : shelf.filter((l) => openIn(l.place, done).has(l.id)));
+
+/** The level to offer after this one: the next unfinished one of its kind, or of the kinds after it. */
 export function nextLevel(id, done) {
-  const { place } = levelOf(id) ?? {};
-  if (place) {
-    const all = levelsIn(place);
-    const open = openIn(place, done);
-    const next = all[all.findIndex((l) => l.id === id) + 1];
-    if (next && open.has(next.id)) return next;
-    const left = all.find((l) => open.has(l.id) && !done(l.id) && l.id !== id);
-    if (left) return left;
-    // This world is done: on to the first one after it with something left.
-    const at = PLACES.findIndex((p) => p.key === place);
-    for (const p of [...PLACES.slice(at + 1), ...PLACES.slice(0, at)]) {
-      const unfinished = levelsIn(p.key).find((l) => !done(l.id));
-      if (unfinished) return unfinished;
-    }
-    return undefined;
+  if (LEVELS.some((l) => l.id === id)) {
+    const open = openLevels(done);
+    const next = LEVELS[LEVELS.findIndex((l) => l.id === id) + 1];
+    return next && open.has(next.id) ? next : LEVELS.find((l) => open.has(l.id) && !done(l.id) && l.id !== id);
   }
-  if (!LEVELS.some((l) => l.id === id)) return SUIT_LEVELS.find((l) => !done(l.id)); // from the tutorial
-  const open = openLevels(done);
-  const next = LEVELS[LEVELS.findIndex((l) => l.id === id) + 1];
-  return next && open.has(next.id) ? next : LEVELS.find((l) => open.has(l.id) && !done(l.id) && l.id !== id);
+  const own = SHELVES.find((shelf) => shelf.some((l) => l.id === id)) ?? BIG; // from the tutorial, the first map
+  const from = own.findIndex((l) => l.id === id) + 1;
+  const left = (shelf) => openOn(shelf, done).filter((l) => !done(l.id) && l.id !== id);
+  return left(own).find((l) => own.indexOf(l) >= from) ?? [own, ...SHELVES].flatMap(left)[0];
 }
 
 /** The speed a level asks for. */

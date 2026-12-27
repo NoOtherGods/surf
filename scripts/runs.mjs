@@ -47,6 +47,7 @@ async function version(build, course = 'sunset') {
   } else {
     map = (await import(new URL('src/map.js', base))).buildMap(course);
   }
+  if (!map) throw new Error(`${course} is not a level of build ${build}`);
   const loaded = { map, replay: record.replay, unpack: record.unpack };
   versions.set(key, loaded);
   return loaded;

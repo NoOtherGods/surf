@@ -480,6 +480,7 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
       return ramps.filter((r) => r <= piece).length - 1;
     },
     sections: ramps.length,
+    steps: ramps.map((r) => pieces[r].step ?? 0), // the ramp of the recipe that each section is
     sectionAt: (pos) => ramps.indexOf(nearest(pos).piece),
   };
 }

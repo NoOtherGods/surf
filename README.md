@@ -1,8 +1,8 @@
 # Thumb surf
 
 Counter-Strike surfing, playable with one thumb. Drag to turn; the game presses
-A and D for you. A ten-stage tutorial, twelve worlds of 16 levels in three
-art styles, 36 classic levels, a clock, instant restart and a ghost of your best run.
+A and D for you. A ten-stage tutorial, long maps in five tiers, a campaign,
+practice levels, 36 classic levels, a clock, instant restart and a ghost of your best run.
 
 | | One thumb | Pro |
 |---|---|---|
@@ -58,8 +58,17 @@ To convert your own copy of a Source map (BSP version 19 to 21):
 ## The worlds
 
 `src/suits.js` lists the suits (Minimal, Painterly, Realistic) and their worlds. Each
-world has 14 levels and two marathons. The first level of every world is open, finishing
-one opens the next two, and the marathons open after levels 7 and 14. The levels are in
+world is a tier, from 1 (beaten with twenty minutes of learning to surf) to 5 (a project
+of several days), and one long map, written by hand in `src/maps.js` as a list of acts.
+After changing one:
+
+    node scripts/maps.mjs sky     # sizes it, proves it can be ridden cleanly, counts a person's falls
+
+The maps of tiers 1 and 2 are built. The worlds of tiers 3 to 5 still have the 14 levels
+and two marathons they began with: the first level is open, finishing one opens the next
+two, and the marathons open after levels 7 and 14. When a world gets its map, its levels
+go, but for the best, which move to Practice (`SKILLS` in `src/suits.js`). Moonwood keeps
+its levels as the campaign, where each one only opens the next. The levels are in
 `src/suitlevels.js`, which `scripts/factory.mjs` writes: it makes recipes round the ideas
 in `src/ideas.js` and keeps the ones that a steady bot can ride cleanly.
 
@@ -68,7 +77,8 @@ goes there. `src/looks/index.js` names them all. In some worlds a fall ends on t
 only the browser knows, so replays of runs with falls there can drift from what the player saw.
 
 Graphics start on Balanced. If a phone stays below 50 frames a second, the next run starts on
-Smooth, unless the player picked a setting. Max always stays at full sharpness. A world that takes the page down with it
+Smooth, unless the player picked a setting. A phone held at exactly 30 frames a second to save
+power is left alone, once fewer pixels have made no difference. Max always stays at full sharpness. A world that takes the page down with it
 does so once: the next visit starts on Sunset, on Smooth.
 
 Everyone who shares runs picks a name after the tutorial, or after the first level they finish
@@ -109,6 +119,7 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/route.js`: the line the optional guide shows; `src/wayworker.js` finds one for levels of the worlds
 - `src/markers.js`: the landing ring, guide and ghost; `src/ghost.js`: how a best run is saved
 - `src/suits.js`, `src/ideas.js`, `src/suitlevels.js`: the worlds, what their levels are about, and the levels
+- `src/maps.js`, `src/mapsmade.js`: the big maps, and what `scripts/maps.mjs` worked out for them
 - `src/looks/`: how each world looks; `view.js` draws them, `kit.js` has the shared tools, `hand.js` is the detailed glove
 - `src/levels.js`: the 36 classic levels in four worlds, each a one-line recipe
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world

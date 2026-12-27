@@ -299,7 +299,7 @@ export function ride(map, rider, limit = LIMIT) {
     enough: 8,
     watch: (game) => {
       steps.push(game.pos);
-      if (game.rampNormal || game.hopping) on = map.pieces[map.nearest(game.pos).piece]?.move ?? on;
+      if (game.rampNormal || game.hopping) on = map.pieces[map.nearest(game.pos).piece]?.step ?? on;
       // The speed on reaching the gap before each move.
       const piece = map.pieces[map.nearest(game.pos).piece];
       const move = piece === map.pieces.at(-2) ? map.moves : piece?.move;
