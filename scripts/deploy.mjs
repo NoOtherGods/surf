@@ -15,7 +15,7 @@ const root = new URL('../', import.meta.url);
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', webmanifest: 'application/manifest+json' };
 
 const files = {};
-const list = (d) => readdirSync(new URL(d, root)).filter((f) => f.endsWith('.js')).map((f) => d + f);
+const list = (d) => readdirSync(new URL(d, root), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => d + f);
 for (const f of ['index.html', 'style.css', 'manifest.webmanifest', ...list('src/'), ...list('vendor/')]) {
   files['/' + f] = [`${types[f.split('.').pop()]}; charset=utf-8`, readFileSync(new URL(f, root), 'utf8')];
 }
