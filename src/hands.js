@@ -14,15 +14,16 @@ const SLEEVE = '#0c8c94';
 // pose. hold is 1 with the back of the hand to the eye and the blade across the
 // view, and 0 with the knife upright and the palm open to the left, for tricks.
 // blade and bite are the angles of a butterfly knife's moving parts, in half
-// turns: blade 1 is folded into the handles. spin swings a knife on its ring and
-// flip turns it over in mid-air, in half turns too. rise lifts it out of the
+// turns: blade 1 is folded into the handles. spin turns a knife about its ring,
+// hook moves that ring onto the index finger and point holds the finger out.
+//// flip turns it over in mid-air, in half turns too. rise lifts it out of the
 // hand and twist turns a floating blade. open loosens the fingers and wave
 // ripples them. x, y and z move the arm, in centimetres, and lift raises it even on
 // a tall screen, where y counts for little. tip, turn and roll
 // bend the wrist, in radians.
-const REST = { hold: 1, blade: 0, bite: 0, spin: 0, flip: 0, rise: 0, twist: 0, open: 0, wave: 0, lift: 0, x: 0, y: 0, z: 0, tip: 0, turn: 0, roll: 0 };
+const REST = { hold: 1, blade: 0, bite: 0, spin: 0, hook: 0, point: 0, flip: 0, rise: 0, twist: 0, open: 0, wave: 0, lift: 0, x: 0, y: 0, z: 0, tip: 0, turn: 0, roll: 0 };
 const ANGLES = ['blade', 'bite', 'spin', 'flip', 'twist'];
-const PARTS = [...ANGLES, 'rise'];
+const PARTS = [...ANGLES, 'rise', 'hook'];
 const clip = (keys) => ({ keys: keys.map(([t, pose]) => [t, { ...REST, ...pose }]) });
 
 // Everything that swings keeps to the left, where the open fingers are behind
@@ -37,11 +38,12 @@ const DRAWS = {
     [1.3, {}],
   ]),
   swing: clip([
-    [0, { hold: 0, spin: 1, open: 1, x: 4, y: -18, roll: -0.5 }],
-    [0.35, { hold: 0, spin: 1, open: 1, x: -1, y: 0, z: 1 }],
-    [0.75, { hold: 0, open: 1, x: -1, y: 1, z: 1, roll: 0.1 }],
-    [0.95, { hold: 0.3, open: 0.1 }],
-    [1.25, {}],
+    [0, { hook: 1, point: 1, x: 3, y: -18, roll: -0.4 }],
+    [0.3, { hook: 1, point: 1, spin: 1, x: -0.5, y: 1 }],
+    [0.8, { hook: 1, point: 1, spin: 4, y: 1 }],
+    [0.95, { hook: 1, point: 1, open: 1, spin: 4 }],
+    [1.25, { open: 1, spin: 4 }],
+    [1.45, { spin: 4 }],
   ]),
   plain: clip([
     [0, { x: 5, y: -17, tip: 0.6, roll: -0.8 }],
@@ -76,17 +78,19 @@ const FLOURISHES = {
     [3.15, { ...UP, roll: 0 }],
     ...show(3.55),
   ]),
-  // Swings on the finger through its ring: down, back up, and once more.
+  // Slips its ring over the index finger, spins three times round it, and back.
   swing: flourish([
     [0, {}],
-    [0.5, { ...UP, lift: 2 }],
-    [0.7, { ...UP, lift: 5, open: 1 }],
-    [1.2, { ...UP, lift: 5, open: 1, spin: 1, roll: -0.12 }],
-    [1.7, { ...UP, lift: 5, open: 1, roll: 0.1 }],
-    [2.2, { ...UP, lift: 5, open: 1, spin: 1, roll: -0.12 }],
-    [2.7, { ...UP, lift: 5, open: 1, roll: 0.05 }],
-    [2.95, { ...UP, lift: 2 }],
-    ...show(3.35),
+    [0.25, { open: 1, lift: 2 }],
+    [0.65, { open: 1, point: 1, hook: 1, lift: 4 }],
+    [0.85, { point: 1, hook: 1, lift: 4, spin: 0.35 }],
+    [1.35, { point: 1, hook: 1, lift: 4, spin: 2 }],
+    [1.85, { point: 1, hook: 1, lift: 4, spin: 4 }],
+    [2.5, { point: 1, hook: 1, lift: 4, spin: 6 }],
+    [2.7, { open: 1, point: 1, hook: 1, lift: 4, spin: 6 }],
+    [3.1, { open: 1, lift: 2, spin: 6 }],
+    [3.3, { spin: 6 }],
+    ...show(3.8).map(([t, pose]) => [t, { ...pose, spin: 6 }]),
   ]),
   // Thrown up out of the hand, over once, and caught.
   toss: flourish([
@@ -130,6 +134,15 @@ const RELAXED = [
   [0.16, 0.4, 0.26, -0.1],
   [-0.05, 0.12, 0.25, 0],
 ];
+const RING = new THREE.Vector3();
+// From the hand's own axes (fingers up, palm to the eye) to how it holds a knife.
+const FRAME = new THREE.Matrix4()
+  .makeRotationX(SLANT)
+  .multiply(new THREE.Matrix4().makeBasis(v(0, 1, 0), v(0, 0, -1), v(-1, 0, 0)))
+  .multiply(new THREE.Matrix4().makeTranslation(...HELD.map((c) => -c)));
+// Where a ring goes on the index finger, and a point past its tip on the way there.
+const ON_INDEX = v(3.25, 4.7, 0).applyMatrix4(FRAME);
+const OFF_TIP = v(4.4, 12, 8).applyMatrix4(FRAME);
 const STAND = 4.6; // height in the hand where the blade meets the handle
 const TILT = [-0.55, 0.25, 0.42]; // how the whole right arm leans
 // Turns the upright hold into the resting one: blade up and to the left,
@@ -144,6 +157,7 @@ const ACROSS = (() => {
 const ARM_ACROSS = v(0.4, -0.66, 0.64).normalize().applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...TILT)).invert());
 const RESTING = { tall: v(-4.5, -1.2, 0), wide: v(-2, -1, 0) };
 const BEND = new THREE.Quaternion();
+const STRAIGHT = new THREE.Quaternion();
 const EULER = new THREE.Euler();
 
 const CHANCE = 0.12; // of a flourish at each take-off, which fills about a fifth of a run
@@ -316,10 +330,7 @@ export class Hands {
     const g = new THREE.Group();
     // Fingers go away from the eye, the palm faces left, and the wrist sits
     // lower than the knuckles, so the handles cross the palm at a slant.
-    const frame = new THREE.Matrix4()
-      .makeRotationX(SLANT)
-      .multiply(new THREE.Matrix4().makeBasis(v(0, 1, 0), v(0, 0, -1), v(-1, 0, 0)))
-      .multiply(new THREE.Matrix4().makeTranslation(...HELD.map((c) => -c)));
+    const frame = FRAME;
     const place = (o) => {
       frame.decompose(o.position, o.quaternion, o.scale);
       return o;
@@ -401,11 +412,13 @@ export class Hands {
   /** Moves the knife and its parts to match a pose. */
   moveKnife(p) {
     const { group, pivot, flips, bite, floats } = this.knife;
-    const turn = p.spin * Math.PI;
-    const [x, y] = pivot;
-    // Turned about its ring, which stays where it is in the hand.
-    group.rotation.z = turn + p.flip * Math.PI;
-    group.position.set(x - Math.cos(turn) * x + Math.sin(turn) * y, STAND + y - Math.sin(turn) * x - Math.cos(turn) * y + (floats ? 0 : p.rise), 0);
+    // Turned about its ring, which is in the hand or slides over the fingertip.
+    group.rotation.set(SLANT * p.hook, 0, (p.spin + p.flip) * Math.PI);
+    const centre = p.flip ? [0, 0] : pivot;
+    const u = p.hook;
+    const [a, b, c] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
+    RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0).multiplyScalar(a).addScaledVector(OFF_TIP, b).addScaledVector(ON_INDEX, c);
+    group.position.copy(RING).sub(v(...centre, 0).applyEuler(group.rotation));
     if (flips) flips.rotation.z = p.blade * Math.PI;
     if (bite) bite.rotation.z = p.bite * Math.PI;
     if (floats) {
@@ -512,6 +525,8 @@ export class Hands {
     this.moveKnife(p);
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
     this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + ripple(i)))));
+    // The index finger alone can point.
+    if (p.point > 0) this.fingers[0].forEach((bone, k) => bone.quaternion.slerp(k ? STRAIGHT : BEND.copy(bone.userData.rest), p.point));
     // The free hand is never quite still, and spreads as the player falls.
     this.bendLeft();
   }

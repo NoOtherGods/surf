@@ -367,7 +367,7 @@ function showLocker(open) {
   stopCase?.();
   stopCase = null;
   if (!open) return;
-  $('odds').textContent = `Every level you finish gives a case. ${TIERS.map((t) => `${t.name} ${t.odds}%`).join(', ')}. No repeats.`;
+  $('odds').textContent = 'Every level you finish gives a case. No repeats.';
   fillLocker();
 }
 

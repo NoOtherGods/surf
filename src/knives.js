@@ -173,16 +173,44 @@ const MAKE = {
   },
 
   karambit(g, p) {
-    // A claw: the back is an arc, and the edge a tighter curve to the same point.
-    const claw = (t) => ({
-      spine: [0.95 - 7.4 * (1 - Math.cos(t * 1.62)), 0.1 + 7.6 * Math.sin(t * 1.62)],
-      edge: bezier([[-0.85, 0.1], [-0.95, 3.1], [-3.2, 5.6], [0.95 - 7.4 * (1 - Math.cos(1.62)), 0.1 + 7.6 * Math.sin(1.62)]], t),
+    // Traced along the handle: x and y on a side view, blade to the right and
+    // back on top, turned so that the handle stands upright.
+    const at = ([x, y], fat = 1) => {
+      const [a, b] = [x - 440, 88 - y];
+      const across = (0.923 * b - 0.386 * a) * 0.0275;
+      return [across * fat, (0.923 * a + 0.386 * b) * 0.0275];
+    };
+    const along = (points) => {
+      const path = new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...at(q), 0)), false, 'centripetal');
+      return (t) => path.getPoint(t).toArray().slice(0, 2);
+    };
+    const back = along([[446, 14], [560, 26], [660, 68], [738, 142], [778, 208], [792, 256]]);
+    const belly = along([[430, 162], [500, 140], [565, 130], [650, 146], [728, 192], [792, 256]]);
+    const edge = solid(blade((t) => {
+      const grow = mix(1.1, 1.5, t ** 0.7);
+      return { spine: back(t).map((c) => c * grow), edge: belly(t).map((c) => c * grow) };
+    }, { rows: 90, thick: 0.3, bevel: 0.62, swedge: 0.27, clip: 0.06, ground: 0.03, point: 0.4 }), p.steel);
+    const slim = (points, fat) => points.map((q) => at(q, fat));
+    // Three scoops for the fingers underneath, and a dip for the thumb on top.
+    const grip = [[466, 12], [428, 6], [396, 36], [345, 40], [300, 30], [215, 58], [130, 98], [92, 128], [80, 168], [120, 176], [156, 214], [168, 198], [196, 188], [230, 194], [240, 164], [272, 148], [312, 160], [324, 130], [360, 116], [398, 132], [418, 178], [446, 168]];
+    const body = outline(slim(grip, 0.86), 0.5);
+    g.add(edge, solid([slab(body, 0.62, 0, 0.17)], p.dark));
+    // The steel runs through the handle and out into the ring and its spur.
+    const tang = outline(slim([[470, 6], [426, 0], [394, 30], [345, 33], [298, 23], [212, 51], [124, 91], [48, 150], [34, 186], [22, 226], [4, 270], [44, 284], [84, 304], [130, 294], [160, 258], [166, 214], [240, 150], [330, 110], [420, 150]], 0.86), 0.7);
+    const middle = at([94, 234], 0.86);
+    const hole = new THREE.Path();
+    hole.absellipse(...middle, 1.34, 1.34, 0, Math.PI * 2);
+    tang.holes.push(hole);
+    const notches = [0, 1, 2, 3, 4].map((i) => {
+      const [x, y] = at([118 - i * 15, 96 + i * 12], 0.86);
+      return new THREE.CylinderGeometry(0.16, 0.16, 0.66, 10).rotateX(Math.PI / 2).translate(x, y, 0);
     });
-    const edge = solid(blade(claw, { thick: 0.2, bevel: 0.5, clip: 0.3, ground: 0.03 }), p.steel);
-    const scale = outline([[-0.95, 0.45], [0.98, 0.45], [1.05, -2], [0.8, -4.4], [0.85, -6.9], [-0.55, -7], [-0.95, -5.6], [-0.6, -4.3], [-1, -3], [-0.65, -1.6]], 0.55);
-    g.add(edge, solid([slab(scale, 0.26, 0.33, 0.09), slab(scale, 0.26, -0.33, 0.09)], p.dark));
-    g.add(solid([slab(scale, 0.4, 0, 0.03), ring(0.15, -8.3, 1.22, 0.36).scale(1, 1, 1), ...screw(-0.9, 0.46), ...screw(-5.9, 0.46)], p.grip));
-    return { edges: [edge], pivot: [0.15, -8.3], trick: 'swing' };
+    const pads = [1, -1].flatMap((side) => [[352, 146, 30], [268, 172, 26], [200, 208, 22]].map(([x, y, w]) => {
+      const [a, b] = at([x, y - 22], 0.86);
+      return new THREE.SphereGeometry(1, 18, 10).scale(w * 0.021, w * 0.027, 0.09).rotateZ(0.5).translate(a, b, side * 0.47);
+    }));
+    g.add(solid([slab(tang, 0.3, 0, 0.1), new THREE.TorusGeometry(1.45, 0.2, 10, 36).translate(...middle, 0), ...notches, ...pads, ...[1, -1].map((side) => new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14).rotateX(Math.PI / 2).translate(...at([420, 60], 0.86), side * 0.49))], p.grip));
+    return { edges: [edge], pivot: middle, trick: 'swing', sized: true };
   },
 
   bayonet(g, p) {
@@ -275,7 +303,7 @@ const MAKE = {
     const edge = solid(blade(upright(-0.3, long, (y) => mix(0.62, 0, taper(y)), (y) => mix(bits(y), 0, taper(y))), { rows: 238, thick: 0.24, bevel: 0.14, swedge: 0.1, ground: 0.12, clip: 0.1, point: 0.85 }), p.steel);
     g.add(edge, solid([band(-3.4, 0.8, 0.44, 6.6)], p.dark), solid([band(-1.6, 0.86, 0.48, 0.18), band(-2.9, 0.86, 0.48, 0.18), band(-4.2, 0.86, 0.48, 0.18), band(-5.5, 0.86, 0.48, 0.18)], p.glow));
     g.add(solid([band(0, 1.2, 0.56, 0.5), band(0.5, 0.95, 0.48, 0.3), ring(0, -8.3, 1.25, 0.32), ring(-1.35, -9.9, 0.62, 0.24), ring(1.35, -9.9, 0.62, 0.24), ring(0, -10.6, 0.62, 0.24)], p.grip));
-    return { edges: [edge], pivot: [0, -8.3], trick: 'swing' };
+    return { edges: [edge], pivot: [0, -9.2], trick: 'swing' };
   },
 
   // Original: shards of light that hang in the air above the handle.
