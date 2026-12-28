@@ -4,3 +4,4 @@ dist/
 *.bin
 *.bin.gz
 !src/looks/hand.bin
+src/music/

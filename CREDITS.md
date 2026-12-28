@@ -59,3 +59,6 @@ The hand in `src/looks/hand.bin` is reworked from the generic hand model of
 Photo textures and skies in `src/looks/tex/` are from Poly Haven (polyhaven.com), CC0:
 marble_cliff_01, aerial_rocks_02, aerial_grass_rock, large_sandstone_blocks_01,
 concrete_wall_008, kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky.
+
+The music (After hours, Undertow, Low tide, Slow orbit) was made for this game with ACE-Step 1.5
+(github.com/ace-step/ACE-Step-1.5, MIT license), a model that generates music; see `scripts/music.py`.
