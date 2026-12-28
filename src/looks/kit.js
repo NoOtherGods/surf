@@ -52,10 +52,11 @@ export const air = {
   uTime: { value: 0 },
   uBeat: { value: 0 },
   uRush: { value: 0 }, // 0 to 1 with speed
+  uLine: { value: 0 }, // 1 where a line is painted along the ramps, to aim for
 };
 
 export const AIR = `
-uniform vec3 uSun,uNear,uFar,uMist;uniform float uDens,uTime,uBeat,uRush;uniform vec4 uFloor;
+uniform vec3 uSun,uNear,uFar,uMist;uniform float uDens,uTime,uBeat,uRush,uLine;uniform vec4 uFloor;
 vec3 airAt(vec3 d){float s=max(0.,dot(d,uSun));return mix(uFar,uNear,.85*pow(s,5.)+.15*s);}
 vec3 inAir(vec3 c,vec3 w){
   vec3 d=w-cameraPosition;float l=length(d);d/=l;
@@ -342,13 +343,18 @@ export function paintedRamps(look, seams = 512, over = {}) {
         float e=max(1.-smoothstep(.07,.07+fwidth(vR.y),vR.y),smoothstep(.93-fwidth(vR.y),.93,vR.y));c=mix(c,kE,e);light+=kE*kG*e*.8;
       }else{
         c=mix(kF,kF2,smoothstep(0.,1.,vR.y));
-        c=mix(c,kS,kSeam*lineAt((fract(vR.x/${seams.toFixed(1)}+.5)-.5)*${seams.toFixed(1)},4.));
+        // Panels, each with a tone of its own, laid like bricks.
+        float row=floor(vR.y*3.),px=vR.x/${seams.toFixed(1)}+.5*mod(row,2.),tone=hash1(vec2(floor(px),row+1.));
+        c*=mix(.93+.14*tone,1.,smoothstep(.12,.5,fwidth(px)));
+        c=mix(c,kS,kSeam*lineAt((fract(px+.5)-.5)*${seams.toFixed(1)},4.));
+        c=mix(c,kS,kSeam*.7*lineAt((fract(vR.y*3.+.5)-.5)*300.,2.5));
         float rail=max(1.-smoothstep(.022,.022+fwidth(vR.y),vR.y),smoothstep(.978-fwidth(vR.y),.978,vR.y));
         if(boost>.5){
           float w=fract((vR.x-uTime*900.)/420.-abs(vR.y-.5)*.9);float p=fwidth((vR.x)/420.)+.01;
           float ch=smoothstep(0.,p,w)*smoothstep(.42+p,.42,w)*smoothstep(.06,.12,vR.y)*smoothstep(.94,.88,vR.y);
           ch=mix(ch,.42,smoothstep(.3,.8,p));c=mix(c,kB,ch*.85);light+=kB*ch*(.25+kG*.5);
         }
+        rail=max(rail,uLine*(1.-smoothstep(.016,.016+fwidth(vR.y),abs(vR.y-.5)))*step(fract(vR.x/480.),.72));
         c=mix(c,kE,rail);light+=kE*kG*rail*(.55+.75*uBeat);
       }
       ${over.body ?? ''}

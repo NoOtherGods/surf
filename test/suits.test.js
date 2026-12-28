@@ -121,7 +121,7 @@ test('maps follow each other by tier, and practice is always open', () => {
     finished.add(l.id);
     assert.equal(nextLevel(l.id, done).id, BIG[i + 1]?.id ?? 'moon-s1');
   }
-  assert.equal(PRACTICE.length, 20);
+  assert.equal(PRACTICE.length, 31);
   assert.ok(PRACTICE.every((l) => MAPS[l.place] && l.about));
   assert.equal(nextLevel(PRACTICE[0].id, done).id, PRACTICE[1].id);
   for (const l of ALL) finished.add(l.id);

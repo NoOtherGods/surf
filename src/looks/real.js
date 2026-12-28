@@ -95,7 +95,7 @@ export const stoneMaterial = ({ assets: a }, name, { scale = 620, moss = 0, gain
 export const rampMaterial = ({ assets: a }, name, look) => {
   const c = (x) => ({ value: new THREE.Color(x) });
   return dress(new THREE.MeshStandardMaterial({ roughness: look.rough ?? 0.75, side: THREE.DoubleSide }), {
-    key: `realramp${name}`,
+    key: `realramp${name}${look.fire ?? 0}${look.slab}`,
     vertex: 'attribute float part;varying vec2 vR;varying float vP;',
     move: 'vR=uv;vP=part;',
     head: `${RAMP_HEAD}${TRI}uniform sampler2D tR,nR;uniform vec3 kF,kE,kS,kB;vec3 bend;float paint;`,
@@ -113,8 +113,10 @@ export const rampMaterial = ({ assets: a }, name, look) => {
       else{
         // streaks where riders pass, joints between the slabs
         float rub=vnoise(vec2(vR.x/2600.,vR.y*46.));c*=.86+.2*rub;
-        float j=lineAt((fract(vR.x/${look.slab.toFixed(1)}+.5)-.5)*${look.slab.toFixed(1)},5.);c*=1.-.6*j;
-        if(hop<.5){float h=lineAt((fract(vR.y*3.)-.5)*350.,3.);c*=1.-.35*h*${look.rows ? '1.' : '0.'};}
+        float row=hop>.5?0.:floor(vR.y*3.),px=vR.x/${look.slab.toFixed(1)}+.5*mod(row,2.),tone=hash1(vec2(floor(px),row+1.));
+        c*=mix(.84+.32*tone,1.,smoothstep(.12,.5,fwidth(px)));
+        float j=lineAt((fract(px+.5)-.5)*${look.slab.toFixed(1)},5.);if(hop<.5)j=max(j,lineAt((fract(vR.y*3.+.5)-.5)*350.,3.5));c*=1.-.6*j;
+        ${look.fire ? `light+=vec3(1.5,.30,.04)*j*${look.fire.toFixed(2)}*(.55+.45*sin(uTime*1.7+floor(px)*2.1));` : ''}
         float wear=smoothstep(.12,.42,fine+.35*vnoise(vR*vec2(.012,30.))-.1);
         float rail=max(1.-smoothstep(.026,.026+fwidth(vR.y),vR.y),smoothstep(.974-fwidth(vR.y),.974,vR.y));
         float band=hop>.5?0.:smoothstep(.05,.05+fwidth(vR.y),vR.y)*(1.-smoothstep(.085,.085+fwidth(vR.y),vR.y));

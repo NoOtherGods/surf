@@ -68,13 +68,14 @@ export class Sound {
     return { filter, gain };
   }
 
-  update(speed, onRamp, playing) {
+  /** gust: how hard the wind blows here, 0 to 1. */
+  update(speed, onRamp, playing, gust = 0) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const s = clamp(speed / 2000);
     const fast = clamp((speed - 1500) / 1500);
     const now = this.ctx.currentTime;
-    this.wind.gain.gain.setTargetAtTime(s * s * 0.3, now, 0.08);
-    this.wind.filter.frequency.setTargetAtTime(250 + s * 1500, now, 0.08);
+    this.wind.gain.gain.setTargetAtTime(s * s * 0.3 + gust * 0.3, now, 0.08);
+    this.wind.filter.frequency.setTargetAtTime(250 + s * 1500 + gust * 500, now, 0.08);
     this.rush.gain.gain.setTargetAtTime(fast * 0.16, now, 0.12);
     this.rush.filter.frequency.setTargetAtTime(2200 + fast * 2600, now, 0.12);
     this.scrape.gain.gain.setTargetAtTime(onRamp ? s * 0.12 : 0, now, 0.03);

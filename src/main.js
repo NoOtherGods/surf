@@ -1,6 +1,6 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
-import { PLACES, PRACTICE, SHORT, SUITS, placeOf } from './suits.js';
+import { PLACES, PRACTICE, SHORT, SUITS, placeOf, sceneOf } from './suits.js';
 import { TIERS as TIER } from './maps.js';
 import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, starsBefore, starsOf } from './campaign.js';
 import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, trailOf, worn } from './unlocks.js';
@@ -9,7 +9,7 @@ import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
 import { Game } from './game.js';
 import { packTrack, unpackTrack } from './ghost.js';
-import { Route } from './route.js';
+import { Route, routeFor } from './route.js';
 import { TICK } from './physics.js';
 import { Input } from './input.js';
 import { Sound } from './sound.js';
@@ -95,8 +95,11 @@ if (crashed) {
   forget('opening');
   Object.assign(prefs, { quality: 'smooth', course: 'sunset' });
 }
-// The worlds of the suits come later, over the network. Until then this stays hidden.
-let map = (!placeOf(prefs.course) && course(prefs.course)) || course('sunset');
+// Sunset needs nothing from the network and little from the phone, drawn plainly.
+let plain = !!crashed;
+const scene = (id) => (plain && id === 'sunset' ? null : sceneOf(id));
+// The worlds come later, over the network. Until then this stays hidden.
+let map = course('sunset');
 // Times are kept per course and per control mode.
 // Some levels have been rebuilt, so their older ghosts no longer fit.
 const bestKey = () => (map.id === 'sunset' ? '' : map.id + (levelOf(map.id) ? `.${layoutOf(map.id)}.` : '.')) + prefs.mode;
@@ -128,8 +131,8 @@ loot.shut += loot.owned.length - kept.length;
 if (kept.length < loot.owned.length) save('loot', Object.assign(loot, { owned: kept }));
 if (prefs.wear.knife && !itemOf(prefs.wear.knife) && !prefs.wear.knife.includes('/')) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
 const sound = new Sound();
-const classic = new View($('view'), map); // draws the tutorial, Sunset, the classics and surf_utopia
-let worlds = null; // draws the levels of the suits, once one has been opened
+const classic = new View($('view'), map); // draws surf_utopia, and Sunset when nothing else will do
+let worlds = null; // draws everything else, once it is here
 let view = classic;
 let hold = false; // while a world goes up there is nothing to draw
 classic.ready().then(wear).catch(() => {}); // without them the simpler gloves stay on
@@ -696,7 +699,7 @@ function practiceShelf() {
 
 function classicShelf() {
   const playable = openLevels(done);
-  return [make('p', '', 'The first 36 levels, in their own look.'), ...WORLDS.map((world, w) => {
+  return [make('p', '', 'The first 36 levels. Short, and soon hard.'), ...WORLDS.map((world, w) => {
     const box = make('div');
     box.dataset.world = world.theme;
     const grid = make('div', 'grid');
@@ -904,6 +907,16 @@ function applyPrefs() {
   save('prefs', prefs);
 }
 
+/** Says what the wind does, the first time anyone flies through it. */
+function windy([x, up, z]) {
+  const kind = up ? 'lift' : 'gust';
+  if (prefs[kind]) return;
+  prefs[kind] = true;
+  save('prefs', prefs);
+  if (up) hint('Rising air holds you up. Fly further than you think.', 'Hot air');
+  else hint('It pushes you sideways the whole way across. Aim off, against it.', 'Crosswind');
+}
+
 /** The guide line: on in the tutorial, elsewhere only when asked for. */
 function showWay() {
   $('guide').checked = view.showGuide = prefs.way ?? map.id === 'tutorial';
@@ -913,6 +926,10 @@ function showWay() {
 let scout = null;
 /** Asks for a line through this level. It takes a moment, so the game goes on meanwhile. */
 function findWay() {
+  if (!placeOf(map.id)) {
+    view.marks.route = new Route(...routeFor(map.id));
+    return;
+  }
   scout ??= new Worker(new URL('./wayworker.js', import.meta.url), { type: 'module' });
   scout.onmessage = ({ data: { id, points } }) => {
     if (id === map.id && view === worlds) view.marks.route = new Route(points, false);
@@ -970,8 +987,8 @@ async function chooseCourse(id, begin = keptRun(id)) {
     splits = begin?.splits ?? [];
     return;
   }
-  const place = placeOf(id);
-  if (levelOf(id)) {
+  const place = scene(id);
+  if (place || levelOf(id)) {
     // A big level takes a moment to build on a phone, so say so first.
     document.body.dataset.loading = place ? 'world' : '';
     if (place) {
@@ -989,6 +1006,7 @@ async function chooseCourse(id, begin = keptRun(id)) {
   } catch (e) {
     console.error(e);
     if (wanted !== id) return;
+    plain = true;
     news = `${placeOf(id)?.name ?? 'That level'} did not load. Check your connection and pick it again.`;
     chooseCourse('sunset');
   }
@@ -1364,7 +1382,8 @@ function frame(now) {
   $('padA').classList.toggle('on', input.keys === -1);
   $('padD').classList.toggle('on', input.keys === 1);
   if (++frames % 4) return; // the rest is readable at 15 Hz
-  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running');
+  sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running', game.wind ? Math.min(1, Math.hypot(...game.wind) / 600) : 0);
+  if (game.wind && !paused) windy(game.wind);
   if (!$('panel').hidden) put('music-status', prefs.style === 'off' || !prefs.loud ? 'No music.' : !sound.tune || sound.tune.loading ? 'Loading the music…' : `Playing: ${sound.tune.title}`);
   put('time', clock(game.time));
   put('speed', Math.round(game.speed));
@@ -1384,7 +1403,7 @@ window.surf = { game, map, input, sound, chooseCourse, get view() { return view;
 save('prefs', prefs); // keeps a new player the same player
 requestAnimationFrame(frame);
 
-if (placeOf(prefs.course) || (prefs.code && canRecord && prefs.course === 'utopia')) chooseCourse(prefs.course);
+if (scene(prefs.course) || (prefs.code && canRecord && prefs.course === 'utopia')) chooseCourse(prefs.course);
 
 const linked = location.hash.match(/^#track-([a-z0-9]+)$/);
 if (linked && canRecord) {

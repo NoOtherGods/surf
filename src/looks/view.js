@@ -8,6 +8,7 @@ import { AutoPitch } from '../camera.js';
 import { HANDS, Markers, landingFor } from '../markers.js';
 import { AIR, Way, air, layRamps, paintedRamps, rgb, v } from './kit.js';
 import { lighten, pickSteps, steppedIn } from './lod.js';
+import { streaks } from './wind.js';
 import { specks } from './worlds.js';
 import { horizon } from './depth.js';
 import { gloveUp } from './hand.js';
@@ -112,6 +113,7 @@ export class View {
     this.leave();
     this.map = map;
     this.marks.route = null;
+    air.uLine.value = map.decks ? 1 : 0;
     this.look = world;
     this.fresh();
     this.way = new Way(map);
@@ -145,6 +147,8 @@ export class View {
 
     lighten(this.world);
     this.stepped = steppedIn(this.world);
+    const wind = streaks(map, this.way, world.wind);
+    if (wind) this.world.add(wind);
 
     // Light for the hands, taken from the same sky.
     const dome = new THREE.Scene();
@@ -186,13 +190,18 @@ export class View {
       this.world.add(mesh);
       return mesh;
     };
-    put(new THREE.BoxGeometry(2600, 50, 700), top, start.p.clone().add(v(0, -25, 350)));
-    put(new THREE.CylinderGeometry(900, 60, 1500, 4, 1).rotateY(Math.PI / 4).scale(1.35, 1, 0.36), stone, start.p.clone().add(v(0, -800, 350)));
-    const { p, yaw } = this.map.gate;
+    // A slab to stand on, and the rock under it.
+    const deck = (p, wide, long, turn, keel) => {
+      put(new THREE.BoxGeometry(wide, 50, long), top, p.clone().add(v(0, -25, 0)), turn);
+      put(new THREE.CylinderGeometry(900, 60, 1500, 4, 1).rotateY(Math.PI / 4).scale(wide / 1930, keel, long / 1930), stone, p.clone().add(v(0, -50 - 750 * keel, 0)), turn);
+    };
+    if (this.map.decks) for (const d of this.map.decks) deck(v(...d.p), d.wide, d.long, d.yaw, d.wide / 2600);
+    else deck(start.p.clone().add(v(0, 0, 350)), 2600, 700, 0, 1);
+    const { p, yaw, size = 1 } = this.map.gate;
     const at = v(...p);
     const glow = new THREE.MeshBasicMaterial({ color: world.gate });
-    put(new THREE.TorusGeometry(1500, 42, 16, 96), glow, at, yaw).castShadow = false;
-    const sheet = put(new THREE.CircleGeometry(1470, 64), new THREE.ShaderMaterial({
+    put(new THREE.TorusGeometry(1500, 42, 16, 96).scale(size, size, size), glow, at, yaw).castShadow = false;
+    const sheet = put(new THREE.CircleGeometry(1470, 64).scale(size, size, size), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...air, c: { value: rgb(world.gate) } },
       vertexShader: 'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: 'uniform vec3 c;uniform float uTime;varying vec2 q;void main(){float r=length(q);float w=.5+.5*sin(r*26.+uTime*3.);gl_FragColor=vec4(mix(c,vec3(1.),.35),(.08+.5*pow(r,5.))+.12*w*r);}',

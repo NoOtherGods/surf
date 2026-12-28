@@ -402,7 +402,7 @@ const ember = {
   sky: { high: '#3a1a4a', mid: '#c2453f', sunSize: 0, sun: '#ffd9a0', stars: 0.5, bands: '#ff9a5a' },
   sunAt: [-0.42, 0.3, -0.86], sunColour: '#ffc98a', sunLight: 2.7, hemi: ['#ff9a8a', '#6a2350', 1.35],
   near: '#ffbe6e', far: '#d8584a', mist: '#ff9a58', dens: 0.000042, floor: [-2600, 1300],
-  ramp: { face: '#3b1c46', face2: '#5a2b58', edge: '#ffc46a', keel: '#2a1236', seam: '#ff8a5a', boost: '#ffc46a', hop: '#3b1c46', hop2: '#6a3260', glow: 0.75, seamAmount: 0.4 },
+  ramp: { face: '#8a3d6e', face2: '#b8587a', edge: '#ffd07a', keel: '#4a1f4e', seam: '#ff9a62', boost: '#ffd07a', hop: '#6a3064', hop2: '#a04c78', glow: 0.75, seamAmount: 0.45, self: 0.12 },
   specks: { count: 260, size: 5, colour: '#ffb24a', wind: [120, 170, 60], glow: 1 },
   gate: '#ffc46a', theme: 'ember',
   horizon: [

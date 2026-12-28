@@ -17,8 +17,7 @@ export const SUITS = [
   { key: 'minimal', name: 'Minimal', about: 'Clean shapes, strong colour', places: [
     { key: 'arc', tier: 1, name: 'Arcadia', look: 'arcadia', css: ['#bfe3e6', '#ff7a5c'] },
     { key: 'neo', tier: 2, name: 'Nightline', look: 'nightline', css: ['#2a1f63', '#ff6fc4'] },
-    { key: 'emb', tier: 4, name: 'Ember', look: 'ember', css: ['#c2453a', '#ffb45a'], hard: [0.15, 0.95],
-      words: ['Tinder', 'Red dust', 'Switchback', 'Mesa', 'Rim road', 'Rattler', 'Coal seam', 'Blister', 'Firebreak', 'Dust devil', 'Scorch', 'Kiln', 'Split moon', 'Burn out'], long: ['Badlands', 'Hundred degrees'] },
+    { key: 'emb', tier: 4, name: 'Ember', look: 'ember', css: ['#c2453a', '#ffb45a'] },
     { key: 'roc', tier: 3, name: 'Rocket Coast', look: 'rockets', css: ['#46a7ad', '#ffb21f'] },
   ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [
@@ -30,12 +29,9 @@ export const SUITS = [
   ] },
   { key: 'realistic', name: 'Realistic', about: 'Real rock, real sea, real sky', places: [
     { key: 'sal', tier: 2, name: 'Saltwind', look: 'saltwind', css: ['#3f83b5', '#e9e2d0'] },
-    { key: 'old', tier: 5, name: 'Old Arcadia', look: 'ruins', css: ['#6b6a86', '#e8b56a'], hard: [0.12, 0.95],
-      words: ['Warm stone', 'Aqueduct', 'Cistern', 'Watchtower', 'Fallen column', 'Goat path', 'Vesper', 'Bell tower', 'Sundial', 'Crypt', 'Parapet', 'Buttress', 'Sack of the city', 'Last stand'], long: ['Pilgrimage', 'Empire road'] },
-    { key: 'vol', tier: 5, name: 'Volcano Night', look: 'volcano', css: ['#1d1c26', '#ff5a1c'], hard: [0.15, 0.95],
-      words: ['Tremor', 'Base camp', 'Black sand', 'Obsidian', 'Lava tube', 'Seismograph', 'Crater rim', 'Heat haze', 'Cinder cone', 'Lightning rod', 'Pumice', 'Fault line', 'Eruption', 'Ground zero'], long: ['Ring of fire', 'Night shift at the crater'] },
-    { key: 'sto', tier: 4, name: 'Storm Plains', look: 'storm', css: ['#3c4c54', '#d9a441'], hard: [0.12, 0.95],
-      words: ['Wind chime', 'Wheat', 'Gust front', 'Crossroads', 'Open range', 'Hail', 'Barn dance', 'Weather vane', 'Siren', 'Supercell', 'Power lines', 'Funnel', 'Debris', 'Eye of the storm'], long: ['Storm chasers', 'Tornado alley'] },
+    { key: 'old', tier: 5, name: 'Old Arcadia', look: 'ruins', css: ['#6b6a86', '#e8b56a'] },
+    { key: 'vol', tier: 5, name: 'Volcano Night', look: 'volcano', css: ['#1d1c26', '#ff5a1c'] },
+    { key: 'sto', tier: 4, name: 'Storm Plains', look: 'storm', css: ['#3c4c54', '#d9a441'] },
   ] },
 ];
 
@@ -60,7 +56,9 @@ export function levelsOf(place) {
 const SKILLS = {
   'sky-s0': 'Curves', 'arc-s3': 'Twin ridges', 'sal-s1': 'Zigzag', 'neo-s0': 'Boosts', 'neo-s2': 'Forks', 'arc-s7': 'Half circles', 'fes-s2': 'Tunnels',
   'arc-s4': 'Walls', 'sky-s4': 'Blocks', 'arc-s6': 'Steps', 'sal-s2': 'Long flights', 'sky-s8': 'Spirals', 'sal-s6': 'Needles', 'fes-s8': 'Wall to curve',
-  'sal-s8': 'Bends in the air', 'fes-s10': 'Hop and step', 'neo-s8': 'Slingshots', 'neo-s10': 'Blocks round a corner', 'neo-s7': 'Moving ramps', 'fes-s12': 'Left, right, moving',
+  'emb-s2': 'Big drops', 'sto-w0': 'Crosswind', 'emb-w0': 'Rising air', 'old-s7': 'Forks after curves', 'sal-s8': 'Bends in the air', 'emb-s7': 'Drop and climb', 'fes-s10': 'Hop and step',
+  'neo-s8': 'Slingshots', 'vol-w0': 'Thermals', 'neo-s10': 'Blocks round a corner', 'emb-s9': 'Needles and curves', 'neo-s7': 'Moving ramps', 'old-s11': 'Staircase', 'emb-s10': 'Drops onto walls',
+  'sto-s12': 'No rest', 'fes-s12': 'Left, right, moving', 'old-s12': 'Crossfire',
 };
 export const PRACTICE = Object.entries(SKILLS).map(([id, name], i) => {
   const [place, slot] = id.split('-');
@@ -71,3 +69,8 @@ export const PRACTICE = Object.entries(SKILLS).map(([id, name], i) => {
 export const SUIT_LEVELS = [...PLACES.flatMap(levelsOf), ...PRACTICE];
 addLevels(SUIT_LEVELS);
 export const placeOf = (id) => PLACES.find((p) => p.key === levelOf(id)?.place);
+
+// Courses from before there were worlds are drawn in one of them all the same.
+const FIRST = { tutorial: 'arcadia', sunset: 'isles' };
+/** The world that a course is drawn in. */
+export const sceneOf = (id) => placeOf(id) ?? PLACES.find((p) => p.look === (levelOf(id)?.theme ?? FIRST[id]));

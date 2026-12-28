@@ -40,11 +40,11 @@ export const WORLDS = [
     ],
   },
   {
-    name: 'Arcadia', key: 'w1', theme: 'arcadia', about: 'Great halls at sunset. Walls to ride and bends in the air.',
+    name: 'Arcadia', key: 'w1', theme: 'arcadia', about: 'White arches over a sea of mist. Walls to ride and bends in the air.',
     levels: [
       ['First light', 0.6, 'P N [ N ] V <60 N ] N [ >60 [ ] N N', 'These walls have one side only. Cross over in the air.'],
       ['Colonnade', 0.8, 'P lN rN <60 lN rN H3 lN V >60 rN lW rN <90 lN rN N'],
-      ['Side door', 0.76, 'P N N<20 N>20 >70 V N>25 [ <110 N<25 N>25 ] >60 V N<25 N', 'The hall bends between ramps. Turn as you fly.'],
+      ['Side door', 0.76, 'P N N<20 N>20 >70 V N>25 [ <110 N<25 N>25 ] >60 V N<25 N', 'The way bends between ramps. Turn as you fly.'],
       ['Two minds', 0.62, 'P T lF rN <60 T [ ] F >90 lT rF H4 lN T<20 N N'],
       ['Long gallery', 0.5, 'P [ ] [ ] <90 V ] H4<40 [ ] >90 [ ] [ N <90 ] [ N N'],
       ['The steps', 0.88, 'P N S hS S <80 S hS lS rS >80 S hS W lS hS rS N N', 'Some steps are higher up. Climb before you leave.'],
@@ -54,9 +54,9 @@ export const WORLDS = [
     ],
   },
   {
-    name: 'Saltwind', key: 'w2', theme: 'saltwind', about: 'No walls, only sea. Narrow ridges and long flights.',
+    name: 'Saltwind', key: 'w2', theme: 'saltwind', about: 'Cliffs and open sea. Narrow ridges and long flights.',
     levels: [
-      ['Open water', 0.76, 'P N lW rN <90 lN rW N >90 lW rW lN fN <60 rN lW N N', 'No walls out here. Stay on the ramps.'],
+      ['Open water', 0.76, 'P N lW rN <90 lN rW N >90 lW rW lN fN <60 rN lW N N', 'Only sea below. Stay on the ramps.'],
       ['Gull road', 0.9, 'P >60 <60 N fN >60 <60 [ fN H4<50 >60 <60 ] fW N N', 'Long flights now. Leave high and fast.'],
       ['Breakers', 0.9, 'P L hS lS M >90 H5 hS rM lS hS fN T mH4 S M N N'],
       ['The bay', 0.82, 'P lW <200 [ ] V rM fN >120 lW rW [ fN N'],
@@ -250,6 +250,6 @@ export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
   // Checkpoints: where each part starts, and the ramp it starts with.
   if (level.marks) map.marks = level.marks.map((at, i) => at && markAt(at, map.steps.indexOf(level.acts[i].from)));
-  if (level.place) map.underground = (pos) => pos[1] < lowNear(map, pos) - 3400;
+  map.underground = (pos) => pos[1] < lowNear(map, pos) - 3400;
   return map;
 }

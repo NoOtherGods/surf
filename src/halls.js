@@ -1,6 +1,6 @@
 // Builds a course from a list of pieces swept along one path: ridge ramps to
-// ride on either side, banked curves, split paths, boosts and drops, inside
-// halls or under open sky. src/levels.js has the lists.
+// ride on either side, banked curves, split paths, boosts and drops, under
+// open sky. src/levels.js has the lists and src/looks draws them.
 import { TICK, add, dot, forwardOf, rightOf, makeBrush, hullOffset, normalize, cross } from './physics.js';
 import { BrushTree } from './bsp.js';
 
@@ -8,7 +8,8 @@ const rad = (d) => (d * Math.PI) / 180;
 
 // ridge: a long roof shape, ridden on either side. lanes: ridges side by side.
 // curve: a banked wall on the outside of a turn, positive to the left.
-// gap: open air between them. wind: how hard the air there pushes to the right and up. tilt: downhill slope in degrees, start to end.
+// gap: open air between them. wind: how hard the air there pushes to the right and
+// up. tilt: downhill slope in degrees, start to end.
 // slab: one bank to ride, on the left (side -1) or the right (1). off: how far a
 // ramp is to the right of the path. A gap with a turn bends the way across it.
 // valley: two banks facing each other, under arches. taper: how much of a ridge
@@ -18,9 +19,9 @@ const rad = (d) => (d * Math.PI) / 180;
 // down, sways }: where along the piece, how far to the right, half its width and
 // how far below the start. fall is how much the path itself sinks. slope: how steep a curve's bank is. boost: a ridge that speeds riders up to this.
 const SLOPE = 52; // degrees, of every ramp face
-const HALL = 1650; // half the width of a hall
+const HALL = 1650; // half the width of the ledge and the gate
 const FLOOR = 1250; // below the path
-const ROOF = 1500; // above it
+const ROOF = 1500; // the gate reaches this far above it
 const NOSE = 1500; // how long a ridge takes to reach full size
 const BLOCK = 110; // how thick a block is
 const DIP = 380; // how far the front of a curve, a tunnel or a slab dips
@@ -32,32 +33,6 @@ export function dipOf({ type, len, turn, radius }, along) {
   const reach = Math.min(2200, whole * 0.6);
   return DIP * (reach / 2200) ** 2 * Math.max(0, 1 - along / reach) ** 2;
 }
-
-/**
- * Looks. walls: 'hall' has walls, floor and beams, 'canyon' low walls and a
- * floor, 'open' nothing but the ramps over the sea.
- */
-export const THEMES = {
-  arcadia: {
-    walls: 'hall', stone: [196, 176, 200], deep: [88, 74, 118], panel: [36, 140, 150], trim: [226, 84, 78], ramp: [250, 226, 196],
-    glass: [170, 230, 230], glow: [255, 214, 90], lift: [0.24, 0.14, 0.12], hop: [[24, 122, 132], [255, 224, 110], [18, 92, 108]],
-  },
-  saltwind: {
-    walls: 'open', stone: [236, 240, 244], deep: [60, 110, 150], panel: [240, 190, 90], trim: [240, 120, 90], ramp: [244, 248, 250],
-    glass: [200, 240, 250], glow: [255, 200, 70], lift: [0.26, 0.26, 0.24], hop: [[232, 92, 70], [255, 246, 226], [196, 66, 58]],
-    sky: { low: '#d8f0f2', mid: '#7cc6e8', high: '#2a78c0', glow: '#fff6d8', sun: '#fffdf0', at: [-0.35, 0.42, -0.84] },
-  },
-  nightline: {
-    walls: 'hall', stone: [58, 54, 96], deep: [26, 22, 54], panel: [44, 40, 92], trim: [255, 60, 170], ramp: [120, 110, 190],
-    glass: [90, 220, 255], glow: [60, 240, 255], lift: [0.1, 0.08, 0.2], bright: true, hop: [[150, 30, 112], [255, 120, 210], [104, 20, 92]],
-    sky: { low: '#3b2470', mid: '#1b1548', high: '#070a24', glow: '#7a4cc0', sun: '#f4f0ff', at: [0.3, 0.34, -0.89] },
-  },
-  ember: {
-    walls: 'canyon', stone: [120, 66, 58], deep: [58, 28, 34], panel: [150, 78, 52], trim: [255, 150, 50], ramp: [226, 168, 130],
-    glass: [255, 180, 110], glow: [255, 230, 120], lift: [0.26, 0.12, 0.04], hop: [[34, 74, 92], [120, 240, 230], [24, 54, 72]],
-    sky: { low: '#e8743a', mid: '#8a2c34', high: '#2a1026', glow: '#ffb45a', sun: '#ffe6b0', at: [0.1, 0.1, -0.99] },
-  },
-};
 
 /** Points along the course, with the direction there and the piece it is in. */
 function layPath(pieces) {
@@ -103,56 +78,11 @@ function loft(a, b, extra) {
   return makeBrush(verts, faces, extra);
 }
 
-/** Collects coloured triangles into chunks that can be culled. */
-class Builder {
-  chunks = new Map();
-
-  add(key, kind, corners, colour, outward) {
-    const id = `${key} ${kind}`;
-    if (!this.chunks.has(id)) this.chunks.set(id, { kind, p: [], c: [], n: [], i: [] });
-    const chunk = this.chunks.get(id);
-    for (let k = 1; k < corners.length - 1; k++) {
-      const tri = [corners[0], corners[k], corners[k + 1]];
-      let n = cross(add(tri[1], tri[0], -1), add(tri[2], tri[0], -1));
-      if (Math.hypot(...n) < 1) continue;
-      n = normalize(n);
-      if (dot(n, outward) < 0) {
-        n = n.map((c) => -c);
-        tri.reverse();
-      }
-      // Low sun from ahead and to the left, and light from the sky.
-      const light = this.bright && Math.max(...colour) > 230 ? 1 : 0.58 + 0.26 * Math.max(0, n[1]) + 0.3 * Math.max(0, dot(n, [-0.52, 0.45, -0.72]));
-      for (const v of tri) {
-        chunk.i.push(chunk.p.length / 3);
-        chunk.p.push(...v);
-        chunk.n.push(...n.map((c) => Math.round(c * 127)));
-        chunk.c.push(...colour.map((c) => Math.min(255, Math.round(c * light))));
-      }
-    }
-  }
-
-  meshes() {
-    return [...this.chunks.values()].map(({ kind, p, c, n, i }) => ({
-      kind,
-      position: new Float32Array(p),
-      colour: new Uint8Array(c),
-      normal: new Int8Array(n),
-      index: new Uint32Array(i),
-    }));
-  }
-}
-
-export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 }) {
-  const look = THEMES[theme];
-  const { stone: STONE, deep: DEEP, panel: TEAL, trim: CORAL, ramp: RAMP, glass: GLASS } = look;
-  const canyon = look.walls === 'canyon';
-  const wallTop = canyon ? 520 : ROOF;
+export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   const path = layPath(pieces);
   const pushes = [];
   const brushes = [];
   const shapes = []; // every stretch of ramp and block as it was meant, for other ways to draw them
-  const out = new Builder();
-  out.bright = look.bright; // trims and boosts shine in the dark
   /** A point beside the path: right and up from it. */
   const at = (s, right, up) => add(add(s.p, rightOf(s.yaw), right), [0, 1, 0], up);
   const collide = (a, b) => {
@@ -167,17 +97,6 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   };
   let mover = null; // the moving ramp being built, if any
   const movers = [];
-  const solid = (a, b, key, colour, kind = 0) => {
-    const brush = collide(a, b);
-    if (colour) show(brush, key, colour, kind);
-  };
-  const show = (brush, key, colour, kind = 0) => {
-    const centre = brush.verts.reduce((s, v) => add(s, v, 1 / brush.verts.length), [0, 0, 0]);
-    for (const f of brush.faces) {
-      const v = f.map((i) => brush.verts[i]);
-      out.add(key, kind, v, colour, add(v[0], centre, -1));
-    }
-  };
 
   // A ramp is many short solids. A rider pressed against one would catch the
   // exposed end of the next, so neighbours overlap: a piece reaches back into
@@ -185,15 +104,10 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   const REACH = 80;
   let here = {}; // the stretch being built
   const runs = new Map(); // lane: the outlines of a ramp so far
-  const ramp = (lane, a, b, key, colour = RAMP) => {
+  const ramp = (lane, a, b) => {
     if (!runs.has(lane)) runs.set(lane, []);
     runs.get(lane).push([a, b]);
     shapes.push({ ...here, lane, a, b, mover });
-    const centre = [...a, ...b].reduce((s, v) => add(s, v, 1 / (a.length * 2)), [0, 0, 0]);
-    for (const f of loft(a, b).faces) {
-      const v = f.map((i) => [...a, ...b][i]);
-      (mover?.out ?? out).add(key, 0, v, colour, add(v[0], centre, -1));
-    }
   };
   const stretch = (from, to, by) => from.map((v, i) => {
     const d = add(v, to[i], -1);
@@ -242,23 +156,20 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     const t = (d - a.at) / (b.at - a.at);
     return { p: add(a.p, add(b.p, a.p, -1), t), yaw: a.yaw + (b.yaw - a.yaw) * t };
   };
-  /** Floating blocks to hop over: a bright rim, stripes across the top, and a dark keel. */
+  /** Floating blocks to hop over. */
   const addBlocks = (piece, index, first) => {
     const start = began[index];
     const top = path[first - 1].p[1];
     for (const block of piece.blocks) {
       const middle = station(start + (block.from + block.to) / 2, first);
-      const own = block.sways && { solids: [], out: new Builder(), from: start + block.from, to: start + block.to, right: rightOf(middle.yaw), ...block.sways };
-      if (own) own.out.bright = look.bright;
-      const paint = own?.out ?? out;
+      const own = block.sways && { solids: [], from: start + block.from, to: start + block.to, right: rightOf(middle.yaw), ...block.sways };
       const bars = Math.max(2, Math.round((block.to - block.from) / 170));
       const y = top - block.down;
       const cut = (k) => {
         const s = station(start + block.from + ((block.to - block.from) * k) / bars, first);
         return (right, down) => [0, 1, 2].map((c) => (c === 1 ? y - down : at(s, block.x + right, 0)[c]));
       };
-      const [w, rim] = [block.half, 34];
-      const quad = (corners, colour, n) => paint.add(`hop${index}`, 0, corners, colour, n);
+      const w = block.half;
       for (let k = 1; k <= bars; k++) {
         const [a, b] = [cut(k - 1), cut(k)];
         const box = (c) => [c(-w, 0), c(w, 0), c(w, BLOCK), c(-w, BLOCK)];
@@ -269,19 +180,6 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
         }
         (own?.solids ?? brushes).push(brush);
         shapes.push({ piece: index, hop: true, first: k === 1, last: k === bars, a: box(a), b: box(b), mover: own });
-        const last = k === 1 || k === bars;
-        quad([a(-w + rim, 0), a(w - rim, 0), b(w - rim, 0), b(-w + rim, 0)], last ? look.hop[1] : look.hop[k % 2 ? 0 : 2], [0, 1, 0]);
-        for (const side of [-1, 1]) {
-          const aside = [a, b].map((c) => add(c(side, 0), c(0, 0), -1));
-          quad([a(side * (w - rim), 0), a(side * w, 0), b(side * w, 0), b(side * (w - rim), 0)], look.hop[1], [0, 1, 0]);
-          quad([a(side * w, 0), b(side * w, 0), b(side * w, 40), a(side * w, 40)], look.hop[1], aside[0]);
-          quad([a(side * w, 40), b(side * w, 40), b(side * w * 0.6, BLOCK), a(side * w * 0.6, BLOCK)], look.deep, aside[0]);
-        }
-      }
-      for (const [c, way] of [[cut(0), -1], [cut(bars), 1]]) {
-        const n = forwardOf(middle.yaw).map((v) => v * way);
-        quad([c(-w, 0), c(w, 0), c(w, 40), c(-w, 40)], look.hop[1], n);
-        quad([c(-w, 40), c(w, 40), c(w * 0.6, BLOCK), c(-w * 0.6, BLOCK)], look.deep, n);
       }
       if (own) movers.push(own);
     }
@@ -292,7 +190,6 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     const a = path[i - 1];
     const b = path[i];
     const piece = pieces[b.piece];
-    const key = i >> 3;
     // The front of a ramp is small on a ridge and dips on a curve, so clipping
     // it is a bump and not a dead stop.
     const tip = (s, length) => (b.piece === 1 ? 0 : Math.max(0, 1 - (s.at - began[b.piece]) / length));
@@ -302,17 +199,13 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     const low = (s) => ({ ...s, p: add(s.p, [0, -1, 0], dipOf(piece, s.at - began[b.piece])) });
     // Ramps
     if (piece.type === 'ridge' || piece.type === 'lanes') {
-      if (piece.moves && !mover) {
-        mover = { solids: [], out: new Builder(), from: began[b.piece], to: 0, right: rightOf(b.yaw), ...piece.moves };
-        mover.out.bright = look.bright;
-      }
+      if (piece.moves && !mover) mover = { solids: [], from: began[b.piece], to: 0, right: rightOf(b.yaw), ...piece.moves };
       if (mover) mover.to = b.at;
       const narrow = (s) => 1 - (1 - (piece.taper ?? 1)) * Math.min(1, Math.max(0, (s.at - began[b.piece]) / piece.len));
       (piece.lanes ?? [0]).map((lane) => lane + off).forEach((lane, k) => {
         const slim = piece.slim === k;
         const face = (s) => piece.face * (slim ? 0.6 : 1) * narrow(s);
-        const striped = (piece.boost && (piece.slim === undefined || slim)) || mover;
-        ramp(lane, ridge(a, face(a), lane, size(a)), ridge(b, face(b), lane, size(b)), key, striped && i % 2 ? look.glow : RAMP);
+        ramp(lane, ridge(a, face(a), lane, size(a)), ridge(b, face(b), lane, size(b)));
       });
       if (piece.boost) {
         // Everything just above this stretch of the ridge pushes forward.
@@ -323,53 +216,15 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
       }
     } else if (piece.type === 'valley') {
       const half = piece.face / tan / 2;
-      for (const side of [-1, 1]) ramp(side, bank(low(a), piece.face, side, SLOPE, off + half * side), bank(low(b), piece.face, side, SLOPE, off + half * side), key);
-      if (i % 2) {
-        const f = forwardOf(b.yaw);
-        const [x, y] = [half * 2 + 30, piece.face / 2];
-        const arch = [[-x, y], [-x * 0.8, y + 420], [-x * 0.35, y + 620], [x * 0.35, y + 620], [x * 0.8, y + 420], [x, y]];
-        for (let k = 1; k < arch.length; k++) {
-          const bar = (d) => [arch[k - 1], arch[k], [arch[k][0] * 1.08, arch[k][1] + 60], [arch[k - 1][0] * 1.08, arch[k - 1][1] + 60]].map(([r, u]) => add(at(b, off + r, u), f, d));
-          show(loft(bar(-30), bar(30)), key, look.glow);
-        }
-      }
+      for (const side of [-1, 1]) ramp(side, bank(low(a), piece.face, side, SLOPE, off + half * side), bank(low(b), piece.face, side, SLOPE, off + half * side));
     } else if (piece.type === 'slab') {
-      ramp(0, bank(low(a), piece.face, piece.side, SLOPE, off), bank(low(b), piece.face, piece.side, SLOPE, off), key);
+      ramp(0, bank(low(a), piece.face, piece.side, SLOPE, off), bank(low(b), piece.face, piece.side, SLOPE, off));
     } else if (piece.type === 'curve') {
       const side = Math.sign(piece.turn);
-      ramp(0, bank(low(a), piece.face, side, piece.slope), bank(low(b), piece.face, side, piece.slope), key);
+      ramp(0, bank(low(a), piece.face, side, piece.slope), bank(low(b), piece.face, side, piece.slope));
     } else {
       closeRamps();
       if (piece.type === 'hops' && b.piece !== path[i - 1].piece) addBlocks(piece, b.piece, i);
-    }
-
-    if (look.walls === 'open') continue;
-
-    // The hall: solid walls, floor and roof beams, painted in bands.
-    for (const side of [-1, 1]) {
-      const box = (s) => [at(s, side * HALL, -FLOOR), at(s, side * HALL, ROOF + 2000), at(s, side * (HALL + 60), ROOF + 2000), at(s, side * (HALL + 60), -FLOOR)];
-      solid(box(a), box(b), key, null);
-      const inward = rightOf(a.yaw).map((c) => -c * side);
-      const bands = [
-        [-FLOOR, -700, DEEP], [-700, -640, CORAL], [-640, 380, STONE], [380, 440, CORAL],
-        [440, 900, (i >> 1) % 3 ? TEAL : DEEP], [900, 960, CORAL], [960, ROOF, STONE],
-      ];
-      for (const [lo, top, colour] of bands) {
-        const hi = Math.min(top, wallTop);
-        if (hi <= lo) continue;
-        // Tall windows in the upper wall, every few steps.
-        const window = lo === 960 && i % 4 < 2;
-        out.add(key, window ? 1 : 0, [at(a, side * HALL, lo), at(b, side * HALL, lo), at(b, side * HALL, hi), at(a, side * HALL, hi)], window ? GLASS : colour, inward);
-      }
-    }
-    const slab = (s) => [at(s, -HALL, -FLOOR), at(s, HALL, -FLOOR), at(s, HALL, -FLOOR - 60), at(s, -HALL, -FLOOR - 60)];
-    collide(slab(a), slab(b)).kind = 'floor';
-    out.add(key, 0, [at(a, -HALL, -FLOOR), at(a, HALL, -FLOOR), at(b, HALL, -FLOOR), at(b, -HALL, -FLOOR)], DEEP, [0, 1, 0]);
-    if (i % 4 === 0 && !canyon) {
-      const f = forwardOf(b.yaw);
-      const beam = (d) => [[-HALL, ROOF], [HALL, ROOF], [HALL, ROOF - 130], [-HALL, ROOF - 130]].map(([x, y]) => add(at(b, x, y), f, d));
-      // Only for show: nobody should lose a run to the ceiling.
-      show(loft(beam(-70), beam(70)), key, i % 8 ? STONE : CORAL);
     }
   }
 
@@ -377,12 +232,12 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   const first = path[0];
   const f0 = forwardOf(0);
   const ledge = (d) => [[-HALL, 0], [HALL, 0], [HALL, -90], [-HALL, -90]].map(([x, y]) => add(at(first, x, y), f0, d));
-  solid(ledge(-700), ledge(0), 0, TEAL);
+  collide(ledge(-700), ledge(0));
   const back = (d) => [[-HALL, ROOF], [HALL, ROOF], [HALL, -90], [-HALL, -90]].map(([x, y]) => add(at(first, x, y), f0, d));
-  solid(back(-760), back(-700), 0, STONE);
+  collide(back(-760), back(-700));
   for (const side of [-1, 1]) {
     const wall = (d) => [[side * HALL, ROOF], [side * (HALL + 60), ROOF], [side * (HALL + 60), -90], [side * HALL, -90]].map(([x, y]) => add(at(first, x, y), f0, d));
-    solid(wall(-700), wall(0), 0, STONE);
+    collide(wall(-700), wall(0));
   }
 
   // Finish: a glowing sheet across the last hall, and an end wall beyond it.
@@ -391,19 +246,16 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   const sheet = (s, top = ROOF) => [at(s, -HALL, -FLOOR), at(s, HALL, -FLOOR), at(s, HALL, top), at(s, -HALL, top)];
   // Taller than it looks, so flying in fast and high still counts.
   const end = loft(sheet(path[gateAt], ROOF + 3000), sheet(path.at(-1), ROOF + 3000), { kind: 'end' });
-  const gate = path[gateAt];
-  out.add('gate', 1, sheet(gate), CORAL, forwardOf(gate.yaw).map((c) => -c));
   const tail = path.at(-1);
   const f = forwardOf(tail.yaw);
-  solid(sheet(tail), sheet(tail).map((v) => add(v, f, 60)), 'gate', TEAL);
+  collide(sheet(tail), sheet(tail).map((v) => add(v, f, 60)));
 
   for (const m of movers) {
     m.brushes = new BrushTree(m.solids);
-    m.meshes = m.out.meshes();
     m.shift = (ticks) => m.right.map((c) => c * m.far * Math.sin((ticks * TICK * 2 * Math.PI) / m.period));
   }
 
-  const sea = look.walls === 'open' ? Math.min(...path.map((s) => s.p[1])) - 1500 : null;
+  const sea = Math.min(...path.map((s) => s.p[1])) - 1500;
   const ramps = pieces.map((p, i) => (p.name ? i : -1)).filter((i) => i >= 0);
   // Asked several times every tick, so it looks around the last answer first and
   // skips every stretch of the path that is further away than that.
@@ -442,16 +294,13 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
   return {
     id,
     theme,
-    sky: look.sky,
     sea,
     start: { pos: at(first, -470, 1).map((c, i) => c - f0[i] * 160), yaw: 0 },
     run: 600,
     respawnSpeed,
     brushes: new BrushTree(brushes),
-    meshes: out.meshes(),
     shapes,
     gate: path[gateAt],
-    ramp: look.lift, // how far slopes are lifted from the walls
     ends: [end],
     fails: [],
     pushes,
@@ -478,8 +327,8 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
       const s = nearest(pos);
       return pos[1] < s.p[1] - (pieces[s.piece]?.type === 'hops' ? 480 : FLOOR - 330);
     },
-    /** In the sea, or somehow under the floor. */
-    underground: (pos) => (look.walls === 'open' ? pos[1] < sea : pos[1] < nearest(pos).p[1] - FLOOR - 500),
+    /** Under everything. */
+    underground: (pos) => pos[1] < sea,
     /** The last section that starts at or before this point. */
     reached: (pos) => {
       const { piece } = nearest(pos);

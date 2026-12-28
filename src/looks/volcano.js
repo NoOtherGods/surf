@@ -245,7 +245,7 @@ export const volcano = {
   load: ({ renderer }) => load(['cliff', 'crag', 'concrete'], null, renderer),
   skyMaterial: () => ashSky(false),
   envMaterial: () => ashSky(true),
-  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#9a9ba4', gain: 2.3, edge: '#ff6a24', stripe: '#ff9a3c', scale: 900, slab: 640, colour: 0.15, rough: 0.6 }),
+  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#c2bcc2', gain: 3.1, edge: '#ff7a30', stripe: '#ffa64a', scale: 900, slab: 640, colour: 0.15, rough: 0.55, fire: 0.8 }),
   stoneMaterial: (kit) => stoneMaterial(kit, 'concrete', { scale: 700, gain: 1.9, colour: 0.25 }),
   build(kit) {
     const { way, group, ticks, view } = kit;

@@ -71,6 +71,45 @@ const COURSES = {
 
 export const SEA_Y = -3900;
 
+/** The same course the way src/looks draws one: a path, and the outlines of its ramps along it. */
+function drawn(start, ramps, finish) {
+  const path = [];
+  const pieces = [];
+  const shapes = [];
+  const lay = (type, a, b, yaw, steps) => {
+    pieces.push({ type });
+    for (let i = path.length ? 1 : 0; i <= steps; i++) {
+      const p = add(a, add(b, a, -1), i / steps);
+      const last = path.at(-1);
+      path.push({ p, yaw, piece: pieces.length - 1, at: last ? last.at + Math.hypot(...add(p, last.p, -1)) : 0 });
+    }
+  };
+  let from = add(start.pos, forwardOf(0), 160);
+  for (const ramp of ramps) {
+    const [low, top, top2, far] = ramp.brush.verts;
+    const axis = ramp.axisDir.map((c) => c * ramp.len);
+    // The path runs under the ridge, at half its height.
+    const middle = [top[0], (low[1] + top[1]) / 2, top[2]];
+    lay('gap', from, middle, ramp.yaw, 3);
+    const steps = Math.ceil(ramp.len / 420);
+    lay('ridge', middle, add(middle, axis), ramp.yaw, steps);
+    const outline = (ramp.side > 0 ? [low, top, far] : [far, top2, low]);
+    for (let i = 0; i < steps; i++) shapes.push({ piece: pieces.length - 1, lane: 0, a: outline.map((v) => add(v, axis, i / steps)), b: outline.map((v) => add(v, axis, (i + 1) / steps)) });
+    from = add(middle, axis);
+  }
+  lay('end', from, add(finish.centre, UP, 180), finish.yaw, 5);
+  const nearest = (pos) => {
+    let [best, gap] = [path[0], Infinity];
+    for (const q of path) {
+      const d = (q.p[0] - pos[0]) ** 2 + (q.p[1] - pos[1]) ** 2 + (q.p[2] - pos[2]) ** 2;
+      if (d < gap) [best, gap] = [q, d];
+    }
+    return best;
+  };
+  const decks = [{ p: add(start.pos, UP, -1), yaw: 0, wide: 320, long: 320 }, { p: finish.centre, yaw: finish.yaw, wide: 2000, long: 2800 }];
+  return { path, pieces, shapes, nearest, decks, gate: { p: add(finish.centre, UP, 180), yaw: finish.yaw, size: 0.42 } };
+}
+
 export function buildMap(id = 'sunset') {
   const { specs, height } = COURSES[id];
   const start = { pos: [0, height + 1, 0], yaw: 0 };
@@ -130,5 +169,5 @@ export function buildMap(id = 'sunset') {
     const next = ramps[i + 1];
     r.killY = Math.min(r.bottomEnd, next ? next.bottomStart : centre[1]) - 250;
   });
-  return { id, start, brushes, ramps, finish, sea: SEA_Y, sections: ramps.length };
+  return { id, start, brushes, ramps, finish, sea: SEA_Y, sections: ramps.length, ...drawn(start, ramps, finish) };
 }

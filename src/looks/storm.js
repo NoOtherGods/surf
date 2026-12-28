@@ -185,7 +185,7 @@ export const storm = {
   load: ({ renderer }) => load(['cliff', 'grass', 'concrete'], null, renderer),
   skyMaterial: () => stormSky(false),
   envMaterial: () => stormSky(true),
-  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#e6e2da', gain: 1.75, edge: '#d8402c', stripe: '#f2b233', scale: 900, slab: 640, colour: 0.25, rough: 0.42 }),
+  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#eceae4', gain: 1.8, edge: '#d8402c', stripe: '#f2b233', scale: 900, slab: 640, colour: 0.25, rough: 0.42 }),
   stoneMaterial: (kit) => stoneMaterial(kit, 'concrete', { scale: 700, gain: 2.3, colour: 0.2 }),
   build(kit) {
     const { way, group, ticks, view } = kit;

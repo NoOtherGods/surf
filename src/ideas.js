@@ -37,6 +37,9 @@ export const IDEAS = {
   crossfire: ['Sides, bends and slides all at once', ['lN M<15 rN', 'rW N>25 lM', 'lN N<25 rM']],
   staircase: ['Hop, step, hop, step', ['H3 N S hS', 'H4 N hS lS', 'mH4 V hS rS']],
   freefall: ['Drop after drop after drop', ['D V D', 'D D N', 'D lN D rN D']],
+  gusts: ['Wind across every flight: aim off, against it', []],
+  updraft: ['Hot air that carries you further than you think', []],
+  thermals: ['Crosswinds and rising air at once', []],
   finale: ['Everything this world taught you, one after the other', []],
 };
 
