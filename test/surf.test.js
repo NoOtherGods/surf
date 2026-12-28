@@ -474,6 +474,35 @@ test('the converted map is only served to devices with the code', async () => {
   assert.equal((await get({})).status, 401);
   assert.equal((await get({ 'x-track-code': 'wrong!' })).status, 401);
   assert.equal(await (await get({ 'x-track-code': 'secret' })).text(), 'abcd');
+  assert.equal((await worker.fetch(new Request('https://x/api/maps/kitsune', { headers: {} }), env)).status, 401);
+});
+
+test('a map of rooms: a door leads on, and a fall goes back to the start of that room', () => {
+  const box = (lo, hi) => ({ planes: [0, 1, 2].flatMap((a) => [1, -1].map((s) => ({ n: [0, 1, 2].map((i) => (i === a ? s : 0)), d: s > 0 ? hi[a] : -lo[a] }))) });
+  const map = {
+    id: 'rooms', start: { pos: [0, 0, 0], yaw: 0 }, run: 800, bottom: -20000, brushes: [], pushes: [], sections: 2, sectionAt: () => -1,
+    rooms: [{ pos: [0, 0, 0], yaw: 0 }, { pos: [5000, -9500, 0], yaw: Math.PI / 2 }],
+    doors: [{ ...box([-200, -900, -1200], [200, 900, -1100]), to: 1 }],
+    fails: [box([4000, -9900, -9000], [6000, -9800, 9000]), box([-9000, -9900, -9000], [4000, -9800, 9000])],
+    ends: [box([3000, -9700, -900], [3900, -9300, 900])],
+  };
+  const seen = [];
+  const game = new Game(map, (e) => seen.push(e));
+  game.launch();
+  for (let i = 0; i < 200 && game.stage < 1; i++) game.tick();
+  assert.equal(game.stage, 1);
+  assert.equal(game.falls, 0);
+  assert.deepEqual(game.pos, [5000, -9500, 0]);
+  assert.ok(game.vel[0] < -790, 'off in the direction of the new room');
+  game.pos = [5500, -9790, 0];
+  game.vel = [0, -900, 0];
+  game.tick();
+  game.tick();
+  assert.equal(game.falls, 1);
+  assert.equal(game.stage, 1);
+  game.pos = [3500, -9500, 0];
+  game.tick();
+  assert.equal(game.state, 'finished');
 });
 
 test('the body does not hit what the camera has clearly passed', () => {

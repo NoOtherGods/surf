@@ -1,7 +1,7 @@
 // Serves the game, stores everyone's runs, and keeps the leaderboards.
 // A player is a random id their device made up. It works as their password, so
 // it is never sent back out. Whole runs can only be read from the Cloudflare
-// account. surf_utopia, and runs on it, need the private code.
+// account. surf_utopia and surf_kitsune, and runs on them, need the private code.
 import files from './files.js';
 import build from './build.js';
 import boards from './boards.js';
@@ -177,9 +177,10 @@ async function api(request, env, path) {
   if (path === '/api/player' && (method === 'PUT' || method === 'DELETE')) return profile(request, env);
   if (!allowed(request, env)) return reply(401);
   if (path === '/api/track' && method === 'GET') return reply(204);
-  if (path === '/api/maps/utopia' && method === 'GET') {
+  const port = path.match(/^\/api\/maps\/(utopia|kitsune)$/)?.[1];
+  if (port && method === 'GET') {
     // Licensed to share only with permission, so this stays behind the code.
-    const { results } = await env.DB.prepare('SELECT part FROM maps WHERE name = ?1 ORDER BY n').bind('utopia').all();
+    const { results } = await env.DB.prepare('SELECT part FROM maps WHERE name = ?1 ORDER BY n').bind(port).all();
     if (!results.length) return reply(404);
     return new Response(results.map((r) => r.part).join(''), { headers: { 'content-type': 'text/plain', 'cache-control': 'private, no-store' } });
   }

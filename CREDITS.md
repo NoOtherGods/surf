@@ -23,6 +23,21 @@ player's body is also smaller than in Counter-Strike.
 
 This project is not affiliated with or endorsed by the author.
 
+## surf_kitsune
+
+**surf_kitsune** is by **Arblarg**, released in 2014 for Counter-Strike: Source:
+<https://gamebanana.com/mods/122382>
+
+License: [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
+It is handled like surf_utopia: **the map is not in this repository and is not
+served to the public**. The converted copy on the live site only opens with the
+owner's private code. Its geometry, baked lighting, rooms, doorways and fall zones are
+kept; textures are replaced with flat colours and panel lines; the music, the
+starting room and the secret shortcuts are left out. Each room starts with a stronger
+run-up, as a thumb has no keys to gain speed with.
+
+This project is not affiliated with or endorsed by the author.
+
 ## Arcadia
 
 The campaign's halls are original, inspired by Panzerhandschuh's surf_utopia: giant

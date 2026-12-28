@@ -127,6 +127,11 @@ export class Game {
       this.respawned();
       return;
     }
+    if (this.map.rooms) {
+      this.enter(Math.max(0, this.stage));
+      this.respawned();
+      return;
+    }
     const since = (this.lost ? this.lostAt : this.ticks) - this.respawnedAt;
     this.retries = since < 1200 ? this.retries + 1 : 0;
     if (this.retries % 2 === 1) for (let n = 1 + (this.retries >> 2); n > 0 && this.saves.length > 1; n--) this.saves.pop();
@@ -144,6 +149,14 @@ export class Game {
     this.riding = 0;
     this.hopping = !!save.hop;
     this.respawned();
+  }
+
+  /** To the start of a room, with the same run-up and jump as at the start of a map. */
+  enter(n) {
+    const { pos, yaw } = this.map.rooms[n];
+    const vel = forwardOf(yaw).map((c) => c * (this.map.run ?? RUN_SPEED));
+    vel[1] = JUMP_SPEED;
+    Object.assign(this, { pos: [...pos], vel, yaw, stage: n, rampNormal: null, teleported: true });
   }
 
   respawned() {
@@ -327,7 +340,7 @@ export class Game {
     }
     // Only the ground ends a fall. Until then any ramp in reach may still be
     // caught, but not one that a fall would skip others to get to.
-    const down = map.tooLow ? contacts.some((c) => c.brush.kind === 'floor') || map.underground(this.pos) : this.pos[1] < -9000;
+    const down = map.tooLow ? contacts.some((c) => c.brush.kind === 'floor') || map.underground(this.pos) : this.pos[1] < (map.bottom ?? -9000);
     const caught = this.lost && (hopped || this.rampNormal);
     if (down || (caught && map.reached(this.pos) > this.stage + 1) || map.fails.some((t) => inside(t, this.pos))) {
       this.fall();
@@ -335,6 +348,13 @@ export class Game {
     }
     if (caught) this.lost = false;
     if (this.lost) return;
+    const door = map.doors?.find((t) => t.to > this.stage && inside(t, this.pos));
+    if (door) {
+      this.enter(door.to);
+      this.auto.reset();
+      this.onEvent('stage', { stage: door.to, time: this.time });
+      return;
+    }
     const section = map.sectionAt(this.pos);
     if (section > this.stage) {
       this.stage = section;

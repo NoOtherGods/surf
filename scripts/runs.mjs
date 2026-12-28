@@ -16,7 +16,7 @@ const open = (body) => JSON.parse(body.startsWith('gz:') ? gunzipSync(Buffer.fro
 // game's source from the commit that was live at the time.
 const root = new URL('../', import.meta.url);
 const versions = new Map();
-let utopia = null;
+const ports = {};
 async function version(build, course = 'sunset') {
   const key = `${build} ${course}`;
   if (versions.has(key)) return versions.get(key);
@@ -34,12 +34,12 @@ async function version(build, course = 'sunset') {
   }
   const record = await import(new URL('src/record.js', base));
   let map;
-  if (course === 'utopia') {
+  if (['utopia', 'kitsune'].includes(course)) {
     // The map's data is only in the database. See CREDITS.md.
     const { unpackMap } = await import(new URL('src/bsp.js', base));
-    const { buildUtopia } = await import(new URL('src/utopia.js', base));
-    utopia ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', ['utopia'])).map((r) => r.part).join('');
-    map = buildUtopia(await unpackMap(utopia));
+    const [build] = Object.values(await import(new URL(`src/${course}.js`, base)));
+    ports[course] ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', [course])).map((r) => r.part).join('');
+    map = build(await unpackMap(ports[course]));
   } else if (existsSync(new URL('src/levels.js', base)) && !['sunset', 'tutorial'].includes(course)) {
     // The worlds' maps join the levels in a file of their own.
     if (existsSync(new URL('src/suits.js', base))) await import(new URL('src/suits.js', base));

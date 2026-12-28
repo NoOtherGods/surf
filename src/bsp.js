@@ -85,11 +85,12 @@ export function readMap(buffer) {
   }
   const triggers = head.triggers.map((t) => ({ ...t, planes: t.planes.map((i) => planes[i]) }));
   const meshes = head.meshes.map((kind, i) => ({
-    kind, // 0 solid, 1 glass, 2 water
+    kind, // 0 solid, 1 glass, 2 water, 3 neon tiles
     position: part(`p${i}`, Int16Array),
     colour: part(`c${i}`, Uint8Array),
     normal: part(`n${i}`, Int8Array),
     index: part(`i${i}`, Uint32Array),
+    tile: kind === 3 ? part(`u${i}`, Float32Array) : null,
   }));
   return { brushes: new BrushTree(brushes), triggers, meshes, spots: head.spots };
 }

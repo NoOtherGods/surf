@@ -51,6 +51,7 @@ export const routes = {
 /** What a Route needs for any course. */
 export function routeFor(id) {
   if (routes[id]) return routes[id];
+  if (!baked[id]) return [[], false]; // nobody has shown the way yet
   const flat = baked[id].line;
   return [Array.from({ length: flat.length / 3 }, (_, i) => flat.slice(i * 3, i * 3 + 3)), false];
 }

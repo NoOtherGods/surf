@@ -300,16 +300,32 @@ export class View {
       });
     const solid = material();
     const clear = material({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    // Black tiles with an edge that shines, and light spilling from it.
+    const neon = new THREE.ShaderMaterial({
+      vertexShader: `attribute vec3 tint;attribute vec2 tile;varying vec3 c,n,e;varying vec2 q;varying float far;
+        void main(){c=tint;q=tile;n=normal;e=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;vec4 v=modelViewMatrix*vec4(position,1.);far=-v.z;gl_Position=projectionMatrix*v;}`,
+      fragmentShader: `varying vec3 c,n,e;varying vec2 q;varying float far;
+        void main(){vec2 g=.5-abs(fract(q)-.5),w=fwidth(q);
+          vec2 l=(1.-smoothstep(vec2(.0176),vec2(.0176)+max(w*1.3,vec2(.0005)),g));
+          // Too far off to tell the tiles apart, only their share of light is left.
+          l=mix(l,vec2(.06),smoothstep(.25,.9,w));
+          float line=1.-(1.-l.x)*(1.-l.y);float near=min(g.x,g.y);
+          float spill=exp(-near*26.)*.30+.035;float edge=pow(1.-abs(dot(normalize(e),normalize(n))),3.);
+          vec3 k=c*(line+spill*(1.-line)+edge*.10)+vec3(line*.10);
+          if(c.r+c.g+c.b<.01)k=.55+.45*cos(6.2832*(q.y+vec3(0.,.33,.67))); // black stands for a rainbow
+          gl_FragColor=vec4(k*(1.-.6*smoothstep(5000.,22000.,far)),1.);}`,
+    });
     const place = (list, group) => {
       for (const m of list) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
         geo.setAttribute('tint', new THREE.BufferAttribute(m.colour, 3, true));
         geo.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3, true));
+        if (m.tile) geo.setAttribute('tile', new THREE.BufferAttribute(m.tile, 2));
         geo.setIndex(new THREE.BufferAttribute(m.index, 1));
         geo.computeBoundingSphere();
-        const mesh = new THREE.Mesh(geo, m.kind ? clear : solid);
-        mesh.renderOrder = m.kind ? 4 : 0;
+        const mesh = new THREE.Mesh(geo, m.tile ? neon : m.kind ? clear : solid);
+        mesh.renderOrder = m.kind && !m.tile ? 4 : 0;
         group.add(mesh);
       }
     };

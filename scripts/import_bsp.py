@@ -114,7 +114,8 @@ for e in ents:
         continue
     if cls == 'func_brush':
         solid += [brush_planes(b, at) for b in model_brushes(m)]
-    if cls in ('func_brush', 'func_illusionary'):
+    unseen = e.get('rendermode', '0') != '0' and e.get('renderamt') == '0'
+    if cls in ('func_brush', 'func_illusionary') and not unseen:
         visible.append((m, at))
     if cls in ('trigger_teleport', 'trigger_push'):
         for b in model_brushes(m):
@@ -139,7 +140,7 @@ for m, at in visible:
         q = verts[np.where(e >= 0, edges[np.abs(e), 0], edges[np.abs(e), 1])].astype(float)
         if (q + at)[:, 2].max() < above:
             continue
-        kind = 2 if 'water' in name else 1 if 'glass' in name else 0
+        kind = 2 if 'water' in name else 1 if 'glass' in name else 3 if name.startswith(('grids/', 'neons/', 'custom/rainbow')) else 0
         colour = np.array(texdata[info['data']]['colour'], float)
         if f['light'] >= 0 and not kind:
             w, h = f['size'] + 1
@@ -153,14 +154,22 @@ for m, at in visible:
         else:
             lit = np.ones((len(q), 3)) * (1 if not kind else 1)
         rgb = np.clip(colour * lit * 2.0, 0, 1) ** (1 / 2.2)
+        if kind == 3:
+            # Black tiles with a bright edge, or all edge. The dark average colour is that of the edge.
+            rgb = np.zeros((len(q), 3)) if 'rainbow' in name else np.clip(colour / max(colour.max(), 1e-6) * (0.56 if 'white' in name else 1), 0, 1) * np.ones((len(q), 1))
         n = planes[f['plane']]['n'] * (-1 if f['side'] else 1)
         p = turn(q + at)
         c = tuple(np.floor(p.mean(0) / CELL).astype(int).tolist()) + (kind,)
-        chunk = chunks.setdefault(c, {'pos': [], 'rgb': [], 'nrm': [], 'idx': []})
+        chunk = chunks.setdefault(c, {'pos': [], 'rgb': [], 'nrm': [], 'idx': [], 'uv': []})
         base = len(chunk['pos'])
         chunk['pos'] += np.round(p).astype(int).tolist()
         chunk['rgb'] += np.round(rgb * 255).astype(int).tolist()
         chunk['nrm'] += [np.round(turn(np.array(n, float)) * 127).astype(int).tolist()] * len(q)
+        if kind == 3:
+            tv = info['tex'].reshape(2, 4)
+            tile = (q @ tv[:, :3].T + tv[:, 3]) / texdata[info['data']]['size'][:2]
+            tile -= np.floor(tile.min(0))
+            chunk['uv'] += (tile * (not name.startswith('neons/'))).round(4).tolist()
         # Source winds clockwise.
         for i in range(1, len(q) - 1):
             chunk['idx'] += [base, base + i + 1, base + i]
@@ -184,6 +193,8 @@ for i, (key, c) in enumerate(sorted(chunks.items())):
     put(f'c{i}', np.array(c['rgb'], 'u1').ravel())
     put(f'n{i}', np.array(c['nrm'], 'i1').ravel())
     put(f'i{i}', np.array(c['idx'], '<u4'))
+    if key[3] == 3:
+        put(f'u{i}', np.array(c['uv'], '<f4').ravel())
     meshes.append(key[3])
 spots = [{'class': e['classname'], 'name': e.get('targetname', ''), 'pos': turn(origin(e)).tolist(), 'angle': float(e.get('angles', '0 0 0').split()[1])}
          for e in ents if e.get('classname') in ('info_teleport_destination', 'info_player_teamspawn', 'info_player_terrorist')]
