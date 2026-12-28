@@ -104,6 +104,7 @@ const MOVE = /^([lrhfmgunjko]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))
 const lockOf = (tier) => (tier <= 2 ? 2100 : 1500);
 const TURN = 3000; // how fast riders can turn in the air: this by their speed, in radians a second
 
+const STEEPEST = 0.42; // how far a gap may fall for its length: riders have to see where they land
 const HOP = (2 * HOP_SPEED) / 800; // seconds from one bounce to the next at the same height
 // Where the blocks of a section are, from side to side.
 const WAYS = [[0, 1, -1, 1, -1, 1, -1], [0, 0.6, 1, 0.4, -0.4, -1, -0.4], [0, -1, -0.2, 1, 0.2, -1, 0]];
@@ -143,7 +144,7 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
   let curves = 0;
   const paces = [];
   // Without a speed limit the ramps get flatter the faster they are ridden, or the speed of
-  // a long map would run away with it. And no drop is steeper than riders can see across.
+  // a long map would run away with it.
   const flat = free && !steep;
   const fall = (drop) => (v = Math.min(free ? 20000 : 3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
   moves.forEach((move, i) => {
@@ -179,7 +180,7 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
       // A first block is long and flat, so it can hang low enough for riders who come in
       // slow or already sinking.
       const low = kind === 'H' ? 350 * (len / v) ** 2 + len * 0.12 : 0;
-      const gap = { type: 'gap', len, drop: Math.round(Math.max(40, arc + bounce + low + spare + tune.drop)), move: i };
+      const gap = { type: 'gap', len, drop: Math.round(Math.min(free ? 80 + len * STEEPEST : Infinity, Math.max(40, arc + bounce + low + spare + tune.drop))), move: i };
       if (bend && kind !== 'H') gap.turn = Number(by) * (bend === '<' ? 1 : -1);
       const gust = before.includes('g') ? Math.round(mix(240, 640, hard)) * (i % 2 ? 1 : -1) : 0;
       if (gust || lift) gap.wind = { side: gust, up: lift };

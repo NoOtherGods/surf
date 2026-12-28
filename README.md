@@ -82,13 +82,14 @@ The others flow (`flows: true`): nothing is saved, and a fall costs one ramp. Ne
 no spirals and no long curves, which on a phone are all holding on. What they have instead:
 gates to thread in mid-air (`n` in a recipe) and jumps that take speed (`j`).
 
-Three things give a map a shape besides forward: shafts to fall down, with a hole in every floor
-(`o`), big turns in mid-air (`N<130`, any turn above 40 degrees, with arrows along the outside) and
-corkscrews of walls round a tower (`C<60 C<60 C<60`, three or more). At full speed a tower costs
-beginners too many falls, so the flowing maps have few.
+There is no speed limit (`map.cap`; Counter-Strike stops at 3500 on each axis, and the two ported
+maps and Prism Classic, which is marked `capped`, still do). So that long maps stay rideable, their
+ramps get flatter the faster they are ridden, unless a map is `steep`.
 
-Recipes also know crosswind (`g`), rising air (`u`) and airlocks that take speed off (`k`), but no
-map uses them: players did not like them, and a test keeps them out.
+The camera looks up and down by itself, so nothing may be steeper than riders can see across. Recipes
+also know shafts (`o`), towers of corkscrew walls (`C<60`), crosswind (`g`), rising air (`u`) and
+airlocks that take speed off (`k`), but no map uses them: players could not see where they were going,
+or did not like them, and a test keeps them out.
 
 When a map of a world changes shape, raise its number in `SUITS` in `src/boards.js`: it then gets
 a new leaderboard, and players keep having finished it but not their old time.
@@ -107,8 +108,7 @@ one thing each that only they have. The classic levels, the tutorial and Sunset 
 the worlds as well.
 
 Seven are made of lines (`src/looks/grid.js`): Blueprint, Afterglow and the Prism suite, which has
-its own suit. Maps marked `demo` sit in the Demo tab and count for nothing; a map marked `free` has no
-speed limit (elsewhere it is 3500 on each axis, as in the Source engine). Their idea, one
+its own suit. Maps marked `demo` sit in the Demo tab and count for nothing. Their idea, one
 thought and one colour at a time in the dark, comes from surf_kitsune; the maps are our own.
 Nearly all of their scenery is one draw of boxes, so they are the lightest worlds on a phone.
 

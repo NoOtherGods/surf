@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEVELS, addLevels, buildLevel } from '../src/levels.js';
 import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, rules, starsOf } from '../src/campaign.js';
-import { boardOf, boards, freeBoards } from '../src/boards.js';
+import { boardOf, boards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
 import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
@@ -82,7 +82,8 @@ test('the posts of a gate stop a rider, and between them it is free', () => {
 });
 
 test('a floor of a shaft stops a rider, and its hole does not', () => {
-  const map = buildLevel('pr2-map');
+  addLevels([{ id: 'shaft', recipe: 'P N oN N N', hard: 0.4, tier: 3, theme: 'saltwind', tune: { drop: 0, v: [], flip: 0 } }]);
+  const map = buildLevel('shaft');
   const [h] = map.holes;
   const r = [Math.cos(h.yaw), 0, -Math.sin(h.yaw)];
   const under = (x) => {
@@ -99,7 +100,7 @@ test('a floor of a shaft stops a rider, and its hole does not', () => {
   assert.ok(map.holes.every((q) => q.half >= 400));
 });
 
-test('only maps without a limit let riders go faster than the engine does', () => {
+test('levels have no speed limit, and the first Prism keeps the one it had', () => {
   const push = (id) => {
     const map = buildLevel(id);
     const game = new Game(map);
@@ -110,7 +111,6 @@ test('only maps without a limit let riders go faster than the engine does', () =
   };
   assert.ok(push('pri-map') <= 3501);
   assert.ok(push('prx-map') > 5990);
-  assert.deepEqual(freeBoards, ['prx-map.1']);
   assert.ok(!BIG.some((l) => l.demo) && !ALL.some((l) => l.demo));
 });
 
@@ -135,13 +135,14 @@ test('an airlock slows riders down and turns nobody', () => {
 });
 
 test('rebuilt maps have boards of their own', () => {
-  assert.deepEqual(['sky-map', 'vol-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.7', 'vol-map.7', 'pri-map.1', 'pr2-map.6']);
+  assert.deepEqual(['sky-map', 'vol-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.8', 'vol-map.8', 'pri-map.1', 'pr2-map.8']);
 });
 
-test('no map has wind or airlocks', () => {
+test('no map has wind, airlocks, shafts or towers', () => {
   for (const l of ALL) {
     const map = buildLevel(l.id);
-    assert.ok(!map.windAt && !map.locks?.length, l.id);
+    assert.ok(!map.windAt && !map.locks?.length && !map.holes?.length, l.id);
+    if (l.big) assert.ok(!/C[<>]/.test(l.recipe), l.id);
   }
 });
 

@@ -12,7 +12,7 @@ const NEWER = { 'w1-5': 4, 'w4-1': 4, 'w4-5': 4, 'w4-6': 4, 'w4-8': 4, 'w4-9': 4
 const suits = new Set(SUIT_LEVELS.map((l) => l.id));
 // The same for levels of the suits, which start at 1. A rebuilt one gets a number above
 // every NEWEST so far, so that players' old times for it are dropped.
-const SUITS = Object.fromEntries(SUIT_LEVELS.filter((l) => l.big && !['pri', 'prx'].includes(l.place)).map((l) => [l.id, 8]));
+const SUITS = Object.fromEntries(SUIT_LEVELS.filter((l) => l.big && !l.demo).map((l) => [l.id, 8]));
 export const layoutOf = (id) => (suits.has(id) ? SUITS[id] ?? 1 : NEWER[id] ?? LAYOUT);
 /** What a player's saved results are brought up to. */
 export const NEWEST = Math.max(LAYOUT, ...Object.values(NEWER), ...Object.values(SUITS));
