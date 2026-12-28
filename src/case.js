@@ -2,7 +2,7 @@
 // prize is already owned when the strip starts, so nothing is lost by leaving.
 import { pictures } from './gallery.js';
 import { make, parade } from './parade.js';
-import { TIERS, patterned, reel } from './unlocks.js';
+import { TIERS, reel } from './unlocks.js';
 
 const LENGTH = 40;
 const AT = 34; // where the prize lies
@@ -52,7 +52,7 @@ export function spin(box, prize, on, from = null) {
     big.append(make('em', '', TIERS[prize.tier].name), use);
     box.replaceChildren(big);
     on.won(prize);
-    if (patterned(prize)) away = parade(prize, { used: take, close: 'Not now', over: () => box.isConnected && box.scrollIntoView({ block: 'nearest' }) });
+    away = parade(prize, { used: take, close: 'Not now', over: () => box.isConnected && box.scrollIntoView({ block: 'nearest' }) });
   };
   const step = (now) => {
     if (!going) return;
