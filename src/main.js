@@ -3,7 +3,7 @@ import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
 import { PLACES, PRACTICE, SHORT, SUITS, placeOf, sceneOf } from './suits.js';
 import { TIERS as TIER } from './maps.js';
 import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, rules, starsBefore, starsOf } from './campaign.js';
-import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, patterned, trailOf, worn } from './unlocks.js';
+import { earnedBefore, itemOf, newTrails, openCase, trailOf } from './unlocks.js';
 import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';
@@ -19,8 +19,9 @@ import { Uploader } from './upload.js';
 import { View } from './scene.js';
 import { CARRIED, packProgress, unpackProgress } from './carry.js';
 import { NEWEST, boardOf, layoutOf } from './boards.js';
-import { pictures, show } from './gallery.js';
-import { PATTERNS, pulse } from './alive.js';
+import { pulse } from './alive.js';
+import { add, dressed, upgrade, whole } from './inventory.js';
+import { Locker } from './locker.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.v1.';
@@ -125,18 +126,9 @@ most = Math.max(most, starsOf(results));
 
 // What has come out of cases, and how many are still shut. Levels finished
 // before there were cases each count for one, and what stars had opened stays.
-const loot = load('loot', null) ?? { owned: earnedBefore(most), shut: Object.values(results).filter((r) => r.done).length };
-// Something no longer made turns back into a case.
-const kept = loot.owned.filter(itemOf);
-loot.shut += loot.owned.length - kept.length;
-if (kept.length < loot.owned.length) save('loot', Object.assign(loot, { owned: kept }));
-// Each moving skin drops with a pattern of its own.
-loot.patterns ??= {};
-const bare = kept.filter((id) => patterned(itemOf(id)) && !(id in loot.patterns));
-for (const id of bare) loot.patterns[id] = Math.floor(Math.random() * PATTERNS);
-if (bare.length) save('loot', loot);
-const mine = (item) => (patterned(item) ? { ...item, seed: loot.patterns[item.id] ?? 0 } : item);
-if (prefs.wear.knife && !itemOf(prefs.wear.knife) && !prefs.wear.knife.includes('/')) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
+const loot = upgrade(load('loot', null) ?? { owned: earnedBefore(most), shut: Object.values(results).filter((r) => r.done).length });
+save('loot', loot);
+if (typeof prefs.wear.knife === 'string' && !prefs.wear.knife.includes('/')) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
 const sound = new Sound();
 const classic = new View($('view'), map); // draws surf_utopia, and Sunset when nothing else will do
 let worlds = null; // draws everything else, once it is here
@@ -488,7 +480,6 @@ let stopCase = null;
 
 /** Puts a shut case on the finish screen, to open with a tap. Left alone, it waits in the locker. */
 function offerCase() {
-  if (!openCase(loot.owned)) return;
   const box = $('case');
   const button = document.createElement('button');
   button.className = 'shut';
@@ -507,13 +498,13 @@ function offerCase() {
 function unbox(box, after = () => {}) {
   stopCase?.();
   stopCase = null;
-  const item = loot.shut > 0 ? openCase(loot.owned) : null;
-  loot.shut = item ? loot.shut - 1 : 0;
-  if (item) loot.owned = [...loot.owned, item.id];
-  if (item && patterned(item)) loot.patterns = { ...loot.patterns, [item.id]: Math.floor(Math.random() * PATTERNS) };
+  if (loot.shut <= 0) return after();
+  loot.shut--;
+  const copy = add(loot, openCase().id);
+  copy.fresh = true;
+  const item = whole(copy);
   keep('loot', loot);
-  if (!item) return after();
-  stopCase = spin(box, mine(item), {
+  stopCase = spin(box, item, {
     tick: () => sound.tick(),
     won: () => {
       sound.prize(item.tier);
@@ -521,9 +512,8 @@ function unbox(box, after = () => {}) {
       after();
     },
     use: () => {
-      prefs.wear = { ...prefs.wear, [item.slot]: item.id };
-      save('prefs', prefs);
-      wear();
+      choose(item.slot, copy.key);
+      seen([copy.key]);
       after();
     },
   });
@@ -734,8 +724,7 @@ const SHELVES = { maps: mapShelf, campaign: campaignShelf, practice: practiceShe
 /** Dresses the hands and the streaks in whatever is chosen. */
 function wear() {
   const trail = trailOf(prefs.wear.trail, most);
-  const knife = mine(worn('knife', prefs.wear.knife, loot.owned));
-  const gloves = mine(worn('gloves', prefs.wear.gloves, loot.owned));
+  const [knife, gloves] = ['knife', 'gloves'].map((slot) => dressed(slot, prefs.wear[slot], loot, everySkin()));
   for (const v of worlds ? [classic, worlds] : [classic]) {
     v.hands.wear({ ...gloves, ...knife, weave: gloves.seed });
     // Plain streaks take on the colour of the air they are in.
@@ -749,74 +738,39 @@ function showLocker(open) {
   input.clear();
   stopCase?.();
   stopCase = null;
-  still();
+  locker.close();
   if (!open) return;
-  $('odds').textContent = 'Every level you finish gives a case. No repeats.';
+  $('odds').textContent = 'Every level you finish gives a case.';
   fillLocker();
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let moving = []; // the pictures in the locker that move
-function still() {
-  moving.forEach((stop) => stop());
-  moving = [];
+
+/** Whoever has the private code can use every skin, for now. */
+function everySkin() {
+  return !!prefs.code;
 }
 
+function choose(slot, what) {
+  prefs.wear = { ...prefs.wear, [slot]: what };
+  save('prefs', prefs);
+  wear();
+}
+
+/** Takes the "New" off these copies. */
+function seen(keys) {
+  loot.copies.filter((c) => keys.includes(c.key)).forEach((c) => delete c.fresh);
+  keep('loot', loot);
+}
+
+const locker = new Locker($('slots'), { have: () => loot, wear: () => prefs.wear, open: everySkin, stars: () => starsOf(results), most: () => most, choose, seen });
+
 function fillLocker() {
-  still();
   $('open-case').hidden = !loot.shut;
   $('open-case').disabled = false;
   $('open-case').textContent = `Open a case (${loot.shut} left)`;
-  const stars = starsOf(results);
-  const ahead = nextTrail(most);
-  const owned = ITEMS.filter((i) => loot.owned.includes(i.id)).map(mine).sort((a, b) => b.tier - a.tier);
-  const shots = pictures(owned);
   const at = $('locker').scrollTop;
-
-  const shelf = (title, about, slot, items, wearing) => {
-    const box = document.createElement('div');
-    const grid = document.createElement('div');
-    grid.className = 'grid';
-    for (const item of items) {
-      const button = document.createElement('button');
-      const here = item.id === wearing.id;
-      const alive = here && patterned(item);
-      button.className = `item${here ? ' here' : ''}`;
-      button.id = `wear-${item.id}`;
-      button.disabled = item.stars > most;
-      const picture = document.createElement(item.colours ? 'i' : alive ? 'canvas' : 'img');
-      const small = document.createElement('small');
-      if (item.colours) {
-        picture.className = 'swatch';
-        picture.style.background = item.colours.length > 1 ? `linear-gradient(90deg,${item.colours.join()})` : item.colours[0];
-        small.textContent = button.disabled ? `${item.stars} stars` : here ? 'In use' : 'Use';
-      } else {
-        if (alive) moving.push(show(picture, item));
-        else Object.assign(picture, { alt: '', src: shots.get(item.id) });
-        button.style.setProperty('--tier', TIERS[item.tier].colour);
-        small.textContent = here ? 'In use' : item.slot === 'knife' ? item.name : TIERS[item.tier].name;
-      }
-      button.append(picture, Object.assign(document.createElement('span'), { textContent: item.finish ?? item.name }), small);
-      button.addEventListener('click', () => {
-        prefs.wear = { ...prefs.wear, [slot]: item.id };
-        save('prefs', prefs);
-        wear();
-        fillLocker();
-      });
-      grid.append(button);
-    }
-    box.append(Object.assign(document.createElement('h3'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: about }), grid);
-    return box;
-  };
-  const kept = (slot) => {
-    const got = owned.filter((i) => i.slot === slot);
-    return [`${got.length} of ${ITEMS.filter((i) => i.slot === slot).length} found`, slot, got, worn(slot, prefs.wear[slot], loot.owned)];
-  };
-  $('slots').replaceChildren(
-    shelf('Knives', ...kept('knife')),
-    shelf('Gloves', ...kept('gloves')),
-    shelf('Speed streaks', `${stars} stars${ahead ? `, ${ahead.stars - stars} more for ${ahead.name}` : ''}`, 'trail', TRAILS, trailOf(prefs.wear.trail, most)),
-  );
+  locker.fill();
   $('locker').scrollTop = at;
 }
 $('open-case').addEventListener('click', () => {
@@ -1119,6 +1073,7 @@ async function useCode(code) {
   if (result === 'ok') {
     prefs.code = code;
     save('prefs', prefs);
+    wear();
     showSharing();
     showState();
     uploader.flush();
@@ -1155,6 +1110,7 @@ $('code-off').addEventListener('click', () => {
   if (map.id === 'utopia' || wanted === 'utopia') chooseCourse('sunset');
   loaded = null;
   save('prefs', prefs);
+  wear(); // back to what is in the locker
   showSharing();
   showState();
 });

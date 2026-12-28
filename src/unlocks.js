@@ -72,17 +72,11 @@ export const patterned = (item) => !!(item.alive || item.stir);
 export const START = ['butterfly/steel', 'plum'];
 const GLOVE_CHANCE = 0.3;
 
-/**
- * Opens a case. Never gives something already owned: when a tier runs out it
- * gives the best there is below it, then above. Null once everything is owned.
- */
-export function openCase(owned, random = Math.random) {
-  const left = ITEMS.filter((i) => !owned.includes(i.id));
-  if (!left.length) return null;
-  const rolled = roll(random);
-  const tier = [...left.map((i) => i.tier)].sort((a, b) => (a > rolled) - (b > rolled) || (a > rolled ? a - b : b - a))[0];
-  return pick(left.filter((i) => i.tier === tier), random);
-}
+/** Opens a case. The same thing can come out more than once. */
+export const openCase = (random = Math.random) => {
+  const tier = roll(random);
+  return pick(ITEMS.filter((i) => i.tier === tier), random);
+};
 
 function roll(random) {
   let at = random() * TIERS.reduce((s, t) => s + t.odds, 0);
@@ -113,9 +107,6 @@ export const earnedBefore = (stars) => [
   ...Object.keys(ONCE).filter((id) => ONCE[id] <= stars).map((id) => `butterfly/${id}`),
   ...Object.keys(ONCE_GLOVES).filter((id) => ONCE_GLOVES[id] <= stars),
 ];
-
-/** The item to wear: the chosen one if it is owned, else the first. */
-export const worn = (slot, id, owned) => (owned.includes(id) && itemOf(id)?.slot === slot ? itemOf(id) : itemOf(START[slot === 'knife' ? 0 : 1]));
 
 export const trailOf = (id, stars) => TRAILS.find((t) => t.id === id && t.stars <= stars) ?? TRAILS[0];
 export const newTrails = (before, after) => TRAILS.filter((i) => i.stars > before && i.stars <= after);

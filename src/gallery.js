@@ -10,11 +10,11 @@ const H = 150;
 const made = new Map(); // item and pattern to image address
 const nameOf = (item) => `${item.id}#${item.seed ?? 0}`;
 
-/** Draws whichever of these are not drawn yet, and gives them all by item id. */
-export function pictures(items) {
+/** Draws whichever of these are not drawn yet, and gives them all, by item id or by the item itself. */
+export function pictures(items, each = false) {
   const missing = [...new Map(items.filter((i) => !made.has(nameOf(i))).map((i) => [nameOf(i), i])).values()];
   if (missing.length) draw(missing);
-  return new Map(items.map((i) => [i.id, made.get(nameOf(i))]));
+  return new Map(items.map((i) => [each ? i : i.id, made.get(nameOf(i))]));
 }
 
 /** Somewhere to draw things one at a time, filling a picture of w by h. */
@@ -112,8 +112,13 @@ function gloveOn() {
 }
 const setUp = (item) => (item.model ? knifeUp(item.model) : gloveOn());
 
+let still = null; // stays open a moment, as more pictures often follow
+let closing = 0;
+
 function draw(items) {
-  const booth = new Booth();
+  still ??= new Booth();
+  const booth = still;
+  clearTimeout(closing);
   for (const kind of new Set(items.map((i) => i.model))) {
     const prop = kind ? knifeUp(kind) : gloveOn();
     for (const item of items.filter((i) => i.model === kind)) {
@@ -122,7 +127,10 @@ function draw(items) {
     }
     prop.drop();
   }
-  booth.close();
+  closing = setTimeout(() => {
+    still.close();
+    still = null;
+  }, 1500);
 }
 
 const shows = new Set();

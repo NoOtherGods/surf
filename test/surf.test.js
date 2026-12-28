@@ -24,7 +24,8 @@ import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
 import { KINDS, live, patternOf, pulse } from '../src/alive.js';
-import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel, worn } from '../src/unlocks.js';
+import { add as gain, dressed, found, piles, upgrade } from '../src/inventory.js';
+import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel } from '../src/unlocks.js';
 import { Music, leadIn, openness, trackOf } from '../src/music.js';
 import { DELAY, LAST, RATE, SPARE, TRACKS } from '../src/tracks.js';
 import { baked } from '../src/baked.js';
@@ -927,22 +928,45 @@ const BLADE = [[-0.9, 0.9], [1, 17], 0.1];
 const HOOK = [[-3.6, 1], [2, 8.5], 0.14]; // the karambit's curved blade
 const HANDLE = [[-0.7, 0.7], [-7.5, -0.5], 0.36];
 const CURVED = [[-0.2, 2.6], [-8, -0.5], 0.36]; // the karambit's handle, beside its ring
-test('a case is gold one time in ten, never repeats and runs dry', () => {
+test('a case is gold one time in ten, and can hold the same thing twice', () => {
   assert.equal(TIERS.reduce((sum, t) => sum + t.odds, 0), 100);
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const count = TIERS.map(() => 0);
-  for (let i = 0; i < 20000; i++) count[openCase(START, random).tier]++;
-  count.forEach((n, i) => assert.ok(Math.abs(n / 200 - TIERS[i].odds) < 1.2, `${TIERS[i].name} ${n / 200}%`));
-  const owned = [...START];
-  for (let item; (item = openCase(owned, random)); ) {
-    assert.ok(!owned.includes(item.id));
-    owned.push(item.id);
+  const got = new Set();
+  for (let i = 0; i < 20000; i++) {
+    const item = openCase(random);
+    count[item.tier]++;
+    got.add(item.id);
   }
-  assert.equal(owned.length, ITEMS.length);
+  count.forEach((n, i) => assert.ok(Math.abs(n / 200 - TIERS[i].odds) < 1.2, `${TIERS[i].name} ${n / 200}%`));
+  assert.equal(got.size, ITEMS.length);
   assert.equal(reel(ITEMS[3], 40, 34)[34], ITEMS[3]);
   assert.ok(earnedBefore(999).every(itemOf));
-  assert.equal(worn('knife', 'prism/gold', START).id, START[0]);
+});
+
+test('the inventory keeps every copy, and everything from before it', () => {
+  // As it was saved when nobody could have two of a kind.
+  const old = upgrade({ owned: [...START, 'karambit/lava', 'm9/mint', 'spoon/gold'], patterns: { 'karambit/lava': 412 }, shut: 2 });
+  assert.deepEqual(old.copies.map((c) => c.id), [...START, 'karambit/lava', 'm9/mint']);
+  assert.equal(old.shut, 3); // what is no longer made turns back into a case
+  assert.equal(dressed('knife', 'karambit/lava', old).seed, 412);
+  assert.equal(dressed('gloves', undefined, old).id, 'plum');
+  const twin = gain(old, 'karambit/lava', () => 0.5);
+  gain(old, 'm9/mint');
+  const have = upgrade(JSON.parse(JSON.stringify(old)));
+  assert.deepEqual(have, old); // nothing changes the second time
+  assert.equal(new Set(have.copies.map((c) => c.key)).size, have.copies.length);
+  assert.equal(dressed('knife', twin.key, have).seed, 500);
+  // Two patterns are two things; two plain ones lie in a pile.
+  const shelf = piles('knife', have);
+  assert.deepEqual(shelf.map((p) => [p.id, p.count]), [['karambit/lava', 1], ['karambit/lava', 1], ['m9/mint', 2], ['butterfly/steel', 1]].sort((a, b) => itemOf(b[0]).tier - itemOf(a[0]).tier || ITEMS.indexOf(itemOf(a[0])) - ITEMS.indexOf(itemOf(b[0]))));
+  assert.equal(piles('knife', have, 'new')[0].id, 'm9/mint');
+  assert.deepEqual(found('knife', have), [3, 77]);
+  // Only with every skin open can something not owned be worn.
+  assert.equal(dressed('knife', 'prism/gold#9', have).id, START[0]);
+  assert.equal(dressed('knife', 'prism/gold#9', have, true).seed, 9);
+  assert.equal(upgrade({}).copies.length, 2);
 });
 
 test('every red, gold and better moves, and nothing plainer does', () => {
