@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEVELS, buildLevel } from '../src/levels.js';
-import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, starsOf } from '../src/campaign.js';
+import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, rules, starsOf } from '../src/campaign.js';
 import { boardOf, boards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
 import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
@@ -16,6 +16,8 @@ import { CARRIED, packProgress, unpackProgress } from '../src/carry.js';
 
 
 const waiting = PLACES.filter((p) => !MAPS[p.key]); // for their maps, or the campaign
+
+rules.allOpen = false; // these tests are about the order
 
 test('every world has a map, or short levels and marathons', () => {
   assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'painterly', 'realistic']);
@@ -255,4 +257,16 @@ test('progress travels to the home screen app, without the ghosts', async () => 
   const found = `#me-${text}`.match(CARRIED);
   assert.deepEqual(await unpackProgress(found[1]), { prefs: { name: 'Zoë', player: 'a1' }, stars: 12, 'best3.sunset.one': { time: 30.5, track: '' } });
   await assert.rejects(unpackProgress('nonsense'));
+});
+
+test('with everything open, any level can be picked and the next one follows it', () => {
+  rules.allOpen = true;
+  try {
+    const none = () => false;
+    assert.equal(openIn('moon', none).size, 16);
+    assert.equal(openLevels(none).size, 36);
+    assert.equal(nextLevel('moon-s5', none).id, 'moon-s6');
+  } finally {
+    rules.allOpen = false;
+  }
 });

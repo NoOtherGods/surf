@@ -77,6 +77,9 @@ no spirals and no long curves, which on a phone are all holding on. What they ha
 gates to thread in mid-air (`n` in a recipe), jumps that take speed (`j`), crosswind (`g`)
 and rising air (`u`). The wind shows as streaks in the air and is worked out in `src/halls.js`.
 
+For now everything is open to everyone (`rules.allOpen` in `src/campaign.js`). With that off,
+parts open when they are reached and levels in the order below.
+
 Moonwood is the campaign: 14 levels and two marathons, where each one opens the next. Practice
 is 31 levels that are always open, each about one skill (`SKILLS` in `src/suits.js`). Both sets
 are in `src/suitlevels.js`, which `scripts/factory.mjs` writes: it makes recipes round the ideas

@@ -2,7 +2,7 @@ import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
 import { PLACES, PRACTICE, SHORT, SUITS, placeOf, sceneOf } from './suits.js';
 import { TIERS as TIER } from './maps.js';
-import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, starsBefore, starsOf } from './campaign.js';
+import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, rules, starsBefore, starsOf } from './campaign.js';
 import { ITEMS, TIERS, TRAILS, earnedBefore, itemOf, newTrails, nextTrail, openCase, trailOf, worn } from './unlocks.js';
 import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
@@ -666,7 +666,7 @@ function partList(level) {
   if (kept) row('go-on', '▸', 'Continue your run', `${partWord(level)} ${kept.mark + 1} of ${level.acts.length}, ${clock(kept.ticks * TICK)}, ${fallsText(kept.falls)}`, kept);
   row('go-start', '1', kept ? 'Start over' : 'Play from the start', kept ? 'Your saved run goes when you jump in' : `${level.acts.length} ${word}s. A fall takes you back to the start of the ${word}`, null);
   list.append(make('h3', '', `Practice a ${word}`));
-  const far = reached(level.id);
+  const far = rules.allOpen ? level.acts.length : reached(level.id);
   level.acts.forEach(({ name }, i) => i && row(`part-${i + 1}`, i + 1, name, i <= far ? 'Open' : 'Opens when you reach it', { mark: i }, i <= far));
   return list;
 }

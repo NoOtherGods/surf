@@ -28,9 +28,11 @@ import { Music, leadIn, openness, trackOf } from '../src/music.js';
 import { DELAY, LAST, RATE, SPARE, TRACKS } from '../src/tracks.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
-import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, rebuilt, starsBefore, starsOf } from '../src/campaign.js';
+import { addRun, goalsOf, medal, nextLevel, nextMedal, openLevels, rebuilt, rules, starsBefore, starsOf } from '../src/campaign.js';
 
 const map = buildMap();
+
+rules.allOpen = false; // these tests are about the order
 
 test('air strafing gains speed at the right turn rate and not when overturning', () => {
   const run = (degPerSec) => {

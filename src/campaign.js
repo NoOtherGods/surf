@@ -5,6 +5,9 @@ import { baked } from './baked.js';
 import { PLACES, PRACTICE, SHORT, SUIT_LEVELS } from './suits.js';
 import { layoutOf } from './boards.js';
 
+/** While allOpen is on, anyone can play every level and every part. Turn it off to bring the order back: progress is kept either way. */
+export const rules = { allOpen: true };
+
 const OPEN = 2; // unfinished levels on offer at once, so one hard level never blocks the way
 
 /** Every level that counts: the worlds of the suits, then the classics. */
@@ -24,6 +27,7 @@ export const CAMPAIGN = PLACES.find((p) => p.campaign);
  */
 export function openIn(place, done) {
   const all = levelsIn(place);
+  if (rules.allOpen) return new Set(all.map((l) => l.id));
   if (all[0].big) return new Set([all[0].id]);
   if (place === CAMPAIGN.key) return new Set([...all.filter((l) => done(l.id)), all.find((l) => !done(l.id)) ?? all[0]].map((l) => l.id));
   const short = all.filter((l) => !l.marathon);
@@ -34,6 +38,7 @@ export function openIn(place, done) {
 
 /** The classics on offer. done(id) says whether a level has been finished. */
 export function openLevels(done) {
+  if (rules.allOpen) return new Set(LEVELS.map((l) => l.id));
   let left = OPEN;
   return new Set(LEVELS.filter((l) => done(l.id) || left-- > 0).map((l) => l.id));
 }
