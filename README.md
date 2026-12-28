@@ -82,8 +82,8 @@ The others flow (`flows: true`): nothing is saved, and a fall costs one ramp. Ne
 no spirals and no long curves, which on a phone are all holding on. What they have instead:
 gates to thread in mid-air (`n` in a recipe) and jumps that take speed (`j`).
 
-There is no speed limit (`map.cap`; Counter-Strike stops at 3500 on each axis, and the two ported
-maps and Prism Classic, which is marked `capped`, still do). So that long maps stay rideable, their
+There is no speed limit (`map.cap`; Counter-Strike stops at 3500 on each axis, and Prism Classic,
+which is marked `capped`, still does). So that long maps stay rideable, their
 ramps get flatter the faster they are ridden, unless a map is `steep`.
 
 The camera looks up and down by itself, so nothing may be steeper than riders can see across. Recipes
