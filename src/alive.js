@@ -3,6 +3,7 @@
 // glows brighter with speed, and breathes with the bass.
 import * as THREE from 'three';
 import { MORE_BLADES } from './blades.js';
+import { PLAIN } from './plain.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -38,6 +39,11 @@ export const KINDS = {
   blue: { cast: '#3a9cff', glow: 0.7, glint: true },
   glitch: { cast: '#ff3c7a', glow: 0.7, glint: true },
   koi: { cast: '#ff9a5a', glow: 0.9, glint: true },
+  ink: { cast: '#8a8f9c', glow: 0.4 },
+  venom: { cast: '#9cff2a', glow: 0.8 },
+  frost: { cast: '#8fdcff', glow: 0.7, glint: true },
+  damask: { cast: '#cfd6e4', glow: 0.5, glint: true },
+  sun: { cast: '#ff8a2a', glow: 1, glint: true },
   hole: { cast: '#ff9a4a', glow: 0.9, glint: true },
 };
 
@@ -121,8 +127,9 @@ const GLINT = `{float at=mod(uT*7.+uSeed.x*3.,46.)-8.;float run=exp(-pow((p.y-at
 
 /** The pieces of shader for a blade: what to put before the light is worked out, and after. */
 export function bladeCode(kind) {
+  if (PLAIN[kind]) return { common: `${NOISE}\nvarying float vKeen;uniform vec3 uA,uB,uC;`, shape: 'vec2 p=vRest.xy+vec2(0.,vRest.z*.6);', paint: `{${PLAIN[kind]}}` };
   const { shape, paint, more = '' } = BLADES[kind];
-  return { common: `${NOISE}\nvarying float vKeen;${more}`, shape: `vec2 p=vRest.xy+vec2(0.,vRest.z*.6);vec3 view=normalize(vViewPosition);${shape}`, paint: `${paint}${KINDS[kind].glint ? GLINT : ''}` };
+  return { common: `${NOISE}\nvarying float vKeen;${more}`, shape: `vec2 p=vRest.xy+vec2(0.,vRest.z*.6);vec3 view=normalize(vViewPosition);${shape}`, paint: `{${paint}}${KINDS[kind].glint ? GLINT : ''}` };
 }
 
 /*

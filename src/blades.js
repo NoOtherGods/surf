@@ -8,6 +8,43 @@ const STARS = `float stars(vec2 p,float k){vec2 i=floor(p),f=fract(p)-.5;float r
       return step(.52,r)*smoothstep(seen,0.,d)*(size/seen)*(1.1+.9*sin(uT*(1.+3.*fract(r*31.))+r*40.));}`;
 
 export const MORE_BLADES = {
+  // Ink let into water over rice paper: it blooms, thins out and blooms again.
+  ink: {
+    shape: '',
+    paint: `vec2 q=p*vec2(.42,.26)*uSeed.z+uSeed.xy;vec2 w=vec2(af(q+vec2(0.,uT*.045)),af(q.yx+vec2(uT*.04,5.)));float a=af(q*1.3+w*2.4-uT*.03);float b=af(q*2.8+w*3.2+vec2(3.,-uT*.05));
+      float wet=smoothstep(.40,.62,a+.05*uBass),rim=smoothstep(.36,.42,a)*(1.-smoothstep(.42,.50,a));body=vec3(.74,.70,.61)*(.92+.12*an(p*6.));body=mix(body,vec3(.20,.21,.26),.75*rim);body=mix(body,mix(vec3(.10,.11,.15),vec3(.006,.006,.012),smoothstep(.3,.62,b)),wet);
+      shine=mix(.6,1.3,wet);lit=vec3(.25,.28,.4)*rim*(.05+.12*uHeat);`,
+  },
+  // Something green and alive under the steel: veins that pump, and drops that run off the edge.
+  venom: {
+    shape: 'float cell=af(p*vec2(.9,.5)*uSeed.z+uSeed.xy+.3*sin(uT*.3));n=normalize(n+vec3((cell-.5)*.55,0.,0.));',
+    paint: `vec2 q=p*vec2(.8,.42)*uSeed.z+uSeed.xy;vec2 w=vec2(af(q+uT*.05),af(q.yx-uT*.04));float vein=1.-abs(2.*af(q*1.2+w*1.3)-1.);vein=smoothstep(.86,.985,vein);
+      float pump=.45+.55*pow(.5+.5*sin(p.y*.8-uT*2.1+uSeed.x),4.);vec2 g=vec2(p.x*1.6+uSeed.y,p.y*.55+uT*.5);vec2 i=floor(g),f=fract(g)-.5;float r=ah(i);float drop=step(.72,r)*smoothstep(.2,.05,length(f*vec2(1.,.8+.7*step(0.,f.y))));
+      body=mix(vec3(.012,.02,.008),vec3(.03,.07,.012),cell);lit=vec3(.42,1.,.04)*(vein*pump*(.75+.4*uHeat+.6*uBass)+drop*.55)+vec3(.10,.3,.01)*smoothstep(.5,.8,cell)*.3;lit+=vec3(.3,.8,.03)*vKeen*vKeen*.22;shine=mix(1.15,.5,vein);`,
+  },
+  // Clear ice with cracks deep inside, and frost that creeps in from the edge and melts back.
+  frost: {
+    shape: 'n=normalize(n+vec3(.16*(an(p*vec2(1.6,.8)+uSeed.xy)-.5),0.,0.));',
+    more: 'float crack(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 o=vec2(float(x),float(y));vec2 c=o+vec2(ah(i+o),ah(i+o+17.))-f;float d=dot(c,c);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(b)-sqrt(a);}',
+    paint: `vec2 far=view.xy*1.1-n.xy*.3;vec2 q=p*vec2(.75,.4)*uSeed.z+uSeed.xy;float c1=smoothstep(.07,.0,crack(q)),c2=smoothstep(.09,.0,crack(q*1.7+far*.9+5.));
+      float deep=af(q*.8+far*.7+vec2(0.,uT*.03));body=mix(vec3(.01,.07,.16),vec3(.10,.42,.68),smoothstep(.3,.75,deep));
+      float line=.42+.22*sin(uT*.35+uSeed.x)-.12*uHeat;float fr=smoothstep(line,line-.3,af(q*2.2)+.25-.75*vKeen);float needle=an(vec2(p.x*5.+p.y*3.,p.y*9.-p.x*4.));body=mix(body,vec3(.80,.92,1.)*(.7+.4*needle),fr*.85);
+      float run=exp(-pow((fract(p.y*.05-uT*.09+uSeed.y)-.5)*9.,2.));lit=vec3(.45,.85,1.)*(c1*.3+c2*.16)*(.35+1.1*run+.4*uHeat+.6*uBass)*(1.-fr*.6)+vec3(.05,.14,.22)*deep*.5;shine=mix(1.35,.7,fr);`,
+  },
+  // Folded steel whose layers slowly flow.
+  damask: {
+    shape: 'vec2 dq=p*vec2(.5,.3)*uSeed.z+uSeed.xy;vec2 dw=vec2(af(dq+vec2(0.,uT*.06)),af(dq.yx+vec2(uT*.05,4.)));float lay=af(dq*1.1+dw*1.9)*9.+p.x*.5;float fold=sin(lay*6.2832);n=normalize(n+vec3(.10*cos(lay*6.2832),0.,0.));',
+    paint: `float fade1=1.-smoothstep(.35,1.1,fwidth(lay));float k=.5+.5*fold*fade1;k=smoothstep(.2,.8,k);body=mix(vec3(.045,.047,.058),vec3(.62,.65,.70),k);
+      float run=exp(-pow((fract(lay*.11-uT*.10)-.5)*8.,2.));lit=vec3(1.,.62,.28)*(1.-k)*run*(.16+.4*uHeat+.35*uBass);shine=mix(.85,1.4,k);`,
+  },
+  // The skin of a star: boiling grains, dark spots, and arcs that leap along the edge.
+  sun: {
+    shape: '',
+    paint: `vec2 q=p*vec2(.7,.46)*uSeed.z+uSeed.xy;vec2 w=vec2(af(q*1.4+vec2(uT*.07,-uT*.12)),af(q.yx*1.4-vec2(uT*.09,uT*.05)));float g=af(q*2.6+w*2.6);float big=af(q*.7+w*.6-uT*.04);
+      float grain=1.-abs(2.*an(q*7.+w*5.+uT*.2)-1.);float spot=smoothstep(.36,.26,big);float t=clamp(g*1.15+.16*grain-.75*spot+.12*uHeat,0.,1.);
+      vec3 c=mix(vec3(.10,.006,.0),vec3(.95,.14,.01),smoothstep(.18,.46,t));c=mix(c,vec3(1.,.52,.06),smoothstep(.44,.66,t));c=mix(c,vec3(1.,.90,.55),smoothstep(.66,.88,t));
+      float arc=pow(1.-abs(2.*af(vec2(p.y*.55-uT*.35,p.x*1.4+uSeed.y))-1.),9.);body=c*.25;lit=c*(.72+.3*uHeat+.4*uBass)+vec3(1.,.55,.15)*(vKeen*vKeen*(.35+.9*arc)+.35*arc*smoothstep(.5,.7,t));shine=.35;`,
+  },
   // Oil sliding over black steel, its colours changing with the angle.
   oil: {
     shape: `vec2 slope=ripple(${FLOW},uT*.45);n=normalize(n+vec3(slope,0.)*.07);`,

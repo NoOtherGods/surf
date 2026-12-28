@@ -21,6 +21,9 @@ export const SUITS = [
     { key: 'nit', tier: 2, name: 'Night Launch', look: 'nightlaunch', css: ['#12283f', '#ffb21f'] },
     { key: 'blu', tier: 2, name: 'Blue Canyon', look: 'bluecanyon', css: ['#1d2f6b', '#6fe3e8'] },
     { key: 'emb', tier: 4, name: 'Ember', look: 'ember', css: ['#c2453a', '#ffb45a'] },
+    { key: 'blp', tier: 1, name: 'Blueprint', look: 'blueprint', css: ['#1f56b4', '#dcebff'] },
+    { key: 'pri', tier: 2, name: 'Prism', look: 'prism', css: ['#0b0b12', '#ff3b5c'] },
+    { key: 'aft', tier: 3, name: 'Afterglow', look: 'afterglow', css: ['#140a1c', '#ff7a2e'] },
     { key: 'roc', tier: 3, name: 'Rocket Coast', look: 'rockets', css: ['#46a7ad', '#ffb21f'] },
   ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [

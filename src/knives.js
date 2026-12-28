@@ -4,6 +4,7 @@
 // either side and 0.5 deep.
 import * as THREE from 'three';
 import { KINDS, bladeCode, live, patternOf } from './alive.js';
+import { PLAIN } from './plain.js';
 
 /** Many shapes as one mesh, so each colour costs one draw call. */
 export function solid(geos, material) {
@@ -25,10 +26,11 @@ export function metal(color, { brush = 0, flat = false } = {}) {
   material.accent = { value: new THREE.Color(0) }; // light of its own, faint
   material.seed = { value: patternOf(0) };
   material.kind = null;
+  material.colours = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() } }; // for the still patterns
   material.mid = { value: 0 }; // where the middle of the blade is, half way up it
   material.onBeforeCompile = (shader) => {
     const code = material.kind && bladeCode(material.kind);
-    Object.assign(shader.uniforms, { polish: material.polish, accent: material.accent }, code && { ...live, uSeed: material.seed, uMid: material.mid });
+    Object.assign(shader.uniforms, { polish: material.polish, accent: material.accent }, code && { ...live, ...material.colours, uSeed: material.seed, uMid: material.mid });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vRest;${code ? 'attribute float keen;varying float vKeen;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position;${code ? 'vKeen = keen;' : ''}`);
@@ -363,13 +365,14 @@ export function buildKnife(id, p) {
 }
 
 /** Colours a knife. A blade fades through its colours from base to point. */
-export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3', shine = false, cord = '#6f7a4a', alive = null, seed = 0 } = {}) {
+export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3', shine = false, cord = '#6f7a4a', alive = null, still = null, seed = 0 } = {}) {
   p.grip.color.set(grip);
   p.cord.color.set(cord);
   p.glow.color.set(colours.at(-1)).lerp(new THREE.Color('#ffffff'), 0.25);
-  p.steel.polish.value = shine ? 1.35 : 1;
-  if (p.steel.kind !== alive) {
-    p.steel.kind = alive;
+  p.steel.polish.value = shine === true ? 1.35 : shine || 1;
+  const kind = alive ?? (PLAIN[still] ? still : null);
+  if (p.steel.kind !== kind) {
+    p.steel.kind = kind;
     p.steel.needsUpdate = true;
   }
   p.steel.seed.value.copy(patternOf(seed));
@@ -377,6 +380,7 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
   p.grip.accent.value.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.1 * KINDS[alive].glow : 0);
   p.cord.emissive.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.16 * KINDS[alive].glow : 0);
   if (alive) p.steel.mid.value = middle(knife);
+  Object.values(p.steel.colours).forEach((u, i) => u.value.set(colours[i] ?? colours.at(-1)));
   const stops = colours.map((c) => new THREE.Color(c));
   const c = new THREE.Color();
   for (const { geometry } of knife.edges) {
@@ -393,7 +397,7 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
       out.push(c.r, c.g, c.b);
     }
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
-    if (alive) geometry.setAttribute('keen', new THREE.Float32BufferAttribute(Float32Array.from({ length: at.count }, (_, i) => keen(knife, Math.floor(i / strip), i % 6)), 1));
+    if (kind) geometry.setAttribute('keen', new THREE.Float32BufferAttribute(Float32Array.from({ length: at.count }, (_, i) => keen(knife, Math.floor(i / strip), i % 6)), 1));
   }
 }
 

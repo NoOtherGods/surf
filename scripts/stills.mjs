@@ -18,24 +18,57 @@ const server = createServer((req, res) => {
   }
 });
 await new Promise((go) => server.listen(0, go));
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const url = `http://localhost:${server.address().port}/`;
+const ACROSS = 12;
+const { ITEMS } = await import(new URL('src/unlocks.js', root));
+const rows = Math.ceil(ITEMS.length / ACROSS);
+
+// Without a graphics card this is slow, so four browsers draw a few rows each.
+const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const TEAM = 4;
+const share = Math.ceil(rows / TEAM);
+const strips = await Promise.all(Array.from({ length: TEAM }, async (_, k) => {
+  const browser = await launch();
+  const page = await browser.newPage();
+  page.setDefaultTimeout(0);
+  await page.goto(url);
+  const data = await page.evaluate(async ([from, to]) => {
+    const [{ pictures, SHEET }, { ITEMS: all }, { gloveUp }, { Hands }, { pulse }] = await Promise.all(['gallery', 'unlocks', 'looks/hand', 'hands', 'alive'].map((name) => import(`/src/${name}.js`)));
+    await gloveUp(new Hands(true)); // the full glove, not the simple one
+    pulse(0.1);
+    const some = all.slice(from, to);
+    const canvas = Object.assign(document.createElement('canvas'), { width: SHEET.w * SHEET.across, height: SHEET.h * Math.ceil(some.length / SHEET.across) });
+    const pen = canvas.getContext('2d');
+    const shots = pictures(some);
+    for (const [i, item] of some.entries()) {
+      const img = new Image();
+      img.src = shots.get(item.id);
+      await img.decode();
+      pen.drawImage(img, (i % SHEET.across) * SHEET.w, Math.floor(i / SHEET.across) * SHEET.h);
+    }
+    return canvas.toDataURL();
+  }, [k * share * ACROSS, (k + 1) * share * ACROSS]);
+  await browser.close();
+  return data;
+}));
+
+const browser = await launch();
 const page = await browser.newPage();
-await page.goto(`http://localhost:${server.address().port}/`);
-const data = await page.evaluate(async () => {
-  const [{ pictures, SHEET }, { ITEMS }, { gloveUp }, { Hands }, { pulse }] = await Promise.all(['gallery', 'unlocks', 'looks/hand', 'hands', 'alive'].map((f) => import(`/src/${f}.js`)));
-  await gloveUp(new Hands(true)); // the full glove, not the simple one
-  pulse(0.1);
-  const canvas = Object.assign(document.createElement('canvas'), { width: SHEET.w * SHEET.across, height: SHEET.h * Math.ceil(ITEMS.length / SHEET.across) });
-  const pen = canvas.getContext('2d');
-  const shots = pictures(ITEMS);
-  for (const [i, item] of ITEMS.entries()) {
-    const img = new Image();
-    img.src = shots.get(item.id);
+await page.goto(url);
+const data = await page.evaluate(async (list) => {
+  const all = await Promise.all(list.map(async (src) => {
+    const img = Object.assign(new Image(), { src });
     await img.decode();
-    pen.drawImage(img, (i % SHEET.across) * SHEET.w, Math.floor(i / SHEET.across) * SHEET.h);
+    return img;
+  }));
+  const canvas = Object.assign(document.createElement('canvas'), { width: all[0].width, height: all.reduce((sum, img) => sum + img.height, 0) });
+  let y = 0;
+  for (const img of all) {
+    canvas.getContext('2d').drawImage(img, 0, y);
+    y += img.height;
   }
   return canvas.toDataURL('image/webp', 0.86);
-});
+}, strips);
 writeFileSync(new URL('src/looks/stills.webp', root), Buffer.from(data.split(',')[1], 'base64'));
 await browser.close();
 server.close();

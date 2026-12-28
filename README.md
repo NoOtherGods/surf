@@ -96,6 +96,10 @@ another season: `src/looks/hours.js` gives them their own light, sky, colours an
 one thing each that only they have. The classic levels, the tutorial and Sunset are drawn in
 the worlds as well.
 
+Three are made of lines (`src/looks/grid.js`): Blueprint, Prism and Afterglow. Their idea, one
+thought and one colour at a time in the dark, comes from surf_kitsune; the maps are our own.
+Nearly all of their scenery is one draw of boxes, so they are the lightest worlds on a phone.
+
 How a world looks is in `src/looks/`, one part per world, and is only fetched when somebody
 goes there. `src/looks/index.js` names them all. In some worlds a fall ends on the ground, which
 only the browser knows, so replays of runs with falls there can drift from what the player saw.
@@ -149,8 +153,8 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world
 - `src/campaign.js`: which levels are open, medals, goals and stars
 - `src/unlocks.js`: what cases hold and how likely it is, and the streaks stars buy
-- `src/alive.js`: the skins that move by themselves, on everything red, gold and better
-- `src/alive.js`, `src/blades.js`: the skins that move; run `node scripts/stills.mjs` after changing how any item looks
+- `src/alive.js`, `src/blades.js`: the skins that move by themselves, on everything red, gold and better
+- `src/plain.js`: the patterns that sit still, on plainer ones; run `node scripts/stills.mjs` after changing how any item looks
 - `src/inventory.js`: every copy a player has, with its pattern; `src/locker.js`: looking through them and trading five for one better; `src/parade.js`: one of them up close
 - `src/case.js`: opening a case; `src/gallery.js`: the pictures of knives and gloves
 - `src/effects.js`: speed streaks and sparks

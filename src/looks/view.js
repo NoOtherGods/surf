@@ -152,7 +152,7 @@ export class View {
       this.slant();
     }
     this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
-    this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape);
+    this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape, world.hue?.(map));
     this.addEnds(world, kit);
     dye.with = world.dye ?? null;
     const land = world.build(kit);

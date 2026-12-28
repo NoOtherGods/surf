@@ -365,11 +365,13 @@ export function paintedRamps(look, seams = 512, over = {}) {
 }
 
 /** Every ramp of a course, the still ones merged by where they are. Returns the ones that move. */
-export function layRamps(map, material, group, shape) {
+export function layRamps(map, material, group, shape, hue) {
   const near = new Map();
   const movers = new Map();
   for (const run of runsOf(map)) {
     const g = rampGeometry(run, shape);
+    // A colour for each part of the map, in the worlds that have one.
+    if (hue) g.setAttribute('hue', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => hue(run.list[0].piece ?? 0).toArray()).flat(), 3));
     if (run.mover) {
       const mesh = new THREE.Mesh(g, material);
       mesh.castShadow = mesh.receiveShadow = true;

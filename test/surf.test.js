@@ -23,6 +23,7 @@ import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
+import { PLAIN } from '../src/plain.js';
 import { KINDS, live, patternOf, pulse } from '../src/alive.js';
 import { PRICE, add as gain, chances, dressed, found, piles, spare, trade, upgrade } from '../src/inventory.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel } from '../src/unlocks.js';
@@ -991,7 +992,7 @@ test('the inventory keeps every copy, and everything from before it', () => {
   const shelf = piles('knife', have);
   assert.deepEqual(shelf.map((p) => [p.id, p.count]), [['karambit/lava', 1], ['karambit/lava', 1], ['m9/mint', 2], ['butterfly/steel', 1]].sort((a, b) => itemOf(b[0]).tier - itemOf(a[0]).tier || ITEMS.indexOf(itemOf(a[0])) - ITEMS.indexOf(itemOf(b[0]))));
   assert.equal(piles('knife', have, 'new')[0].id, 'm9/mint');
-  assert.deepEqual(found('knife', have), [3, 161]);
+  assert.deepEqual(found('knife', have), [3, 308]);
   // Only with every skin open can something not owned be worn.
   assert.equal(dressed('knife', 'prism/gold#9', have).id, START[0]);
   assert.equal(dressed('knife', 'prism/gold#9', have, true).seed, 9);
@@ -1027,6 +1028,7 @@ test('every red, gold and better moves, and nothing plainer does', () => {
   for (const item of ITEMS) {
     assert.equal(patterned(item), item.tier >= 3, item.id);
     if (item.slot === 'knife' && item.alive) assert.ok(KINDS[item.alive], item.id);
+    if (item.still) assert.ok(PLAIN[item.still], item.id);
   }
   assert.deepEqual(patternOf(412), patternOf(412));
   assert.notDeepEqual(patternOf(412), patternOf(413));

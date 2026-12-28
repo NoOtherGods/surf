@@ -298,6 +298,59 @@ export const MAPS = {
       ['Triumph', [0.52, 0.59], 'N nN S hS W H5 D*1.8 jN N*1.3 N', 'Everything Rome has left.'],
     ],
   },
+  // Three that owe their idea to surf_kitsune: nothing round the course but the dark, a
+  // grid on every ramp, and one thought at a time. This one is a drawing, and flows.
+  blp: {
+    tier: 1, flows: true, tries: [1.1, 1.35], about: 'White lines on blue paper: long banks, broad steps and a dive off the page',
+    acts: [
+      ['First sketch', [0, 0.05], 'P N N V N'],
+      ['Ruler', [0.04, 0.1], 'V N lN V N'],
+      ['Staircase', [0.08, 0.15], 'N S S lS S N'],
+      ['Section A', [0.1, 0.17], 'N T N T V'],
+      ['Compass', [0.13, 0.2], 'N<15 V N>15 N nN'],
+      ['Stepping squares', [0.16, 0.23], 'V H3 N H3 V'],
+      ['Elevation', [0.18, 0.26], 'N D N uN V'],
+      ['Loose sheets', [0.2, 0.28], 'N lM N rM V N'],
+      ['Off the page', [0.22, 0.32], 'D*2 V N nN lN rN B N*1.3 N'],
+    ],
+  },
+  // Thirteen rooms, each with one colour and one idea.
+  pri: {
+    tier: 2, stages: true, tries: [1.4, 4], about: 'Thirteen rooms in the dark, each with one colour and one trick',
+    acts: [
+      ['Red', [0.1, 0.17], 'P N lN N', 'Leave from the very end of each slab.'],
+      ['Orange', [0.13, 0.2], 'N [ ] [ N', 'Walls, left and right. Fly across.'],
+      ['Amber', [0.16, 0.23], 'N nN N nN N', 'Through the slots.'],
+      ['Yellow', [0.19, 0.26], 'V D D N', 'Two drops. Land early on both.'],
+      ['Lime', [0.23, 0.3], 'N S lS rS S N', 'Short ones. Look one ahead.'],
+      ['Green', [0.26, 0.33], 'N D*2.4 jN N', 'Down the shaft, and spend it on the jump.'],
+      ['Teal', [0.29, 0.36], 'T lT F rT N', 'Two lanes. Swap when it suits you.'],
+      ['Cyan', [0.33, 0.4], 'N H4 V H6 N', 'The blocks bounce you. Aim for the middle.'],
+      ['Blue', [0.36, 0.43], 'N<25 nN>25 N<20 N', 'Bend, slot, bend.'],
+      ['Indigo', [0.4, 0.47], 'N W lW rW N', 'They run out to a point. Get off high.'],
+      ['Violet', [0.43, 0.5], 'B jN jN nN N', 'Speed, two jumps, and a slot.'],
+      ['Magenta', [0.46, 0.53], 'V M lM mH4 M N', 'Nothing here keeps still.'],
+      ['White', [0.5, 0.58], 'N [ nN H5 lW D*1.8 jN N*1.3 N', 'Every room again, in one go.'],
+    ],
+  },
+  // A sunset that goes out along the way, from white heat to the last blue.
+  aft: {
+    tier: 3, tries: [2.5, 10], about: 'The last light goes out as you ride: slots, shafts, bare walls, and then the dark',
+    acts: [
+      ['White heat', [0.3, 0.38], 'P N lN V rN N lN V N'],
+      ['Gold', [0.42, 0.5], 'N nN lN nN V N rN nN N'],
+      ['Copper', [0.44, 0.54], 'V [ ] [ N ] [ V N'],
+      ['Furnace', [0.46, 0.56], 'N D*2 D N lW N D V N'],
+      ['Embers', [0.48, 0.58], 'N H5 lN mH4 rN H5 V N'],
+      ['Red shift', [0.5, 0.6], 'N<30 N>30 nN V N<25 W N>25 N'],
+      ['Rose', [0.54, 0.64], 'V T lF rT N hS hS lS N V N'],
+      ['Afterimage', [0.56, 0.66], 'N M nN lM rM [ N lM nN N'],
+      ['Violet hour', [0.6, 0.7], 'B jN jN lW rW N D jN N'],
+      ['The shaft', [0.62, 0.72], 'N D*2.5 [ ] D nN N'],
+      ['Last blue', [0.65, 0.75], 'W N>25 W<25 nN H6 lN W nN N'],
+      ['Lights out', [0.68, 0.78], 'D*2 ] [ M lW nN jN rW H6 nN N*1.3 N'],
+    ],
+  },
   // Tier 4 brings the air into it. Red canyons at sunset: long drops, and hot air
   // that carries flights far longer than they look.
   emb: {
