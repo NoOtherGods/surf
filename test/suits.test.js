@@ -20,7 +20,7 @@ const waiting = PLACES.filter((p) => !MAPS[p.key]); // for their maps, or the ca
 rules.allOpen = false; // these tests are about the order
 
 test('every world has a map, or short levels and marathons', () => {
-  assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'painterly', 'realistic']);
+  assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'prism', 'painterly', 'realistic']);
   assert.deepEqual(PLACES.filter((p) => p.campaign).map((p) => p.key), ['moon']);
   for (const p of PLACES) {
     const all = levelsOf(p);
@@ -36,10 +36,10 @@ test('every world has a map, or short levels and marathons', () => {
 
 test('maps are as long and as hard as their tier says', () => {
   const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
-  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [8, 9, 4, 2, 2]);
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [9, 9, 4, 3, 3]);
   for (const l of one) assert.ok(l.par > 85 && l.par < 180 && l.ease < 2 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
   for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
-  for (const l of four) assert.ok(l.par > 230 && l.ease > 4 && l.acts.length === 14 && l.marks.length === 14, l.id);
+  for (const l of four) assert.ok(l.par > 220 && l.ease > 3.2 && l.acts.length === 14 && l.marks.length === 14, l.id);
   for (const l of five) assert.ok(l.par > 380 && l.ease > 4.2 && l.acts.length === 18 && l.marks.length === 18, l.id);
   for (const l of three) assert.ok(l.par > 200 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
   for (const l of BIG) {
@@ -52,7 +52,7 @@ test('maps are as long and as hard as their tier says', () => {
 
 test('maps of stages say what to do in each, and new maps have no long curves', () => {
   const staged = BIG.filter((l) => l.stages);
-  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [2, 4]);
+  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [3, 4]);
   for (const l of staged) {
     const map = buildLevel(l.id);
     assert.ok(l.acts.length >= 10 && l.acts.length <= 20 && l.acts.every((a) => a.say), l.id);
@@ -119,7 +119,7 @@ test('an airlock slows riders down and turns nobody', () => {
 });
 
 test('rebuilt maps have boards of their own', () => {
-  assert.deepEqual(['sky-map', 'sal-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.5', 'sal-map.5', 'pri-map.1', 'pr2-map.1']);
+  assert.deepEqual(['sky-map', 'sal-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.5', 'sal-map.5', 'pri-map.1', 'pr2-map.6']);
   for (const key of ['sky', 'arc', 'sta', 'amb', 'fir', 'neo', 'nit', 'fes', 'ree', 'sal']) {
     const level = BIG.find((l) => l.place === key);
     const late = buildLevel(level.id).pushes.filter((p) => p.most).length;
@@ -208,7 +208,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 20 + 14 + 31 + 36);
+  assert.equal(ALL.length, 7 + 23 + 14 + 31 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');

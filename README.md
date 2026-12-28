@@ -63,7 +63,7 @@ and kept the same way:
 
 ## The worlds
 
-`src/suits.js` lists the suits (Minimal, Painterly, Realistic) and their worlds. Each
+`src/suits.js` lists the suits (Minimal, Prism, Painterly, Realistic) and their worlds. Each
 world is a tier, from 1 (beaten with twenty minutes of learning to surf) to 5 (a project
 of several days), and one long map, written by hand in `src/maps.js` as a list of acts.
 After changing one:
@@ -105,7 +105,8 @@ another season: `src/looks/hours.js` gives them their own light, sky, colours an
 one thing each that only they have. The classic levels, the tutorial and Sunset are drawn in
 the worlds as well.
 
-Four are made of lines (`src/looks/grid.js`): Blueprint, Prism, Prism II and Afterglow. Their idea, one
+Seven are made of lines (`src/looks/grid.js`): Blueprint, Afterglow and the Prism suite, which has
+a map in every tier: Zero, Prism, Mirror, II and Black. Their idea, one
 thought and one colour at a time in the dark, comes from surf_kitsune; the maps are our own.
 Nearly all of their scenery is one draw of boxes, so they are the lightest worlds on a phone.
 

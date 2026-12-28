@@ -1,4 +1,4 @@
-// Three worlds of nothing but lines: Blueprint, Prism and Afterglow. The idea of one
+// Worlds of nothing but lines: Blueprint, the five Prisms and Afterglow. The idea of one
 // colour and one thought at a time in the dark comes from surf_kitsune by Arblarg.
 // Almost everything here is a box that knows its own size, so its edges and its grid
 // can be drawn crisp from any distance, and thousands of them cost one draw.
@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // --- One colour for each part of the course ------------------------------------------
 
 /** The colour of a piece, by the part of the map it is in. On other levels the colours go by from start to finish. */
-function hues(map, colours) {
+function hues(map, colours, halves = false) {
   const acts = levelOf(map.id)?.acts;
   const list = colours.map((c) => (Array.isArray(c) ? c.map(rgb) : rgb(c)));
   const count = map.pieces.length;
@@ -20,13 +20,17 @@ function hues(map, colours) {
     const step = map.pieces[piece]?.step ?? 0;
     const k = acts ? acts.findLastIndex((a) => a.from <= step) : Math.floor((piece / count) * list.length);
     const own = list[clamp(k, 0, 99) % list.length];
-    return Array.isArray(own) ? own[step % 2] : own; // two colours take turns, ramp by ramp
+    if (!Array.isArray(own)) return own;
+    if (!halves || !acts) return own[step % own.length]; // its colours take turns, ramp by ramp
+    const from = acts[k].from;
+    const to = acts[k + 1]?.from ?? map.steps.at(-1) + 1;
+    return own[step - from < (to - from) / 2 ? 0 : 1]; // one for each half of the part
   };
 }
 
 /** The same by how far along. */
-function hueAlong({ map }, colours) {
-  const hue = hues(map, colours);
+function hueAlong({ map }, colours, halves) {
+  const hue = hues(map, colours, halves);
   const { path } = map;
   return (d) => {
     let [i, top] = [0, path.length - 1];
@@ -330,7 +334,7 @@ export const prism = {
 };
 
 // --- Prism II: two colours, two ideas -----------------------------------------------------------
-const PAIRS = [['#ff2a3c', '#ffb020'], ['#ff6a1a', '#2f7dff'], ['#ffd21f', '#9a3cff'], ['#a8f01e', '#ff34a0'], ['#22e05a', '#ff3040'], ['#16e0c0', '#ff7a1a'], ['#1fd0ff', '#ffe22a'], ['#2f6dff', '#a8f01e'], ['#5a4bff', '#ffc030'], ['#a03cff', '#3cffb0'], ['#ff34d0', '#1fd0ff'], ['#ffffff', '#a4a4bc']];
+const PAIRS = [['#ff2a3c', '#ffb020'], ['#ff6a1a', '#2f7dff'], ['#ffd21f', '#9a3cff'], ['#a8f01e', '#ff34a0'], ['#22e05a', '#ff3040'], ['#16e0c0', '#ff7a1a'], ['#1fd0ff', '#ffe22a'], ['#2f6dff', '#a8f01e'], ['#5a4bff', '#ffc030'], ['#a03cff', '#3cffb0'], ['#ff34d0', '#1fd0ff'], ['#ffab14', '#2f9dff'], ['#ff4a7a', '#1fe08a'], ['#ffffff', '#a4a4bc']];
 export const prism2 = {
   ...prism, name: 'Prism II', about: 'Shafts, towers and turns in the dark, two colours each',
   hue: (map) => hues(map, PAIRS),
@@ -355,6 +359,114 @@ export const prism2 = {
       list.push({ p: p.clone().addScaledVector(end.right, Math.cos(a) * 5200).add(v(0, Math.sin(a) * 5200, 0)), size: [720, 720, 720], turn: end.yaw, tip: [0, a], spin: 0.4, hue: rgb(PAIRS[i % 11][i % 2]), fill: 0.2 });
     }
     group.add(blocks(list, { face: '#050507', edge: 14, base: 0.55, wave: 0.9, grid: 0.34, sunny: 0.2 }));
+  },
+};
+
+// --- Prism Zero: solid colours, before the lines take over ------------------------------------------
+const SWEETS = ['#ff7a9c', '#ff8a6a', '#ffb648', '#ffe25a', '#7aeb9a', '#48dcd0', '#5ab4ff', '#b08aff', '#ff7ad0', '#fff0d0'];
+export const prism0 = {
+  ...prism, name: 'Prism Zero', about: 'Solid colours and simple shapes, one room at a time',
+  sky: { high: '#0d0a24', mid: '#1d1840', sunSize: 0, sun: '#000000', stars: 0.5, bands: '#241d4c' },
+  near: '#241e4a', far: '#17122f', mist: '#120e28', dens: 0.00003,
+  hue: (map) => hues(map, SWEETS),
+  ownBoxes: true,
+  rampMaterial: () => gridRamps({ face: '#1c1738', face2: '#2c2450', boost: '#ffffff', fill: 0.34, grid: 0.3, edge: 1 }),
+  stoneMaterial: () => gridStone('#1b1638', '#d8d0ff'),
+  build(kit) {
+    const { way, group } = kit;
+    const hue = hueAlong(kit, SWEETS);
+    const list = frames(kit, hue, { every: 6400, thick: 90 });
+    list.push(...solids(kit, hue));
+    // Few things, but big and whole: cubes, bars that lie across, and stacks like toys.
+    list.push(...beside(way, Math.round(120 * way.size), 19, [3000, 15000], (s, r, off, d) => {
+      const w = mix(500, 1500, r());
+      const p = s.p.clone().add(v(0, mix(-2200, 1900, r()), 0));
+      const more = { hue: hue(d), at: d, fill: 0.36 };
+      if (r() < 0.4) return [{ p, size: [w, w, w], tip: [0.62, 0.78], turn: r() * TAU, spin: r() < 0.5 ? 0.16 : -0.12, ...more }];
+      if (r() < 0.5) return [{ p, size: [w * 2.6, w * 0.4, w * 0.4], turn: r() * TAU, tip: [0, 0.4], ...more }];
+      return [1, 0.72, 0.46].map((k, i) => ({ p: p.clone().add(v(0, w * [0, 0.62, 1.12][i], 0)), size: [w * k, w * 0.5, w * k], turn: s.yaw + i * 0.35, ...more }));
+    }));
+    const end = way.at(way.length);
+    const p = end.p.clone().addScaledVector(end.ahead, 12000).add(v(0, 1200, 0));
+    SWEETS.forEach((c, i) => list.push({ p: p.clone().add(v(0, (i - 4.5) * 900, 0)), size: [6200 - i * 520, 800, 6200 - i * 520], turn: end.yaw + i * 0.16, spin: 0.05, hue: rgb(c), fill: 0.4 }));
+    group.add(blocks(list, { face: '#120e28', edge: 10, base: 0.4, wave: 0.5, grid: 0.12, sunny: 0.75 }));
+  },
+};
+
+// --- Prism Mirror: everything twice -------------------------------------------------------------------
+const TWINS = [['#ff2a3c', '#14e0d0'], ['#ff6a1a', '#1f9dff'], ['#ffab14', '#3f5cff'], ['#ffe22a', '#7a3cff'], ['#a8f01e', '#c83cff'], ['#22e05a', '#ff34b0'], ['#16e0b0', '#ff3a5c'], ['#1fd0ff', '#ff7a1a'], ['#2f7dff', '#ffc02a'], ['#6a4bff', '#c8f02a'], ['#b03cff', '#4af07a'], ['#ffffff', '#ff34d0']];
+export const prism3 = {
+  ...prism, name: 'Prism Mirror', about: 'Every room twice, once in each colour',
+  sky: { high: '#04050a', mid: '#07090f', sunSize: 0, sun: '#000000', stars: 0.2, bands: '#0c1018' },
+  hue: (map) => hues(map, TWINS, true),
+  ownBoxes: true,
+  build(kit) {
+    const { way, group, map } = kit;
+    const hue = hueAlong(kit, TWINS, true);
+    const list = frames(kit, hue, { every: 3400 });
+    list.push(...solids(kit, hue));
+    // Whatever stands on one side stands on the other, and hangs upside down below.
+    const r = dice(83);
+    const tries = Math.round(75 * way.size);
+    for (let i = 0; i < tries; i++) {
+      const d = ((i + 0.5) / tries) * way.length;
+      const off = mix(2700, 10000, r() ** 1.7);
+      const w = mix(300, 900, r());
+      const h = mix(700, 4200, r() * r());
+      const cube = r() < 0.25;
+      const twins = [-1, 1].flatMap((side) => {
+        const s = way.beside(d, side * off);
+        return [1, -1].map((up) => ({ p: s.p.clone().add(v(0, -500 + up * (cube ? 1500 : h / 2 + 90), 0)), size: cube ? [w, w, w] : [w, h, w], turn: s.yaw, hue: hue(d), at: d, cell: cube ? 0 : 256, fill: up > 0 ? 0.06 : 0.02, spin: cube ? 0.25 * side * up : 0, tip: cube ? [0.62, 0.78] : undefined }));
+      });
+      if (twins.every((b) => free(way, b, 620))) list.push(...twins);
+    }
+    // The mirror itself: a white frame half way through every room.
+    const { acts } = levelOf(map.id) ?? {};
+    acts?.forEach(({ from }, a) => {
+      const to = acts[a + 1]?.from ?? map.steps.at(-1) + 1;
+      const at = map.path.find((q) => (map.pieces[q.piece]?.step ?? 0) >= from + (to - from) / 2)?.at;
+      if (at == null) return;
+      const s = way.at(at);
+      for (const [x, y, size] of [[-2000, 300, [110, 4100, 110]], [2000, 300, [110, 4100, 110]], [0, 2350, [4110, 110, 110]], [0, -1750, [4110, 110, 110]]]) {
+        const b = { p: s.p.clone().addScaledVector(s.right, x).add(v(0, y, 0)), size, turn: s.yaw, hue: rgb('#ffffff'), at, fill: 0.5 };
+        if (free(way, b, 420)) list.push(b);
+      }
+    });
+    const end = way.at(way.length);
+    const p = end.p.clone().addScaledVector(end.ahead, 12500).add(v(0, 900, 0));
+    for (let i = 0; i < 12; i++) for (const side of [-1, 1]) list.push({ p: p.clone().addScaledVector(end.right, side * (900 + i * 620)), size: [420, 8600 - i * 620, 420], turn: end.yaw, hue: rgb(TWINS[i][side < 0 ? 0 : 1]), fill: 0.12, cell: 256 });
+    group.add(blocks(list, { face: '#05060a', edge: 14, base: 0.5, wave: 0.8, grid: 0.3, sunny: 0.2 }));
+  },
+};
+
+// --- Prism Black: nothing but light and dark -----------------------------------------------------------
+// Seventeen rooms without colour, and the last one has them all.
+const NONE = [...Array(17).fill('#dcdce8'), ROOMS.slice(0, 12)];
+export const prism5 = {
+  ...prism, name: 'Prism Black', about: 'White lines, black rooms, and the colour at the end',
+  sky: { high: '#000000', mid: '#000000', sunSize: 0, sun: '#000000', stars: 0, bands: '#000000' },
+  near: '#030304', far: '#000000', mist: '#000000', dens: 0.00005,
+  hue: (map) => hues(map, NONE),
+  ownBoxes: true,
+  rampMaterial: () => gridRamps({ face: '#030304', face2: '#0a0a0c', boost: '#ffffff', fill: 0.05, grid: 0.34, edge: 1.05 }),
+  stoneMaterial: () => gridStone('#040405', '#ffffff'),
+  build(kit) {
+    const { way, group } = kit;
+    const hue = hueAlong(kit, NONE);
+    // What is solid is always lit. The rest only shows when the light goes by.
+    group.add(blocks([...frames(kit, hue, { every: 5200, thick: 30 }), ...solids(kit, hue)], { face: '#020203', edge: 13, base: 0.6, wave: 0.6, grid: 0.3, sunny: 0 }));
+    const list = beside(way, Math.round(210 * way.size), 97, [3000, 15000], (s, r, off, d) => {
+      const w = mix(500, 2000, r());
+      const h = mix(3000, 11000, r());
+      return [{ p: s.p.clone().add(v(0, mix(-3000, 1500, r()), 0)), size: [w, h, w * mix(0.12, 1, r())], turn: s.yaw + (r() < 0.2 ? 0.785 : 0), hue: hue(d), at: d, cell: 512, fill: 0.004 }];
+    });
+    const end = way.at(way.length);
+    const p = end.p.clone().addScaledVector(end.ahead, 12000).add(v(0, 1200, 0));
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * TAU;
+      list.push({ p: p.clone().addScaledVector(end.right, Math.cos(a) * 5600).add(v(0, Math.sin(a) * 5600, 0)), size: [240, 2600, 240], turn: end.yaw, tip: [0, a - Math.PI / 2], hue: rgb(ROOMS[i % 12]), fill: 0.7 });
+    }
+    group.add(blocks(list, { face: '#000000', edge: 12, base: 0.07, wave: 1.5, grid: 0.3, sunny: 0 }));
   },
 };
 

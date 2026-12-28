@@ -349,10 +349,44 @@ export const MAPS = {
       ['White', [0.5, 0.58], 'N [ nN H5 lW D*1.8 jN N*1.3 N', 'Every room again, in one go.'],
     ],
   },
-  // Twelve rooms with two tricks and two colours each. An airlock at every door takes
+  // The first of the Prisms: every new shape once, on its own and wide.
+  pr0: {
+    tier: 1, stages: true, tries: [1.1, 2.2], about: 'Ten easy rooms, one new shape in each: a shaft, a tower, a turn in mid-air',
+    acts: [
+      ['Rose', [0.02, 0.08], 'P N*1.3 N N', 'Hold the line. Leave from the very end.'],
+      ['Coral', [0.05, 0.12], 'kN lN rN N', 'Left, right, middle. Turn as soon as you leave.'],
+      ['Honey', [0.08, 0.15], 'kN oN V N', 'There is a hole in the floor. Fall through it.'],
+      ['Lemon', [0.11, 0.18], 'kN [ ] N', 'Walls have one side. Cross over in the air.'],
+      ['Mint', [0.13, 0.2], 'kN N<60 V N', 'Follow the arrows round.'],
+      ['Sea', [0.16, 0.23], 'kN H4 N V', 'The blocks bounce you. All you do is aim.'],
+      ['Sky', [0.18, 0.25], 'kN C<45 C<45 C<45 C<45 N', 'Down round the tower, one wall at a time.'],
+      ['Lilac', [0.22, 0.29], 'kN nN V nN N', 'Through the slots.'],
+      ['Pink', [0.25, 0.32], 'kN D*2 jN N', 'Dive, and carry the speed across.'],
+      ['Cream', [0.28, 0.36], 'kN oN N>60 nN C>45 C>45 C>45 N*1.3 N', 'Every shape again, in one go.'],
+    ],
+  },
+  // Every room is ridden once and then again as its own mirror image, in the other colour.
+  pr3: {
+    tier: 3, stages: true, tries: [2.5, 10], about: 'Twelve rooms, each followed by its own mirror image',
+    acts: [
+      ['Left and right', [0.3, 0.38], 'P N [ nN ] N ] nN [ N', 'Remember it. It comes back the other way round.'],
+      ['Two wells', [0.36, 0.44], 'kN lN oN rN N rN oN lN N', 'Left, down, right. Then right, down, left.'],
+      ['There and back', [0.4, 0.48], 'kN N<110 V N N>110 V N', 'Follow the arrows round, and back again.'],
+      ['Twin towers', [0.42, 0.5], 'kN C<60 C<60 C<60 N C>60 C>60 C>60 N', 'One tower to the left, one to the right.'],
+      ['Echo', [0.45, 0.53], 'kN H4 lN rN N rN lN H4 N', 'Blocks, zigzag. Zigzag, blocks.'],
+      ['Pendulum', [0.48, 0.56], 'kN lM N rM V rM N lM N', 'They swing. Aim for where they will be.'],
+      ['The fork', [0.5, 0.58], 'kN lF oT N oT rF N', 'Two lanes, twice. Change sides on the way down.'],
+      ['Side wind', [0.52, 0.6], 'kN gN V gnN V gN V N', 'It blows one way, and then the other.'],
+      ['Thin ice', [0.55, 0.63], 'kN lW nN rW N rW nN lW N', 'They run out to a point. Get off high.'],
+      ['Sling', [0.58, 0.66], 'kB jN nN B jN nN N', 'Speed, a jump, a slot. Twice.'],
+      ['Half turns', [0.6, 0.68], 'kN oN<120 V N oN>120 V N', 'Fall and turn. Then fall and turn back.'],
+      ['Infinity', [0.62, 0.72], 'kN C<65 C<65 C<65 oN H4 N C>65 C>65 C>65 oN jN N*1.3 N', 'A figure of eight, all the way down.'],
+    ],
+  },
+  // Rooms with two tricks and two colours each. An airlock at every door takes
   // the speed off, so each room is its own, and shafts, corkscrews and hairpins fit in.
   pr2: {
-    tier: 3, stages: true, tries: [2.5, 10], about: 'Twelve rooms, two tricks each: shafts to fall down, towers to spiral round, turns in mid-air',
+    tier: 4, stages: true, tries: [2.5, 11], about: 'Fourteen rooms, two tricks each: shafts to fall down, towers to spiral round, turns in mid-air',
     acts: [
       ['Red and amber', [0.28, 0.36], 'P N lN oN V N', 'Off the end and down the shaft. Aim for the hole.'],
       ['Orange and blue', [0.36, 0.44], 'kN C<60 C<60 C<60 C<60 C<60 N', 'Round the tower, one wall at a time. Turn in the air.'],
@@ -365,7 +399,33 @@ export const MAPS = {
       ['Indigo and gold', [0.52, 0.6], 'kN oN<140 N V oN>140 N N', 'All the way round, in the air. And back again.'],
       ['Violet and mint', [0.54, 0.62], 'kW oW<60 lW nN rW N V N', 'Points that run out, over holes in the floor.'],
       ['Magenta and cyan', [0.58, 0.66], 'kB jN oN C<75 nC<75 C<75 C<75 N', 'Speed, a jump, a shaft, and round the tower.'],
+      ['Amber and azure', [0.6, 0.67], 'kN uN N<110 V uN N>110 N', 'Ride the warm air up, then turn at the top of it.'],
+      ['Rose and jade', [0.6, 0.68], 'kV H5 oN M nN lN N', 'Blocks, a shaft, and something that will not wait.'],
       ['Black and white', [0.6, 0.7], 'kN nN C>60 C>60 C>60 C>60 oV H4 oN<120 jN N*1.3 N', 'Every trick there is.'],
+    ],
+  },
+  // Three tricks to a room, and no colour at all until the last one.
+  pr5: {
+    tier: 5, stages: true, tries: [5, 20], about: 'Eighteen rooms with the lights out, three tricks each. The colour is at the end',
+    acts: [
+      ['Lights out', [0.5, 0.58], 'P N oN nN C<60 C<60 C<60 N', 'A shaft, a slot, a tower. This is the easy one.'],
+      ['Clockwork', [0.54, 0.62], 'kN lM nN rM oV N nN N', 'Wait for nothing. Aim ahead of it.'],
+      ['The bend', [0.56, 0.64], 'kN N<120 oN H5 N nN N', 'Turn, fall, bounce.'],
+      ['Walls', [0.58, 0.66], 'kV [ nN ] oN lW N', 'Left wall, slot, right wall, floor.'],
+      ['Slingshot', [0.6, 0.68], 'kB jN oN<110 V M N', 'Spend all of it, then turn on the way down.'],
+      ['Draught', [0.62, 0.7], 'kN gN nN gV oN gN N', 'Lean into it before you leave the ramp.'],
+      ['Needle tower', [0.64, 0.72], 'kN C>65 nC>65 C>65 C>65 oN N', 'Round the tower, through the slot.'],
+      ['Backstairs', [0.65, 0.73], 'kN S hS lS hS oN N<100 N', 'Up, up, up, down, round.'],
+      ['Doubles', [0.66, 0.74], 'kT lF rT oT nN H6 N', 'Two lanes until the slot. Then none.'],
+      ['Thermal', [0.67, 0.75], 'kN uN nN uM N>120 uN N', 'Up through the slot, and round at the top.'],
+      ['Morse', [0.68, 0.76], 'kN H5 oN H5 lN nN mH4 N', 'Short, long, short. One of them moves.'],
+      ['Razor', [0.7, 0.78], 'kN lW nN rW oW N N', 'Every ramp runs out. Leave early.'],
+      ['About face', [0.72, 0.8], 'kN N<150 nN N>150 oN V N', 'All the way round, twice.'],
+      ['Overdrive', [0.73, 0.81], 'kB nN jN D*2 jN nN N', 'Never let go of the speed.'],
+      ['The screw', [0.74, 0.82], 'kN oN C<70 nC<70 C<70 oN M N', 'Down, round, down, and mind the last one.'],
+      ['Static', [0.75, 0.83], 'kN gM uN gW nN oN N', 'Everything pushes. Hold your line.'],
+      ['Free fall', [0.76, 0.84], 'kN D*2 oN>130 N<130 V nW N', 'Drop, turn, turn back, thread.'],
+      ['Every colour', [0.78, 0.88], 'kN nN C>65 C>65 C>65 oV H5 oN<120 M jN nN N*1.3 N', 'All of it. Bring the lights back.'],
     ],
   },
   // A sunset that goes out along the way, from white heat to the last blue.

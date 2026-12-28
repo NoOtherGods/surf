@@ -13,6 +13,7 @@ const suits = new Set(SUIT_LEVELS.map((l) => l.id));
 // The same for levels of the suits, which start at 1. A rebuilt one gets a number above
 // every NEWEST so far, so that players' old times for it are dropped.
 const SUITS = Object.fromEntries(['sky', 'arc', 'sta', 'amb', 'fir', 'neo', 'nit', 'fes', 'ree', 'sal'].map((k) => [`${k}-map`, 5]));
+SUITS['pr2-map'] = 6; // two more rooms
 export const layoutOf = (id) => (suits.has(id) ? SUITS[id] ?? 1 : NEWER[id] ?? LAYOUT);
 /** What a player's saved results are brought up to. */
 export const NEWEST = Math.max(LAYOUT, ...Object.values(NEWER), ...Object.values(SUITS));

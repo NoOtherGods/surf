@@ -312,12 +312,12 @@ function titleOf(level) {
 const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 5; // raised when there is something new to say to everyone
+const NEWS = 6; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Prism II, with shafts and towers. The second half of ten older maps is new too, so their times start fresh.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Prism in every tier. Prism Zero, Prism Mirror and Prism Black join it, and Prism II is now tier 4.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
