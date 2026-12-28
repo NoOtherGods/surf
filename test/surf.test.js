@@ -16,7 +16,7 @@ import { d1 } from './d1.js';
 import { Recorder, replay, unpack } from '../src/record.js';
 import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
-import { HUMAN, LINES, playRun, playHalls } from '../src/bot.js';
+import { HUMAN, LINES, playRun, playHalls, ride } from '../src/bot.js';
 import { buildLevel } from '../src/levels.js';
 import { readMap, unpackMap } from '../src/bsp.js';
 import { gzipSync } from 'node:zlib';
@@ -325,7 +325,7 @@ test('everyone can send runs, and finished ones are ranked', async () => {
 
 test('a run through a whole map can be sent and ranked', async () => {
   const { call } = site();
-  const run = recorded('neo-map', 0, { ...LINES[0], limit: 450 });
+  const run = recorded('neo-map', 0, { ...LINES.find((line) => ride(buildLevel('neo-map'), line, 450).clean), limit: 450 });
   // A thumb that never rests, on a fast screen.
   run.thumb = Array.from({ length: 60000 }, (_, i) => (i % 3 ? Math.round(i * 7.3 * 10) / 10 : 0));
   const sent = await call('POST', '/api/runs', { player: PLAYERS[0], body: await squeeze(JSON.stringify(run)) });

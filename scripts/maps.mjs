@@ -318,7 +318,7 @@ function makeFlowing(level) {
   const human = people(map, own);
   const text = `clean ${clean.length} of ${all.length}, falls a minute ${human.ease}, ${human.text}\n    ${notes}`;
   if (!clean.length) return { text: `NOT CLEAN ${text}` };
-  return { text, made: { tune, hards, par: Math.round(clean[0].time * 100) / 100, top: Math.round(clean[0].game.top), ease: human.ease } };
+  return { text, made: { tune: own.tune, hards, par: Math.round(clean[0].time * 100) / 100, top: Math.round(clean[0].game.top), ease: human.ease } };
 }
 
 function make(key, onlyLook) {
