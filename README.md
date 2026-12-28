@@ -70,13 +70,22 @@ practiced. Practice, and runs that were closed on the way, are not ranked. For t
 the script works part by part: `tries` in `src/maps.js` says how many a person should need
 for the first part and the last, and it makes each harder or easier until they do.
 
-The maps of tiers 1 to 3 are built. The worlds of tiers 4 and 5 still have the 14 levels
-and two marathons they began with: the first level is open, finishing one opens the next
-two, and the marathons open after levels 7 and 14. When a world gets its map, its levels
-go, but for the best, which move to Practice (`SKILLS` in `src/suits.js`). Moonwood keeps
-its levels as the campaign, where each one only opens the next. The levels are in
-`src/suitlevels.js`, which `scripts/factory.mjs` writes: it makes recipes round the ideas
+Some maps of tiers 1 and 2 are made of 10 to 15 stages (`stages: true`): short, each about
+one thing, with a line of text that says what to do there, and a checkpoint at the start.
+The others flow (`flows: true`): nothing is saved, and a fall costs one ramp. New maps have
+no spirals and no long curves, which on a phone are all holding on. What they have instead:
+gates to thread in mid-air (`n` in a recipe), jumps that take speed (`j`), crosswind (`g`)
+and rising air (`u`). The wind shows as streaks in the air and is worked out in `src/halls.js`.
+
+Moonwood is the campaign: 14 levels and two marathons, where each one opens the next. Practice
+is 31 levels that are always open, each about one skill (`SKILLS` in `src/suits.js`). Both sets
+are in `src/suitlevels.js`, which `scripts/factory.mjs` writes: it makes recipes round the ideas
 in `src/ideas.js` and keeps the ones that a steady bot can ride cleanly.
+
+Five worlds of tier 1 and five of tier 2 stand where another one does, at another hour or in
+another season: `src/looks/hours.js` gives them their own light, sky, colours and weather, and
+one thing each that only they have. The classic levels, the tutorial and Sunset are drawn in
+the worlds as well.
 
 How a world looks is in `src/looks/`, one part per world, and is only fetched when somebody
 goes there. `src/looks/index.js` names them all. In some worlds a fall ends on the ground, which

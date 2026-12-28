@@ -170,7 +170,10 @@ const game = new Game(map, (event, data) => {
   } else if (event === 'launch') {
     showState();
     view.hands.draw();
-    if (game.begin) hint(partText(game.mark), map.acts[game.mark].name);
+    if (map.stages) {
+      if (!game.begin) forget(runKey());
+      stageHint(game.mark);
+    } else if (game.begin) hint(partText(game.mark), map.acts[game.mark].name);
     else if (map.marks) {
       forget(runKey());
       hint('A fall takes you back to the start of the part. Each part you reach is saved.');
@@ -237,7 +240,11 @@ const input = new Input($('view'), {
 
 // --- Maps with checkpoints ----------------------------------------------------
 
-const partText = (n) => `Part ${n + 1} of ${map.marks.length}`;
+/** What a course calls its parts. */
+const partWord = (level) => (level.stages ? 'Stage' : 'Part');
+const partText = (n) => `${partWord(levelOf(map.id))} ${n + 1} of ${map.marks.length}`;
+/** A stage says what to do there. */
+const stageHint = (n) => hint(map.acts[n].say, `${n + 1}. ${map.acts[n].name}`);
 /** Where a run that is not finished waits. */
 const runKey = (id = map.id) => `run.${boardOf(id)}.${prefs.mode}`;
 const keptRun = (id) => (levelOf(id)?.marks ? load(runKey(id), null) : null);
@@ -255,7 +262,8 @@ function markReached(n) {
   if (n > reached(map.id)) save('reached', { ...load('reached', {}), [map.id]: n });
   keepRun();
   sound.hop();
-  hint(isPractice() ? partText(n) : `${partText(n)}, saved`, map.acts[n].name);
+  if (map.stages) stageHint(n);
+  else hint(isPractice() ? partText(n) : `${partText(n)}, saved`, map.acts[n].name);
 }
 
 /** A second finger: back to the last ramp, or the start of the part. A part is too much to lose to a stray touch. */
@@ -269,7 +277,7 @@ let sure = 0; // until when another press starts a long run over
 function startOver() {
   if (map.marks && !isPractice() && game.mark && game.state !== 'finished' && performance.now() > sure) {
     sure = performance.now() + 3000;
-    hint('Press again to start over from part 1.');
+    hint(`Press again to start over from ${partWord(levelOf(map.id)).toLowerCase()} 1.`);
     return;
   }
   sure = 0;
@@ -306,12 +314,12 @@ function titleOf(level) {
 const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 3; // raised when there is something new to say to everyone
+const NEWS = 4; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: two tier 3 maps, much harder, with checkpoints. They are under Levels.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: fourteen maps. Ten easier ones, half of them in short stages, and tiers 4 and 5. They are under Levels.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -383,7 +391,7 @@ function finishPractice({ time, falls, top }) {
   for (const id of ['won', 'goals']) $(id).replaceChildren();
   $('earned').textContent = $('rank').textContent = '';
   $('see-board').hidden = true;
-  $('verdict').textContent = `Practice from part ${game.begin.mark + 1}`;
+  $('verdict').textContent = `Practice from ${partWord(levelOf(map.id)).toLowerCase()} ${game.begin.mark + 1}`;
   $('final').textContent = clock(time);
   $('detail').textContent = `Top speed ${Math.round(top)} u/s, ${fallsText(falls)}`;
   $('next').hidden = false;
@@ -608,7 +616,7 @@ function mapShelf() {
       const [level] = all;
       if (level.big) {
         const { time } = results[level.id] ?? {};
-        const score = make('span', '', time != null ? `Best ${clock(time)}` : level.marks ? `${styleOf(p)}, ${level.acts.length} parts` : `${styleOf(p)}, ${minutes(level)}`);
+        const score = make('span', '', time != null ? `Best ${clock(time)}` : level.marks ? `${styleOf(p)}, ${level.acts.length} ${partWord(level).toLowerCase()}s` : `${styleOf(p)}, ${minutes(level)}`);
         if (time != null) score.append(badge(medal(level.id, time)));
         const card = worldCard(p, [make('span', 'about', level.about), score]);
         card.id = 'map-' + level.id;
@@ -654,9 +662,10 @@ function partList(level) {
     list.append(button);
   };
   const kept = keptRun(level.id);
-  if (kept) row('go-on', '▸', 'Continue your run', `Part ${kept.mark + 1} of ${level.acts.length}, ${clock(kept.ticks * TICK)}, ${fallsText(kept.falls)}`, kept);
-  row('go-start', '1', kept ? 'Start over' : 'Play from the start', kept ? 'Your saved run goes when you jump in' : `${level.acts.length} parts. A fall takes you back to the start of the part`, null);
-  list.append(make('h3', '', 'Practice a part'));
+  const word = partWord(level).toLowerCase();
+  if (kept) row('go-on', '▸', 'Continue your run', `${partWord(level)} ${kept.mark + 1} of ${level.acts.length}, ${clock(kept.ticks * TICK)}, ${fallsText(kept.falls)}`, kept);
+  row('go-start', '1', kept ? 'Start over' : 'Play from the start', kept ? 'Your saved run goes when you jump in' : `${level.acts.length} ${word}s. A fall takes you back to the start of the ${word}`, null);
+  list.append(make('h3', '', `Practice a ${word}`));
   const far = reached(level.id);
   level.acts.forEach(({ name }, i) => i && row(`part-${i + 1}`, i + 1, name, i <= far ? 'Open' : 'Opens when you reach it', { mark: i }, i <= far));
   return list;

@@ -269,6 +269,15 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       // Just before touching down only the angle matters.
       const homing = Math.min(1, Math.max(0, (land.t - 0.1) / hand.settle));
       want += wrap(q.yaw + down - want) * (1 - homing);
+      // First through the gate, if there is one on the way.
+      const { needle } = pieces[land.k - 1] ?? {};
+      const post = needle && spans[land.k - 1].from + needle.at;
+      if (post > at) {
+        const g = along(post, i);
+        const t = (post - at) / speed;
+        const { side = 0 } = pieces[land.k - 1].wind ?? {};
+        want = yawOf(add(add(g.p, right(g.yaw), needle.x + miss * 0.5 * Math.min(1, t) - (side * t * t * (1 + fooled)) / 2), me.pos, -1));
+      }
     }
     // Looking too far from the way you fly brakes instead of turning.
     const going = yawOf(me.vel);

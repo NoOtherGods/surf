@@ -15,6 +15,16 @@ const LOOKS = {
   ruins: async () => (await import('./real.js')).ruins,
   volcano: async () => (await import('./volcano.js')).volcano,
   storm: async () => (await import('./storm.js')).storm,
+  starlit: async () => (await import('./hours.js')).starlit,
+  ambercoast: async () => (await import('./hours.js')).ambercoast,
+  firefly: async () => (await import('./hours.js')).firefly,
+  rosewater: async () => (await import('./hours.js')).rosewater,
+  firsttrain: async () => (await import('./hours.js')).firsttrain,
+  nightlaunch: async () => (await import('./hours.js')).nightlaunch,
+  reef: async () => (await import('./hours.js')).reef,
+  bluecanyon: async () => (await import('./hours.js')).bluecanyon,
+  snowmarket: async () => (await import('./hours.js')).snowmarket,
+  highnoon: async () => (await import('./hours.js')).highnoon,
 };
 
 export const lookOf = (name) => LOOKS[name]();

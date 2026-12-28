@@ -8,5 +8,5 @@ one big event during the run, and weather and light that change.
 - **Painterly:** Sky Whalers, Star Painter, Blossom River, Mushroom Deep, Lantern Festival (built), Canal City, Harbor Storm, Spirit Marsh, Sunken Kingdom (built)
 - **Realistic:** Glacier, Volcano Night (built), Rainforest Falls, Storm Plains (built), Mega Dam, Rain City, Alpine Village, Orbital Station
 
-Every world has 16 levels: 14 short ones, each round one idea of its own (src/ideas.js), and 2 marathons.
+Every world has one long map (src/maps.js). Those in hours.js are built worlds at another hour.
 Whale Sky was built and taken out again. Its whale swims in Sunken Kingdom now.

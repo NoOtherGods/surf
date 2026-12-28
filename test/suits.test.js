@@ -33,12 +33,12 @@ test('every world has a map, or short levels and marathons', () => {
 });
 
 test('maps are as long and as hard as their tier says', () => {
-  const [one, two, three] = [1, 2, 3].map((n) => BIG.filter((l) => l.tier === n));
-  assert.equal(one.length, 2);
-  assert.equal(two.length, 3);
-  for (const l of one) assert.ok(l.par > 85 && l.par < 120 && l.ease < 0.9, l.id);
-  for (const l of two) assert.ok(l.par > 120 && l.par < 190 && l.ease > 1.1 && l.ease < 2, l.id);
-  assert.equal(three.length, 2);
+  const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [7, 8, 2, 2, 2]);
+  for (const l of one) assert.ok(l.par > 85 && l.par < 170 && l.ease < 2 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
+  for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
+  for (const l of four) assert.ok(l.par > 230 && l.ease > 4 && l.acts.length === 14 && l.marks.length === 14, l.id);
+  for (const l of five) assert.ok(l.par > 300 && l.ease > 4.4 && l.acts.length === 18 && l.marks.length === 18, l.id);
   for (const l of three) assert.ok(l.par > 240 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
   for (const l of BIG) {
     const map = buildLevel(l.id);
@@ -46,6 +46,37 @@ test('maps are as long and as hard as their tier says', () => {
     assert.equal(map.steps.length, map.sections);
     assert.ok(l.acts.length >= 8 && l.acts.every(({ from }) => map.steps.includes(from)), l.id);
   }
+});
+
+test('maps of stages say what to do in each, and new maps have no long curves', () => {
+  const staged = BIG.filter((l) => l.stages);
+  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [2, 3]);
+  for (const l of staged) {
+    const map = buildLevel(l.id);
+    assert.ok(l.acts.length >= 10 && l.acts.length <= 20 && l.acts.every((a) => a.say), l.id);
+    assert.equal(l.marks.length, l.acts.length);
+    assert.equal(map.stages.length, l.acts.length - 1);
+    assert.ok(map.stages.every((d, i) => d > (map.stages[i - 1] ?? 0)), l.id);
+    assert.ok(map.gates.length && map.gates.every((g) => g.half >= 165), l.id);
+  }
+  const old = ['sky', 'arc', 'fes', 'neo', 'sal', 'roc', 'kin'];
+  for (const l of BIG) if (!old.includes(l.place)) assert.ok(buildLevel(l.id).pieces.every((p) => p.type !== 'curve'), l.id);
+});
+
+test('the posts of a gate stop a rider, and between them it is free', () => {
+  const map = buildLevel('ros-map');
+  const [g] = map.gates;
+  const f = [-Math.sin(g.yaw), 0, -Math.cos(g.yaw)];
+  const r = [Math.cos(g.yaw), 0, -Math.sin(g.yaw)];
+  const through = (x) => {
+    const game = new Game(map);
+    game.launch();
+    Object.assign(game, { pos: g.p.map((c, i) => c - f[i] * 400 + r[i] * x + (i === 1 ? 200 : 0)), vel: f.map((c) => c * 1500), yaw: g.yaw });
+    for (let i = 0; i < 60; i++) game.tick({ touching: true });
+    return game.pos.reduce((s, c, i) => s + (c - g.p[i]) * f[i], 0);
+  };
+  assert.ok(through(0) > 200);
+  assert.ok(through(g.half + 150) < 0);
 });
 
 test('suit levels have their own ids and names', () => {
@@ -129,7 +160,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 16 + 4 * 16 + 20 + 36);
+  assert.equal(ALL.length, 7 + 16 + 14 + 31 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');

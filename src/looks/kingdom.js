@@ -14,8 +14,8 @@ const CAUS = `float caus(vec3 w){float far=smoothstep(15000.,3000.,distance(w,ca
 const net = (k) => `if(vWN.y>-.1)light+=pow(uNear,vec3(2.2))*caus(vW)*smoothstep(-.1,.8,normalize(vWN).y)*${k.toFixed(2)};`;
 
 /** Looking up at the surface: a shimmering window of light, and blue that goes on for ever. */
-const waterSky = () => new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, uniforms: { ...air, tB: { value: strokes() }, kH: { value: rgb('#4fc4cf') }, kD: { value: rgb('#0c3557') } },
+const waterSky = (high = '#4fc4cf', deep = '#0c3557') => new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: { ...air, tB: { value: strokes() }, kH: { value: rgb(high) }, kD: { value: rgb(deep) } },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
   fragmentShader: `${AIR}${BRUSH}uniform vec3 kH,kD;varying vec3 d;void main(){vec3 n=normalize(d);float h=n.y;vec2 u=n.xz/(abs(h)+.22);vec3 b=texture2D(tB,u*.5).rgb;
     vec3 a=airAt(n);float hh=h+(b.r-.5)*.10;vec3 c=mix(a,kH,smoothstep(.02,.75,hh));c=mix(c,kD,smoothstep(.0,-.6,h));
@@ -39,10 +39,10 @@ function shafts(count) {
 }
 
 /** Sand and old rock, with coral crusts. */
-const seabed = () => dress(new THREE.MeshLambertMaterial(), {
+const seabed = (colours = ['#d9c89a', '#3d5f86', '#5a4a86', '#d8607a']) => dress(new THREE.MeshLambertMaterial(), {
   key: 'seabed',
   head: `${BRUSH}${CAUS}vec3 bs;uniform vec3 k0,k1,k2,k3;`,
-  uniforms: { tB: { value: strokes() }, ...Object.fromEntries(['#d9c89a', '#3d5f86', '#5a4a86', '#d8607a'].map((c, i) => [`k${i}`, { value: new THREE.Color(c) }])) },
+  uniforms: { tB: { value: strokes() }, ...Object.fromEntries(colours.map((c, i) => [`k${i}`, { value: new THREE.Color(c) }])) },
   body: `vec3 n=normalize(vWN);bs=brushAt(vW,n,1000.);vec3 big=brushAt(vW+300.,n,4300.);float m=vnoise(vW.xz/900.);
     vec3 c=mix(mix(k1,k2,smoothstep(.35,.65,big.g+.3*(m-.5))),k0,smoothstep(.70,.86,n.y+(bs.r-.5)*.2));
     float rip=sin((vW.x+vW.z*.6)/70.+6.*vnoise(vW.xz/700.));c*=1.+.07*rip*smoothstep(.8,.95,n.y)*smoothstep(9000.,2500.,distance(vW,cameraPosition));
@@ -65,14 +65,14 @@ export const kingdom = {
     { far: 17000, high: 7000, up: -3400, kind: 'city', colour: '#1a5a86', haze: 0.35, lights: 0.4 },
     { far: 38000, high: 17000, up: -5000, kind: 'peaks', size: 0.9, colour: '#1f6590', haze: 0.55 },
   ],
-  skyMaterial: waterSky,
+  skyMaterial() { return waterSky(...(this.water ?? [])); },
   rampMaterial() { return brushRamps(this.ramp, { key: 'sea', head: CAUS, body: net(0.5) }); },
   build({ way, group, ticks }) {
     const r = dice(63);
     const G = F();
     const soup = new Soup();
     const pick = (list) => list[(r() * list.length) | 0];
-    const land = terrain(way, { seed: 21, low: -2300, wide: 1700, steep: 0.95, crest: 1500, rough: 1700, fine: 26, close: 8500, reach: 24000, material: seabed() });
+    const land = terrain(way, { seed: 21, low: -2300, wide: 1700, steep: 0.95, crest: 1500, rough: 1700, fine: 26, close: 8500, reach: 24000, material: seabed(this.bed) });
     group.add(land.group);
     const floor = (p) => land.height(p.x, p.z);
     const [WALL, OLD, GOLD, ROSE, TEAL] = ['#e9dcc0', '#b9c6b4', '#ffc866', '#e8708a', '#3fa0a8'];

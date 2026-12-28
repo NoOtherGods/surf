@@ -165,7 +165,7 @@ export function bolts(at, k) {
 }
 
 /** Where mountains stand in view the most, each next one for the stretches that see none yet. */
-export function inSight(way, k, count, matters = () => 1) {
+export function inSight(way, k, count, matters = () => 1, apart = k * 1.7) {
   const looks = Array.from({ length: Math.ceil(way.length / 1500) }, (_, i) => way.at(i * 1500));
   const seen = looks.map(() => 0);
   const out = [];
@@ -177,7 +177,7 @@ export function inSight(way, k, count, matters = () => 1) {
   for (let n = 0; n < count && spots.length; n++) {
     let [best, most, by] = [null, -1, null];
     for (const at of spots) {
-      if (out.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < k * 1.7)) continue;
+      if (out.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < apart)) continue;
       const sees = looks.map((s) => {
         const [x, z] = [at.x - s.p.x, at.z - s.p.z];
         const d = Math.hypot(x, z);
@@ -313,16 +313,17 @@ export const volcano = {
     // The mountain, right ahead and still there at the end.
     const power = { value: 0.35 };
     const k = 34000;
-    const cones = inSight(way, k, Math.max(2, Math.round(way.size * 1.1)));
+    const cones = inSight(way, k, Math.max(2, Math.round(way.length / 170000)), undefined, 170000);
     const peak = cones[0];
     heat.uPeak.value.copy(peak);
     const flares = [];
     for (const [i, p] of cones.entries()) {
-      const size = i ? k * 0.72 : k;
+      const size = i ? k * 0.92 : k;
+      const tall = 1.4;
       const m = mountain(kit, i * 3 + 2, power);
-      const base = p.clone().setY(way.near(p.x, p.z).y - 5200);
+      const base = p.clone().setY(way.near(p.x, p.z).y + 1500); // the course comes down to it, and has to see it over the valley
       m.position.copy(base);
-      m.scale.set(size, size, size);
+      m.scale.set(size * 1.1, size * tall, size * 1.1);
       m.frustumCulled = false;
       // Drawn nearer and smaller by the same share: it looks just as big, but is never beyond sight.
       const far = new THREE.Group();
@@ -333,7 +334,7 @@ export const volcano = {
       });
       group.add(far);
       far.add(m);
-      const top = base.clone().add(v(0, size * 0.9, 0));
+      const top = base.clone().add(v(0, size * tall * 0.9, 0));
       far.add(fountain([{ p: top }], { each: i ? 200 : 420, size: 330, speed: 7600, spread: 0.38, fall: 1150, life: 8, power }));
       far.add(plume(top.clone().add(v(0, size * 0.02, 0)), size * 0.85, power));
       flares.push(bolts(top, size * 0.85));

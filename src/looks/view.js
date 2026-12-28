@@ -6,7 +6,7 @@ import { Hands } from '../hands.js';
 import { Effects } from '../effects.js';
 import { AutoPitch } from '../camera.js';
 import { HANDS, Markers, landingFor } from '../markers.js';
-import { AIR, Way, air, layRamps, paintedRamps, rgb, v } from './kit.js';
+import { AIR, Way, air, dye, layRamps, paintedRamps, rgb, v } from './kit.js';
 import { lighten, pickSteps, steppedIn } from './lod.js';
 import { streaks } from './wind.js';
 import { specks } from './worlds.js';
@@ -140,7 +140,10 @@ export class View {
     this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
     this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape);
     this.addEnds(world, kit);
+    dye.with = world.dye ?? null;
     const land = world.build(kit);
+    dye.with = null;
+    world.extra?.(kit, land);
     this.ground = land?.height;
     if (world.horizon) this.world.add(horizon(this.way, world.horizon));
     if (world.specks && !this.calm) this.world.add(specks(world.specks));
@@ -200,6 +203,35 @@ export class View {
     const { p, yaw, size = 1 } = this.map.gate;
     const at = v(...p);
     const glow = new THREE.MeshBasicMaterial({ color: world.gate });
+    // What to fly between: two posts for each gate, with a light down the inner side.
+    const post = (material, wide, deep, k) => {
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      geo.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: 24 }, () => [0.92, 0.89, 0.84, 0]).flat(), 4));
+      const { gates } = this.map;
+      const mesh = new THREE.InstancedMesh(geo, material, gates.length * 2);
+      gates.forEach((g, i) => [-1, 1].forEach((side, j) => {
+        const x = side * (g.half + (k ? 6 : g.wide / 2));
+        const c = v(...g.p).add(v(Math.cos(g.yaw) * x, (g.low + g.high) / 2, -Math.sin(g.yaw) * x));
+        mesh.setMatrixAt(i * 2 + j, new THREE.Matrix4().compose(c, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), g.yaw), v(wide ?? g.wide - 14, g.high - g.low, deep ?? g.deep)));
+      }));
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = !k;
+      this.world.add(mesh);
+    };
+    if (this.map.gates?.length) {
+      post(stone, null, null, 0);
+      post(glow, 12, 190, 1);
+    }
+    // A thin ring where each stage begins.
+    if (this.map.stages) {
+      const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1050, 13, 8, 64), glow, this.map.stages.length);
+      this.map.stages.forEach((d, i) => {
+        const s = this.way.at(d);
+        rings.setMatrixAt(i, new THREE.Matrix4().compose(s.p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), s.yaw), v(1, 1, 1)));
+      });
+      rings.frustumCulled = false;
+      this.world.add(rings);
+    }
     put(new THREE.TorusGeometry(1500, 42, 16, 96).scale(size, size, size), glow, at, yaw).castShadow = false;
     const sheet = put(new THREE.CircleGeometry(1470, 64).scale(size, size, size), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...air, c: { value: rgb(world.gate) } },

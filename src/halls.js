@@ -9,7 +9,8 @@ const rad = (d) => (d * Math.PI) / 180;
 // ridge: a long roof shape, ridden on either side. lanes: ridges side by side.
 // curve: a banked wall on the outside of a turn, positive to the left.
 // gap: open air between them. wind: how hard the air there pushes to the right and
-// up. tilt: downhill slope in degrees, start to end.
+// up. needle: two posts to fly between, how far across, how far to the right and
+// half the room there is. tilt: downhill slope in degrees, start to end.
 // slab: one bank to ride, on the left (side -1) or the right (1). off: how far a
 // ramp is to the right of the path. A gap with a turn bends the way across it.
 // valley: two banks facing each other, under arches. taper: how much of a ridge
@@ -24,6 +25,7 @@ const FLOOR = 1250; // below the path
 const ROOF = 1500; // the gate reaches this far above it
 const NOSE = 1500; // how long a ridge takes to reach full size
 const BLOCK = 110; // how thick a block is
+const POST = { wide: 300, deep: 170, low: -2300, high: 1250 }; // of a gate in mid-air
 const DIP = 380; // how far the front of a curve, a tunnel or a slab dips
 
 /** How far below the path a ramp hangs, a distance after its start. */
@@ -97,6 +99,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   };
   let mover = null; // the moving ramp being built, if any
   const movers = [];
+  const gates = [];
 
   // A ramp is many short solids. A rider pressed against one would catch the
   // exposed end of the next, so neighbours overlap: a piece reaches back into
@@ -224,6 +227,17 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
       ramp(0, bank(low(a), piece.face, side, piece.slope), bank(low(b), piece.face, side, piece.slope));
     } else {
       closeRamps();
+      if (piece.needle && b.piece !== path[i - 1].piece) {
+        const { at: far, x, half } = piece.needle;
+        const s = station(began[b.piece] + far, i);
+        const f = forwardOf(s.yaw).map((c) => (c * POST.deep) / 2);
+        for (const side of [-1, 1]) {
+          const [l, r] = [x + side * half, x + side * (half + POST.wide)].sort((p, q) => p - q);
+          const face = [at(s, l, POST.low), at(s, r, POST.low), at(s, r, POST.high), at(s, l, POST.high)];
+          collide(face.map((v) => add(v, f, -1)), face.map((v) => add(v, f)));
+        }
+        gates.push({ p: at(s, x, 0), yaw: s.yaw, half, ...POST });
+      }
       if (piece.type === 'hops' && b.piece !== path[i - 1].piece) addBlocks(piece, b.piece, i);
     }
   }
@@ -306,6 +320,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     pushes,
     path,
     movers,
+    gates,
     /** The moving ramp or block around a point of the course, if there is one. */
     moverAt: (pos, reach = 100) => {
       if (!movers.length) return null;

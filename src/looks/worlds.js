@@ -417,7 +417,7 @@ const ember = {
       material: dress(new THREE.MeshLambertMaterial(), {
         key: 'strata',
         head: 'uniform vec3 b0,b1,b2,b3,b4;',
-        uniforms: Object.fromEntries(['#e2674a', '#c94a42', '#f2935a', '#a63a48', '#ffc083'].map((c, i) => [`b${i}`, { value: new THREE.Color(c) }])),
+        uniforms: Object.fromEntries((this.strata ?? ['#e2674a', '#c94a42', '#f2935a', '#a63a48', '#ffc083']).map((c, i) => [`b${i}`, { value: new THREE.Color(c) }])),
         body: `float h=vW.y+260.*(vnoise(vW.xz/2600.)-.5)+60.*(vnoise(vW.xz/500.)-.5);float k=h/310.;float id=floor(k),f=fract(k),e=fwidth(k);
           float a=hash1(vec2(id,3.)),z=hash1(vec2(id+1.,3.));vec3 c1=a<.25?b0:a<.5?b1:a<.7?b2:a<.9?b3:b4;vec3 c2=z<.25?b0:z<.5?b1:z<.7?b2:z<.9?b3:b4;
           vec3 c=mix(c1,c2,smoothstep(1.-e,1.,f));c=mix(c,(b0+b1+b2+b3)/4.,smoothstep(.35,1.1,e));c=mix(c,b2,smoothstep(.75,.92,vWN.y)*.8);diffuseColor.rgb=c;`,

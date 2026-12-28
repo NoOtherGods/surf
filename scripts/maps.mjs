@@ -6,6 +6,7 @@
 //   node scripts/maps.mjs --look sky   only where people fall, on the map as it is
 import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { HUMAN, LINES, playHalls, ride } from '../src/bot.js';
 import { addLevels, buildLevel } from '../src/levels.js';
@@ -46,7 +47,12 @@ function people(map, level) {
 // --- Maps with checkpoints: part by part ---------------------------------------
 
 const NEEDED = 5; // of these riders have to get through a part without a fall
+const needed = (part) => (MAPS[part.place].flows ? 7 : NEEDED); // where nothing is saved, whole runs have to be clean
 const TEAM = [0, 1, 2, 3, 5, 7, 9, 11].map((i) => LINES[i]);
+// How hard a ramp may get where people are still learning: riders made of numbers
+// think little of a narrow ramp, thumbs do not.
+const MOST = { 1: 0.38, 2: 0.62 };
+const SLOW = 700; // slower than this nobody starts a part
 const FULL = 25; // resizings of one part before it counts as impossible
 
 /** One rider on one part: clean or not, how long, how fast at every ramp, and how they came to the next one. */
@@ -72,6 +78,8 @@ function ridePart(map, level, a, rider, limit = 120) {
       }
     },
   });
+  // Whoever hit something on the way in and hardly moves is no use to the next part.
+  if (mark && Math.hypot(...mark.slice(3, 6)) < SLOW) mark = null;
   return { clean: !run.game.falls && (next ? !!mark : run.finished), time: run.time, top: run.top, v, mark, lost: on + 1 };
 }
 
@@ -85,7 +93,7 @@ function sizePart(level, part, a, v, mark, marks, tries = FULL) {
   addLevels([part]);
   let own = Array(to - from).fill(0); // 0: as levels.js guesses
   let best = null;
-  for (let n = 0; n < tries && !(best?.clean >= NEEDED); n++) {
+  for (let n = 0; n < tries && !(best?.clean >= needed(part)); n++) {
     const map = buildLevel(part.id, { drop: 0, v: [...v, ...own], flip: 0 });
     const runs = TEAM.map((rider) => ridePart(map, part, a, rider));
     const good = runs.filter((r) => r.clean);
@@ -130,7 +138,7 @@ function byParts(level) {
     let shift = 0.04 * again[a] * (again[a] % 2 ? -1 : 1);
     for (let round = 0, step = 0.1; round < 7; round++) {
       // The first ramp of the next part ends this one, and is as hard as it.
-      const at = (i) => Math.round(Math.min(1.1, Math.max(0.1, plan[Math.min(i, plan.length - 1)] + shift)) * 1000) / 1000;
+      const at = (i) => Math.round(Math.min(MOST[level.tier] ?? 1.1, Math.max(0, plan[Math.min(i, plan.length - 1)] + shift)) * 1000) / 1000;
       const tried = [...hards];
       for (let i = a ? from + 1 : 0; i < end; i++) tried[i] = at(i - from);
       const part = { ...level, id: `${level.id}-part`, recipe: moves.slice(0, end).join(' '), hards: tried, acts: level.acts.slice(0, end < moves.length ? a + 2 : level.acts.length) };
@@ -138,7 +146,7 @@ function byParts(level) {
       for (const way of ways.slice(0, 3)) {
         const one = sizePart(level, part, a, v, way, marks);
         if (!sized || one.clean > sized.clean) sized = one;
-        if (sized.clean >= NEEDED) break;
+        if (sized.clean >= needed(level)) break;
       }
       if (sized.clean) {
         part.marks = a ? [...marks.slice(0, a), sized.mark] : [];
@@ -149,7 +157,7 @@ function byParts(level) {
         // One jump that most people miss is no fun: the falls should come from all over.
         const falls = people.filter((r) => !r.clean).map((r) => r.lost);
         const worst = Math.max(0, ...falls.map((k) => falls.filter((q) => q === k).length));
-        const off = (falls.length > 40 ? Math.max(0, worst / falls.length - 0.5) * 2 : 0) + Math.abs(Math.log(need / goal)) + (sized.clean < 3 || need > goal * 2.5 ? 2 : 0);
+        const off = (falls.length > 40 ? Math.max(0, worst / falls.length - 0.5) * 2 : 0) + Math.abs(Math.log((need + 0.5) / (goal + 0.5))) + (sized.clean < 3 || need > goal * 2.5 ? 2 : 0);
         if (!best || off < best.off) best = { ...sized, off, need, shift, part, hards: tried.slice(0, to + 1) };
         if (off < 0.22) break;
         if (need > goal !== step < 0) step = -step / 2;
@@ -247,9 +255,27 @@ function makeStaged(level, onlyLook) {
   };
 }
 
+/** A map without checkpoints: sized part by part all the same, then ridden as a whole. */
+function makeFlowing(level) {
+  const { marks: old, tune: gone, ...fresh } = mapOf(PLACES.find((p) => p.key === level.place), true);
+  const { bad, tune, hards, notes } = byParts(fresh);
+  if (bad) return { text: `NOT CLEAN\n    ${bad}` };
+  const own = { ...fresh, tune, hards };
+  addLevels([own]);
+  const map = buildLevel(own.id);
+  if (overlaps(map)) return { text: 'RUNS INTO ITSELF' };
+  const all = LINES.map((line) => ride(map, line, LIMIT));
+  const clean = all.filter((r) => r.clean).sort((a, b) => a.time - b.time);
+  const human = people(map, own);
+  const text = `clean ${clean.length} of ${all.length}, falls a minute ${human.ease}, ${human.text}\n    ${notes}`;
+  if (!clean.length) return { text: `NOT CLEAN ${text}` };
+  return { text, made: { tune, hards, par: Math.round(clean[0].time * 100) / 100, top: Math.round(clean[0].game.top), ease: human.ease } };
+}
+
 function make(key, onlyLook) {
   const level = mapOf(PLACES.find((p) => p.key === key));
-  if (level.tier > 2) return makeStaged(level, onlyLook);
+  if (MAPS[key].flows && !onlyLook) return makeFlowing(level);
+  if (MAPS[key].tries && !MAPS[key].flows) return makeStaged(level, onlyLook);
   addLevels([level]);
   if (onlyLook) return { text: people(buildLevel(level.id), level).text };
   const { tune, falls, runs } = tuneLevel(level.id, undefined, { limit: LIMIT, flips: 1, drops: [0, -50, 50], shares: [0.87, 0.93] });
@@ -273,7 +299,7 @@ if (process.argv[2] === '--worker') {
     try {
       out = make(key, look);
     } catch (e) {
-      out = { text: `FAILED ${e.message}` };
+      out = { text: `FAILED ${e.stack}` };
     }
     process.send(out);
   });
@@ -282,7 +308,9 @@ if (process.argv[2] === '--worker') {
   const look = args.includes('--look');
   const keys = args.filter((a) => a !== '--look');
   const todo = Object.keys(MAPS).filter((k) => !keys.length || keys.includes(k));
-  await Promise.all(todo.map((key) => new Promise((done) => {
+  // A few at a time: as many as there are processors.
+  const next = () => todo.length && work(todo.shift()).then(next);
+  const work = (key) => new Promise((done) => {
     const worker = fork(fileURLToPath(import.meta.url), ['--worker']);
     worker.on('message', ({ made, text }) => {
       console.log(`${key} ${text}`);
@@ -293,5 +321,6 @@ if (process.argv[2] === '--worker') {
       done(worker.kill());
     });
     worker.send({ key, look });
-  })));
+  });
+  await Promise.all(Array.from({ length: availableParallelism() }, next));
 }

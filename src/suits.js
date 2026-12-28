@@ -1,8 +1,7 @@
 // The suits: one for every art style, each with its own worlds. A world is a tier,
-// from 1 to 5, and one long map (maps.js). Those whose map is not built yet still
-// have their short levels, easiest first, and marathons. Moonwood keeps its levels:
-// it is the campaign, played from start to finish. The best short levels of the
-// worlds that have their map are for practice.
+// from 1 to 5, and one long map (maps.js). Moonwood has short levels and marathons
+// instead: it is the campaign, played from start to finish. The best short levels
+// that other worlds once had are for practice.
 import { addLevels, levelOf } from './levels.js';
 import { IDEAS } from './ideas.js';
 import { MAPS, mapOf } from './maps.js';
@@ -17,6 +16,10 @@ export const SUITS = [
   { key: 'minimal', name: 'Minimal', about: 'Clean shapes, strong colour', places: [
     { key: 'arc', tier: 1, name: 'Arcadia', look: 'arcadia', css: ['#bfe3e6', '#ff7a5c'] },
     { key: 'neo', tier: 2, name: 'Nightline', look: 'nightline', css: ['#2a1f63', '#ff6fc4'] },
+    { key: 'ros', tier: 1, name: 'Rosewater', look: 'rosewater', css: ['#f7b9c4', '#c9566f'] },
+    { key: 'fst', tier: 1, name: 'First Train', look: 'firsttrain', css: ['#7d86c9', '#ffb48a'] },
+    { key: 'nit', tier: 2, name: 'Night Launch', look: 'nightlaunch', css: ['#12283f', '#ffb21f'] },
+    { key: 'blu', tier: 2, name: 'Blue Canyon', look: 'bluecanyon', css: ['#1d2f6b', '#6fe3e8'] },
     { key: 'emb', tier: 4, name: 'Ember', look: 'ember', css: ['#c2453a', '#ffb45a'] },
     { key: 'roc', tier: 3, name: 'Rocket Coast', look: 'rockets', css: ['#46a7ad', '#ffb21f'] },
   ] },
@@ -24,11 +27,17 @@ export const SUITS = [
     { key: 'sky', tier: 1, name: 'Golden Isles', look: 'isles', css: ['#5b86c9', '#ffb765'] },
     { key: 'moon', campaign: true, name: 'Moonwood', look: 'moonwood', css: ['#1e3a63', '#ffc46b'], hard: [0.1, 0.9],
       words: ['Lantern', 'Blue moss', 'Firefly', 'Owl post', 'Glow worm', 'Mill pond', 'Foxglove', 'Will-o-wisp', 'Moth', 'Nightjar', 'Old growth', 'Black water', 'Wild hunt', 'Witching hour'], long: ['Midsummer night', 'Under the leaves'] },
+    { key: 'sta', tier: 1, name: 'Starlit Isles', look: 'starlit', css: ['#16245a', '#ffe39a'] },
+    { key: 'fir', tier: 1, name: 'Firefly Hollow', look: 'firefly', css: ['#2b4a2e', '#ffd257'] },
     { key: 'fes', tier: 2, name: 'Lantern Festival', look: 'festival', css: ['#2a2560', '#ff9a45'] },
+    { key: 'ree', tier: 2, name: 'Bright Reef', look: 'reef', css: ['#25b4bd', '#ffd36a'] },
+    { key: 'snw', tier: 2, name: 'Snow Market', look: 'snowmarket', css: ['#3c4f86', '#f4f7ff'] },
     { key: 'kin', tier: 3, name: 'Sunken Kingdom', look: 'kingdom', css: ['#0f5f86', '#ff9a86'] },
   ] },
   { key: 'realistic', name: 'Realistic', about: 'Real rock, real sea, real sky', places: [
     { key: 'sal', tier: 2, name: 'Saltwind', look: 'saltwind', css: ['#3f83b5', '#e9e2d0'] },
+    { key: 'amb', tier: 1, name: 'Amber Coast', look: 'ambercoast', css: ['#7b6a86', '#ffa95c'] },
+    { key: 'noo', tier: 2, name: 'High Noon', look: 'highnoon', css: ['#4f9ad6', '#f1dcae'] },
     { key: 'old', tier: 5, name: 'Old Arcadia', look: 'ruins', css: ['#6b6a86', '#e8b56a'] },
     { key: 'vol', tier: 5, name: 'Volcano Night', look: 'volcano', css: ['#1d1c26', '#ff5a1c'] },
     { key: 'sto', tier: 4, name: 'Storm Plains', look: 'storm', css: ['#3c4c54', '#d9a441'] },

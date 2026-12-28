@@ -5,8 +5,10 @@ import { stepsOf, setRanges } from './lod.js';
 import { mergeGeometries } from './merge.js';
 
 export const v = (x, y, z) => new THREE.Vector3(x, y, z);
+/** While `with` is set, all scenery that is made takes its colours from it: '#rrggbb' in, '#rrggbb' out. */
+export const dye = { with: null };
 /** A colour as the screen shows it. */
-export const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
+export const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((i) => parseInt((dye.with?.(hex) ?? hex).slice(i, i + 2), 16) / 255));
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => {
@@ -162,7 +164,7 @@ export class Soup {
       const [p, n, t, idx] = [new Float32Array(verts * 3), new Int8Array(verts * 4), new Uint8Array(verts * 4), new Uint32Array(faces)];
       const [a, b] = [v(0, 0, 0), v(0, 0, 0)];
       const seen = new Map();
-      const bytes = (hex) => seen.get(hex) ?? (seen.set(hex, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))), seen.get(hex));
+      const bytes = (hex) => seen.get(hex) ?? (seen.set(hex, rgb(hex).toArray().map((x) => Math.round(x * 255))), seen.get(hex));
       let o = 0;
       const firsts = [];
       for (const { geo, m, nm, colour, kind } of list) {

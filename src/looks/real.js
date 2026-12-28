@@ -303,8 +303,9 @@ export const saltwind = {
         return mix(mix(h, seaAt(y) - 900 + stack, t), rock, head);
       },
     });
-    const surface = water(kit, this, land.height, (x, z) => seaAt(way.near(x, z).y), { deep: '#0b4a6e', shallow: '#2f9fae' });
+    const surface = water(kit, this, land.height, (x, z) => seaAt(way.near(x, z).y), this.water ?? { deep: '#0b4a6e', shallow: '#2f9fae' });
     group.add(land.group, surface);
+    kit.sea = levels;
     kit.ticks.push((t, dt, y, pos) => {
       levels.value = seaAt(y);
       surface.position.set(pos[0], levels.value, pos[2]); // no course outruns it
