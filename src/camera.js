@@ -2,7 +2,7 @@ import { trace, add, dot, GRAVITY, EYE } from './physics.js';
 
 const STIFFNESS = 2.6; // how fast the camera follows; higher is snappier
 const CLIMB_STIFFNESS = 4; // quicker when following a climb
-const LOWEST = -0.32; // radians
+const LOWEST = -0.45; // radians
 const HIGHEST = 0.24;
 const FALLING = 350; // u/s of fall before the landing gets its full glance
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -13,7 +13,7 @@ export function predictLanding(brushes, pos, vel, windAt = null) {
   let p = pos;
   let v = vel;
   const dt = 0.08;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 40; i++) {
     const wind = windAt?.(p);
     if (wind) v = add(v, wind, dt / 2);
     const next = [p[0] + v[0] * dt, p[1] + v[1] * dt - (GRAVITY * dt * dt) / 2, p[2] + v[2] * dt];
@@ -52,7 +52,7 @@ export class AutoPitch {
       if (hopping) target = -0.16;
       else if (land) {
         const look = Math.atan2(land.point[1] - pos[1] - EYE, Math.hypot(land.point[0] - pos[0], land.point[2] - pos[2]));
-        target += (look - target) * 0.45 * clamp((land.time - 0.4) / 0.5, 0, 1) * clamp(-vel[1] / FALLING, 0, 1);
+        target += (look - target) * 0.6 * clamp((land.time - 0.4) / 0.5, 0, 1) * clamp(-vel[1] / FALLING, 0, 1);
       }
     }
     // Never pull the view down while the player is still going up.

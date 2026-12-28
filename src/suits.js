@@ -27,11 +27,11 @@ export const SUITS = [
   ] },
   { key: 'prism', name: 'Prism', about: 'Rooms of light in the dark, one for every tier', places: [
     { key: 'pr0', tier: 1, name: 'Prism Zero', look: 'prism0', css: ['#1a1636', '#ff9ab8'] },
-    { key: 'pri', tier: 2, name: 'Prism', look: 'prism', css: ['#0b0b12', '#ff3b5c'] },
+    { key: 'prx', tier: 2, name: 'Prism', look: 'prismx', css: ['#05050a', '#22e05a'] },
     { key: 'pr3', tier: 3, name: 'Prism Mirror', look: 'prism3', css: ['#0d0f18', '#c8f04a'] },
     { key: 'pr2', tier: 4, name: 'Prism II', look: 'prism2', css: ['#0b0b12', '#1fd0ff'] },
     { key: 'pr5', tier: 5, name: 'Prism Black', look: 'prism5', css: ['#000000', '#e8e8f0'] },
-    { key: 'prx', demo: true, name: 'Prism Unlimited', look: 'prismx', css: ['#05050a', '#22e05a'] },
+    { key: 'pri', demo: true, name: 'Prism Classic', look: 'prism', css: ['#0b0b12', '#ff3b5c'] },
   ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [
     { key: 'sky', tier: 1, name: 'Golden Isles', look: 'isles', css: ['#5b86c9', '#ffb765'] },

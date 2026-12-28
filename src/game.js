@@ -74,7 +74,7 @@ export class Game {
     this.onEvent('restart');
   }
 
-  /** Some maps have no speed limit: then this is Infinity. */
+  /** The levels have no speed limit: then this is Infinity. */
   get cap() {
     return this.map.cap;
   }
@@ -147,7 +147,7 @@ export class Game {
     }
     // Never slower than the ramp was made for, or the next gap could not be crossed.
     const pace = this.map.pieces?.[this.map.nearest?.(save.pos)?.piece]?.pace ?? 0;
-    const least = Math.min(3000, Math.max(this.map.respawnSpeed ?? 0, pace) + 350 * this.retries);
+    const least = Math.min(this.map.cap === Infinity ? 6000 : 3000, Math.max(this.map.respawnSpeed ?? 0, pace) + 350 * this.retries);
     const boost = Math.max(1, least / Math.hypot(...save.vel));
     this.pos = [...save.pos];
     this.vel = save.vel.map((c, i) => (save.hop && i === 1 ? c : c * boost));

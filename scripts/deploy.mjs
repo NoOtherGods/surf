@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { boards, freeBoards } from '../src/boards.js';
+import { boards } from '../src/boards.js';
 import { COLUMNS, INDEXES, TABLES } from '../worker/schema.js';
 
 const PROJECT = 'thumb-surf';
@@ -29,7 +29,7 @@ const modules = {
   'index.js': readFileSync(new URL('worker/index.js', root), 'utf8'),
   'files.js': `export default ${JSON.stringify(files)};`,
   'names.js': readFileSync(new URL('worker/names.js', root), 'utf8'),
-  'boards.js': `export default ${JSON.stringify(boards)};\nexport const free = ${JSON.stringify(freeBoards)};`,
+  'boards.js': `export default ${JSON.stringify(boards)};`,
   'build.js': `export default ${JSON.stringify(build)};`,
 };
 

@@ -133,7 +133,7 @@ function blocksFor(count, v, hard, i, sways) {
 }
 
 /** Turns a recipe into pieces. */
-function read({ recipe, hard: range, hards, tier, free }, tune) {
+function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
   const LOCK = lockOf(tier);
   const pieces = [];
   const moves = recipe.split(' ');
@@ -142,6 +142,9 @@ function read({ recipe, hard: range, hards, tier, free }, tune) {
   let v = 800;
   let curves = 0;
   const paces = [];
+  // Without a speed limit the ramps get flatter the faster they are ridden, or the speed of
+  // a long map would run away with it. And no drop is steeper than riders can see across.
+  const flat = free && !steep;
   const fall = (drop) => (v = Math.min(free ? 20000 : 3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
   moves.forEach((move, i) => {
     // A marathon goes from one difficulty to another on the way.
@@ -163,14 +166,14 @@ function read({ recipe, hard: range, hards, tier, free }, tune) {
     else {
       const last = pieces.at(-1);
       // Crossing from one side to the other takes a longer flight.
-      const cross = Math.sqrt(Math.abs(off - (last.exit ?? last.off ?? 0)) / (v * mix(0.4, 0.75, hard)));
+      const cross = Math.sqrt(Math.abs(off - (last.exit ?? last.off ?? 0)) / ((flat ? Math.min(v, 2600) : v) * mix(0.4, 0.75, hard)));
       // Rising air carries more than half of a rider's weight.
       const lift = before.includes('u') ? 480 : 0;
       const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1) * (lift ? 1.55 : 1) * (before.includes('j') ? 2 : 1) * (before.includes('n') ? mix(1.9, 1.3, hard) : 1), cross, shaft ? mix(1.8, 2.3, hard) : 0, lock ? 0.9 : 0,
         bend && kind !== 'H' && by > 40 ? (rad(by) * v) / (TURN * mix(0.42, 0.55, hard)) : 0);
       const len = Math.round(Math.max(520, v * time));
       const arc = len * Math.tan(rad(4)) + (400 - lift / 2) * (len / v) ** 2;
-      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? 260 * size : before.includes('j') ? mix(150, 40, hard) : mix(200, 90, hard);
+      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? Math.min(260 * size, flat ? len * 0.13 : Infinity) : before.includes('j') ? mix(150, 40, hard) : mix(200, 90, hard);
       // Off the last block riders are still bouncing up.
       const bounce = last.type === 'hops' ? HOP_SPEED * (len / v) - len * Math.tan(rad(4)) : 0;
       // A first block is long and flat, so it can hang low enough for riders who come in
@@ -205,7 +208,7 @@ function read({ recipe, hard: range, hards, tier, free }, tune) {
       const turn = Number(degrees) * (left ? 1 : -1);
       // A spiral has to clear its own roof on every lap.
       const radius = Math.round(spiral ? Math.max(3500, (v + 300) ** 2 / 1050) : Math.max((v * v) / 1150, mix(4600, 3400, hard) + Math.max(0, v - 1700) * mix(1.6, 1.1, hard))) * size;
-      const tilt = spiral ? (Math.atan(3560 / (2 * Math.PI * radius)) * 180) / Math.PI : mix(5, 6, hard);
+      const tilt = spiral ? (Math.atan(3560 / (2 * Math.PI * radius)) * 180) / Math.PI : mix(5, 6, hard) * (flat && v > 3000 ? Math.max(0.3, (3000 / v) ** 2) : 1);
       const slope = Math.max(52, Math.min(60, (Math.atan((v * v) / radius / 800) * 180) / Math.PI));
       pieces.push({ type: 'curve', name: spiral ? 'Spiral' : 'Curve', turn, radius, tilt, face: face + Math.round(mix(320, 200, hard)) + (pieces.at(-2)?.type === 'lanes' ? 240 : 0), slope });
       fall(Math.tan(rad(tilt)) * Math.abs(rad(turn)) * radius);
@@ -215,6 +218,7 @@ function read({ recipe, hard: range, hards, tier, free }, tune) {
       // Steps and the ramps after big drops are short as they are: any shorter and riders fly right over them.
       const short = 'SLD'.includes(kind) ? 0.85 : 0.55;
       const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, short, hard)) * (kind === 'D' ? 1 : size));
+      if (flat && v > 3000) tilt = tilt.map((t) => Math.max(1.5, t * (3000 / v) ** 2));
       pieces.push({ type: 'ridge', len, tilt, face, off, ...more });
       if (shaft) Object.assign(pieces.at(-1), { tilt: [16, tilt[1]], face: pieces.at(-1).face + 200 }); // to be landed on from high up
       fall((Math.tan(rad(tilt[0])) + Math.tan(rad(tilt[1]))) * len * 0.5);
@@ -284,7 +288,7 @@ export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard
   if (!found) return undefined;
   const level = { ...found, hard: hard ?? found.hard, hards: hard == null ? found.hards : undefined };
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
-  if (level.free) map.cap = Infinity;
+  if (!level.capped) map.cap = Infinity; // Counter-Strike stops at 3500 on each axis
   // Checkpoints: where each part starts, and the ramp it starts with.
   if (level.marks) map.marks = level.marks.map((at, i) => at && markAt(at, map.steps.indexOf(level.acts[i].from)));
   // How far along each stage begins, for the rings there.
