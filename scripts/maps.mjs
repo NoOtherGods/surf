@@ -274,12 +274,16 @@ function settle(level) {
   const look = (v) => {
     level.tune = { ...level.tune, v };
     const map = Object.assign(buildLevel(level.id), { moves: count });
-    const runs = riders.map((rider) => ride(map, rider, LIMIT));
-    return { v, runs, falls: runs.reduce((s, r) => s + r.lost.length + (r.finished ? 0 : 8), 0), clean: runs.filter((r) => r.clean).length };
+    const falls = (list) => list.reduce((s, r) => s + r.lost.length + (r.finished ? 0 : 8), 0);
+    const steady = riders.map((rider) => ride(map, rider, LIMIT));
+    const people = [1, 2, 3, 4, 5, 6].map((seed) => ride(map, { hand: HUMAN, seed }, LIMIT));
+    const clean = steady.filter((r) => r.clean).length;
+    // Somebody has to get through without a fall, or there is no time to beat.
+    return { v, runs: [...steady, ...people], falls: falls(steady) + falls(people) + (clean ? 0 : 6), clean };
   };
   let best = look([...level.tune.v]);
   const first = best.falls;
-  for (let n = 0; n < 45 && best.falls > 1; n++) {
+  for (let n = 0; n < 40 && best.falls > 2; n++) {
     const spots = new Set(best.runs.flatMap((r) => r.lost));
     const v = best.v.slice();
     for (const k of spots) {

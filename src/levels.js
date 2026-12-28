@@ -182,7 +182,7 @@ function read({ recipe, hard: range, hards, tier }, tune) {
       if (gust || lift) gap.wind = { side: gust, up: lift };
       if (before.includes('n')) gap.needle = { at: len * 0.56, x: Math.round(((last.exit ?? last.off ?? 0) + off) / 2), half: Math.round(mix(580, 165, hard ** 0.8)) };
       if (shaft) {
-        const half = Math.round(mix(820, 430, hard));
+        const half = Math.round(mix(820, 430, hard) * (tier <= 2 ? 1.25 : 1));
         const long = Math.round(half * 1.05 + v * 0.22);
         // Whoever leaves the ramp high up comes down later, so the holes lie a little further on.
         gap.shaft = [0.55, 0.78].map((t) => {
