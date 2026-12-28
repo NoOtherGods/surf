@@ -28,7 +28,8 @@ AROUND = 24  # seconds the model sees on both sides of what it fills in
 
 # Lengths are in bars. order: [piece, from, to], where a piece is the hook or a movement with
 # its seed; bridge: what is filled in between two; part: the size of a part in the game;
-# early: how many steps (of 40 ms) a piece must move to fall on the beat of the hook.
+# early: how many steps (of 40 ms) a piece must move to fall on the beat of the hook;
+# again: the seed of a bridge whose first one all but fell silent.
 TRACKS = {
     'afterhours': dict(
         name='After hours', bpm=140, key='F minor', hook=12, bridge=6, part=14, early={},
@@ -36,10 +37,10 @@ TRACKS = {
         calm='Solo felt Rhodes electric piano playing slow, tender minor ninth chords and a sparse melody, soft warm pad behind it, tape hiss, distant city at night',
         order=[('hook', 0, 40), ('a-1', 8, 40), ('c-2', 4, 40), ('hook', 24, 40), ('b-4', 0, 40), ('d-3', 2, 42), ('hook', 8, 24), ('c-1', 6, 42), ('b-1', 0, 40)]),
     'undertow': dict(
-        name='Undertow', bpm=128, key='D minor', hook=13, bridge=8, part=10, early={'a-1': 1, 'b-1': 1, 'c-1': 1, 'c-2': 1},
+        name='Undertow', bpm=128, key='D minor', hook=13, bridge=8, part=10, again={8: 2}, early={'a-1': 1, 'b-1': 1, 'c-1': 1, 'c-2': 1},
         about='Underwater ambient trap. Huge slow evolving analog pads, submerged filtered synth melody that drifts in and out, soft bubbling textures, long dark reverb, weightless half-time drums, very deep sub bass.',
         calm='Beatless underwater ambient soundscape, huge slow evolving analog pads, a distant filtered synth melody drifting in and out, long dark reverb',
-        order=[('hook', 0, 40), ('a-1', 14, 38), ('b-4', 0, 8), ('c-2', 8, 38), ('hook', 8, 24), ('d-3', 0, 38), ('c-1', 0, 38), ('hook', 24, 40), ('b-1', 0, 38)]),
+        order=[('hook', 0, 40), ('a-1', 14, 38), ('b-4', 2, 10), ('c-2', 8, 38), ('hook', 8, 24), ('d-3', 0, 38), ('c-1', 0, 38), ('hook', 24, 40), ('b-1', 0, 38)]),
     'lowtide': dict(
         name='Low tide', bpm=80, key='A minor', hook=12, bridge=6, part=8, early={},
         about='Lo-fi chillhop meets trap. Warm jazzy clean electric guitar playing a relaxed, soulful lead melody, mellow upright bass doubled by soft 808, dusty vinyl crackle, brushed swung drums, jazz seventh chords.',
@@ -63,7 +64,7 @@ MOVES = {
     'd': (' Warm and hopeful closing section: gentle new melody over soft major sevenths, light drums, everything relaxed and wide.',
           '[Inst - gentle new melody, light drums]\n\n[Inst - warm, wide]\n\n[Outro - drums fade, soft chords]'),
 }
-OVER = ' A smooth, gradual transition from one section of the song into the next, the melody handing over naturally.'
+OVER = ' A smooth, gradual transition from one section of the song into the next, the melody handing over naturally, music playing throughout.'
 
 
 def bar(p):
@@ -115,7 +116,8 @@ class Maker:
             l, r = left[:, -AROUND * 25:], right[:, :AROUND * 25]
             given = torch.cat([l, torch.zeros(1, n, 64), r], 1)
             total, start, end = given.shape[1], l.shape[1], l.shape[1] + n
-            noise = torch.randn(1, total, 64, generator=torch.Generator().manual_seed(1))
+            seed = self.p.get('again', {}).get(i, 1)
+            noise = torch.randn(1, total, 64, generator=torch.Generator().manual_seed(seed))
             self.pipe.prepare_src_latents = lambda dtype=None, **k: (given.to(dtype), total)
 
             def hold(pipe, j, _, k):  # what is there already stays as it is
@@ -124,7 +126,7 @@ class Maker:
                 x[:, :start], x[:, end:] = known[:, :start], known[:, end:]
                 return {'latents': x}
 
-            return dict(prompt=self.p['about'] + OVER + ALL, lyrics='[Inst]\n\n[Transition]\n\n[Inst]', audio_duration=total / 25, latents=noise.to(torch.bfloat16),
+            return dict(prompt=self.p['about'] + OVER + ALL, lyrics='[Inst]\n\n[Transition]\n\n[Inst]' if seed == 1 else '[Inst - groove goes on, chords sustain, steady drums and bass]', audio_duration=total / 25, latents=noise.to(torch.bfloat16),
                         task_type='repaint', src_audio=torch.zeros(2, total * FRAME), repainting_start=start / 25, repainting_end=end / 25,
                         callback_on_step_end=hold, keep=slice(start, end))
         return self.run(f'bridge-{i}', make=make)
