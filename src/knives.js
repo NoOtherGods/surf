@@ -25,9 +25,10 @@ export function metal(color, { brush = 0, flat = false } = {}) {
   material.accent = { value: new THREE.Color(0) }; // light of its own, faint
   material.seed = { value: patternOf(0) };
   material.kind = null;
+  material.mid = { value: 0 }; // where the middle of the blade is, half way up it
   material.onBeforeCompile = (shader) => {
     const code = material.kind && bladeCode(material.kind);
-    Object.assign(shader.uniforms, { polish: material.polish, accent: material.accent }, code && { ...live, uSeed: material.seed });
+    Object.assign(shader.uniforms, { polish: material.polish, accent: material.accent }, code && { ...live, uSeed: material.seed, uMid: material.mid });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vRest;${code ? 'attribute float keen;varying float vKeen;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position;${code ? 'vKeen = keen;' : ''}`);
@@ -375,6 +376,7 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
   // The fittings pick up a little of its light.
   p.grip.accent.value.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.1 * KINDS[alive].glow : 0);
   p.cord.emissive.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.16 * KINDS[alive].glow : 0);
+  if (alive) p.steel.mid.value = middle(knife);
   const stops = colours.map((c) => new THREE.Color(c));
   const c = new THREE.Color();
   for (const { geometry } of knife.edges) {
@@ -393,6 +395,16 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
     if (alive) geometry.setAttribute('keen', new THREE.Float32BufferAttribute(Float32Array.from({ length: at.count }, (_, i) => keen(knife, Math.floor(i / strip), i % 6)), 1));
   }
+}
+
+/** How far to the side the middle of a blade lies, 5 cm up. A karambit's bends well away. */
+function middle(knife) {
+  let [sum, n] = [0, 0];
+  for (const { geometry } of knife.edges) {
+    const at = geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) if (Math.abs(at.getY(i) - 5) < 1.2) [sum, n] = [sum + at.getX(i), n + 1];
+  }
+  return n ? sum / n : 0;
 }
 
 // Of the strips blade() makes, the fourth to sixth lie along the edge. Each has

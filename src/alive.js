@@ -2,6 +2,7 @@
 // a knife or the panels of a glove. All share one clock, which runs faster and
 // glows brighter with speed, and breathes with the bass.
 import * as THREE from 'three';
+import { MORE_BLADES } from './blades.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -26,6 +27,18 @@ export const KINDS = {
   gold: { cast: '#ffb733', glow: 0.55, glint: true },
   fade: { cast: '#d65cff', glow: 0.6, glint: true },
   space: { cast: '#7a7dff', glow: 0.9, glint: true },
+  oil: { cast: '#9a7dff', glow: 0.7 },
+  circuit: { cast: '#36f0ff', glow: 0.7 },
+  sakura: { cast: '#ff9cc0', glow: 0.7 },
+  storm: { cast: '#7fb4ff', glow: 0.7, glint: true },
+  aurora: { cast: '#4dffb0', glow: 0.7, glint: true },
+  glass: { cast: '#4a4dff', glow: 0.7, glint: true },
+  outrun: { cast: '#ff4fa8', glow: 0.7, glint: true },
+  chrome: { cast: '#dfe8ff', glow: 0.7, glint: true },
+  blue: { cast: '#3a9cff', glow: 0.7, glint: true },
+  glitch: { cast: '#ff3c7a', glow: 0.7, glint: true },
+  koi: { cast: '#ff9a5a', glow: 0.9, glint: true },
+  hole: { cast: '#ff9a4a', glow: 0.9, glint: true },
 };
 
 /** A pattern's own place in the noise, its size and its lean, from its number. */
@@ -40,7 +53,7 @@ export function patternOf(seed = 0) {
 export const PATTERNS = 1000;
 
 const NOISE = `
-uniform float uT,uHeat,uBass;uniform vec4 uSeed;
+uniform float uT,uHeat,uBass,uMid;uniform vec4 uSeed;
 float ah(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float an(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ah(i),ah(i+vec2(1,0)),f.x),mix(ah(i+vec2(0,1)),ah(i+vec2(1,1)),f.x),f.y);}
 float af(vec2 p){return an(p)*.55+an(p*2.1+7.3)*.3+an(p*4.3+3.1)*.15;}
@@ -100,6 +113,8 @@ const BLADES = {
       return step(.52,r)*smoothstep(seen,0.,d)*(size/seen)*(1.1+.9*sin(uT*(1.+3.*fract(r*31.))+r*40.));}`,
   },
 };
+
+Object.assign(BLADES, MORE_BLADES);
 
 const GLINT = `{float at=mod(uT*7.+uSeed.x*3.,46.)-8.;float run=exp(-pow((p.y-at)*.75,2.))+.35*exp(-pow((p.y-at+1.7)*.4,2.));
   lit+=vec3(1.,.95,.85)*run*(.12+1.1*vKeen);}`;

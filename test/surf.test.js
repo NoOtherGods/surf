@@ -962,7 +962,7 @@ test('the inventory keeps every copy, and everything from before it', () => {
   const shelf = piles('knife', have);
   assert.deepEqual(shelf.map((p) => [p.id, p.count]), [['karambit/lava', 1], ['karambit/lava', 1], ['m9/mint', 2], ['butterfly/steel', 1]].sort((a, b) => itemOf(b[0]).tier - itemOf(a[0]).tier || ITEMS.indexOf(itemOf(a[0])) - ITEMS.indexOf(itemOf(b[0]))));
   assert.equal(piles('knife', have, 'new')[0].id, 'm9/mint');
-  assert.deepEqual(found('knife', have), [3, 77]);
+  assert.deepEqual(found('knife', have), [3, 161]);
   // Only with every skin open can something not owned be worn.
   assert.equal(dressed('knife', 'prism/gold#9', have).id, START[0]);
   assert.equal(dressed('knife', 'prism/gold#9', have, true).seed, 9);
@@ -1200,4 +1200,11 @@ test('nothing is called that a file has not imported or made', () => {
     // Anything imported or made is also written somewhere without being called.
     for (const name of called) assert.match(text, new RegExp(`(?<![.\\w])${name}\\b(?!\\()|function\\*? ${name}\\(|^ +(?:async )?${name}\\(.*\\) \\{$`, 'm'), `${file} calls ${name}`);
   }
+});
+
+test('there is a ready picture of every item', () => {
+  // Lossy or lossless with alpha, the size is in the VP8X part of the file.
+  const file = readFileSync(new URL('../src/looks/stills.webp', import.meta.url));
+  const [w, h] = [24, 27].map((at) => 1 + file.readUIntLE(at, 3));
+  assert.deepEqual([w, h], [240 * 12, 150 * Math.ceil(ITEMS.length / 12)]);
 });

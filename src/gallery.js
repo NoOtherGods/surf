@@ -4,15 +4,36 @@ import * as THREE from 'three';
 import { Hands } from './hands.js';
 import { putOn } from './looks/hand.js';
 import { buildKnife, finish, paints } from './knives.js';
+import { ITEMS } from './unlocks.js';
 
 const W = 240;
 const H = 150;
 const made = new Map(); // item and pattern to image address
+
+// Every item is also in one ready picture, made by scripts/stills.mjs, as drawing
+// many different moving skins at once would hold a phone up.
+export const SHEET = { w: W, h: H, across: 12 };
+let sheet = null;
+/** Fetches the ready pictures. Until they are here, or without them, pictures are drawn. */
+export function readyPictures() {
+  if (sheet) return;
+  sheet = new Image();
+  sheet.src = new URL('./looks/stills.webp', import.meta.url).href;
+}
+function cut(item) {
+  const at = item.seed ? -1 : ITEMS.findIndex((i) => i.id === item.id);
+  if (at < 0 || !sheet?.complete || sheet.naturalWidth !== W * SHEET.across) return false;
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  canvas.getContext('2d').drawImage(sheet, -(at % SHEET.across) * W, -Math.floor(at / SHEET.across) * H);
+  made.set(nameOf(item), canvas.toDataURL());
+  return true;
+}
+
 const nameOf = (item) => `${item.id}#${item.seed ?? 0}`;
 
 /** Draws whichever of these are not drawn yet, and gives them all, by item id or by the item itself. */
 export function pictures(items, each = false) {
-  const missing = [...new Map(items.filter((i) => !made.has(nameOf(i))).map((i) => [nameOf(i), i])).values()];
+  const missing = [...new Map(items.filter((i) => !made.has(nameOf(i)) && !cut(i)).map((i) => [nameOf(i), i])).values()];
   if (missing.length) draw(missing);
   return new Map(items.map((i) => [each ? i : i.id, made.get(nameOf(i))]));
 }

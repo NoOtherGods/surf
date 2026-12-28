@@ -32,9 +32,21 @@ export const FINISHES = [
   { id: 'pearl', name: 'Pearl', tier: 2, blade: ['#fdf3ff', '#b8f2ee', '#ffd9ec'], grip: '#fffdf6', cord: '#d9c7e8' },
   { id: 'lava', name: 'Magma', tier: 3, blade: ['#2a1014', '#ff4a1c', '#ffd24a'], grip: '#3a1518', cord: '#a8321c', shine: true, alive: 'lava' },
   { id: 'gem', name: 'Emerald', tier: 3, blade: ['#04382a', '#12c07a', '#b9ffd0'], grip: '#0f4a38', cord: '#0c6f52', shine: true, alive: 'gem' },
+  { id: 'oil', name: 'Oil slick', tier: 3, blade: ['#2a2838', '#8a4aa8', '#3a4ab8'], grip: '#17161c', cord: '#33303c', shine: true, alive: 'oil' },
+  { id: 'circuit', name: 'Circuit', tier: 3, blade: ['#0a2a30', '#36f0ff'], grip: '#0e1a20', cord: '#0f5a66', shine: true, alive: 'circuit' },
+  { id: 'sakura', name: 'Sakura', tier: 3, blade: ['#7a1028', '#ffb0c4'], grip: '#2a0d18', cord: '#e58aa8', shine: true, alive: 'sakura' },
   { id: 'gold', name: 'Solid gold', tier: 4, blade: ['#ffe28a', '#f0a91e'], grip: '#f7c33a', cord: '#3a2a1a', shine: true, alive: 'gold' },
   { id: 'fade', name: 'Full fade', tier: 4, blade: ['#ffd24a', '#ff5a3c', '#e02cc0', '#5a3cff', '#35d2ff'], grip: '#f2dcff', cord: '#e02cc0', shine: true, alive: 'fade' },
+  { id: 'storm', name: 'Thunderhead', tier: 4, blade: ['#2a3448', '#8fb4e8'], grip: '#262b38', cord: '#3b4a66', shine: true, alive: 'storm' },
+  { id: 'aurora', name: 'Northern lights', tier: 4, blade: ['#0a1a3a', '#2ad890', '#7a3ad8'], grip: '#141d33', cord: '#2a6a5a', shine: true, alive: 'aurora' },
+  { id: 'glass', name: 'Rose window', tier: 4, blade: ['#1a2ac0', '#6a2ac0', '#d82a3a'], grip: '#1b1a22', cord: '#2a2f7a', shine: true, alive: 'glass' },
+  { id: 'outrun', name: 'Night drive', tier: 4, blade: ['#a01a9a', '#ff8a5a', '#2a0a5a'], grip: '#170b33', cord: '#ff3c9a', shine: true, alive: 'outrun' },
+  { id: 'chrome', name: 'Mercury', tier: 4, blade: ['#c9ced8', '#f4f8ff'], grip: '#c9ced8', cord: '#3a3d47', shine: true, alive: 'chrome' },
+  { id: 'blue', name: 'Blue fire', tier: 4, blade: ['#bfe8ff', '#1a6aff', '#0a1430'], grip: '#0f1424', cord: '#1d3f8a', shine: true, alive: 'blue' },
+  { id: 'glitch', name: 'Glitch', tier: 4, blade: ['#14101e', '#ff2a6a', '#20e0e8'], grip: '#101014', cord: '#2ee6d0', shine: true, alive: 'glitch' },
   { id: 'space', name: 'Deep space', tier: 5, blade: ['#10143a', '#4a2a9a', '#9fb4ff'], grip: '#23264a', cord: '#3a3f8a', shine: true, alive: 'space' },
+  { id: 'koi', name: 'Koi pond', tier: 5, blade: ['#0a3a44', '#ff6a2a', '#f4ece0'], grip: '#12303a', cord: '#c8452a', shine: true, alive: 'koi' },
+  { id: 'hole', name: 'Event horizon', tier: 5, blade: ['#08080e', '#ffa04a', '#2a1a4a'], grip: '#0a0a0e', cord: '#5a3214', shine: true, alive: 'hole' },
 ];
 
 const GLOVES = [

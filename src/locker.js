@@ -65,7 +65,7 @@ export class Locker {
       const [got, all] = found(shelf, have);
       if (open) parts.push(this.choice([[false, 'Yours'], [true, 'Every skin']], every, (on) => (this.every = on), 'Which skins'));
       if (!every) parts.push(this.choice([['rare', 'Rarest first'], ['new', 'Newest first']], this.by, (by) => (this.by = by), 'Order'));
-      const list = every ? ITEMS.filter((i) => i.slot === shelf).sort((a, b) => b.tier - a.tier).map((i) => (patterned(i) ? { ...i, seed: 7 } : i)) : piles(shelf, have, this.by);
+      const list = every ? ITEMS.filter((i) => i.slot === shelf).sort((a, b) => b.tier - a.tier).map((i) => (patterned(i) ? { ...i, seed: 0 } : i)) : piles(shelf, have, this.by);
       const count = list.reduce((n, p) => n + (p.count ?? 1), 0);
       parts.push(make('p', '', every ? 'All open for you to try. Yours stay as they are.' : `${count} ${count === 1 ? 'item' : 'items'}, ${got} of ${all} kinds found`), this.tiles(list, every));
     }

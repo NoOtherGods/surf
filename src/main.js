@@ -22,6 +22,7 @@ import { NEWEST, boardOf, layoutOf } from './boards.js';
 import { pulse } from './alive.js';
 import { add, chances, dressed, trade, upgrade, whole } from './inventory.js';
 import { Locker } from './locker.js';
+import { readyPictures } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.v1.';
@@ -480,6 +481,7 @@ let stopCase = null;
 
 /** Puts a shut case on the finish screen, to open with a tap. Left alone, it waits in the locker. */
 function offerCase() {
+  readyPictures();
   const box = $('case');
   const button = document.createElement('button');
   button.className = 'shut';
@@ -758,6 +760,7 @@ function showLocker(open) {
   stopCase = null;
   locker.close();
   if (!open) return;
+  readyPictures();
   $('odds').textContent = 'Every level you finish gives a case.';
   fillLocker();
 }
