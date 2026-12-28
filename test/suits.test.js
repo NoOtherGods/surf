@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LEVELS, buildLevel } from '../src/levels.js';
+import { LEVELS, addLevels, buildLevel } from '../src/levels.js';
 import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, rules, starsOf } from '../src/campaign.js';
 import { boardOf, boards, freeBoards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
@@ -115,7 +115,8 @@ test('only maps without a limit let riders go faster than the engine does', () =
 });
 
 test('an airlock slows riders down and turns nobody', () => {
-  const map = buildLevel('arc-map');
+  addLevels([{ id: 'lock', recipe: 'P N N kN N N', hard: 0.2, tier: 1, theme: 'saltwind', tune: { drop: 0, v: [], flip: 0 } }]);
+  const map = buildLevel('lock');
   const lock = map.pushes.find((p) => p.most);
   const { p, to, yaw } = map.locks[0];
   const f = [-Math.sin(yaw), 0, -Math.cos(yaw)];
@@ -134,11 +135,13 @@ test('an airlock slows riders down and turns nobody', () => {
 });
 
 test('rebuilt maps have boards of their own', () => {
-  assert.deepEqual(['sky-map', 'sal-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.5', 'sal-map.5', 'pri-map.1', 'pr2-map.6']);
-  for (const key of ['sky', 'arc', 'sta', 'amb', 'fir', 'neo', 'nit', 'fes', 'ree', 'sal']) {
-    const level = BIG.find((l) => l.place === key);
-    const late = buildLevel(level.id).pushes.filter((p) => p.most).length;
-    assert.ok(late >= 3, `${key} keeps speed in play to the end`);
+  assert.deepEqual(['sky-map', 'vol-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.7', 'vol-map.7', 'pri-map.1', 'pr2-map.6']);
+});
+
+test('no map has wind or airlocks', () => {
+  for (const l of ALL) {
+    const map = buildLevel(l.id);
+    assert.ok(!map.windAt && !map.locks?.length, l.id);
   }
 });
 
@@ -215,7 +218,7 @@ test('maps follow each other by tier, and practice is always open', () => {
     finished.add(l.id);
     assert.equal(nextLevel(l.id, done).id, BIG[i + 1]?.id ?? 'moon-s1');
   }
-  assert.equal(PRACTICE.length, 31);
+  assert.equal(PRACTICE.length, 28);
   assert.ok(PRACTICE.every((l) => MAPS[l.place] && l.about));
   assert.equal(nextLevel(PRACTICE[0].id, done).id, PRACTICE[1].id);
   for (const l of ALL) finished.add(l.id);
@@ -223,7 +226,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 23 + 14 + 31 + 36);
+  assert.equal(ALL.length, 7 + 23 + 14 + 28 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');

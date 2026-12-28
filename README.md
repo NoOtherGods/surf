@@ -80,14 +80,15 @@ Some maps of tiers 1 and 2 are made of 10 to 15 stages (`stages: true`): short, 
 one thing, with a line of text that says what to do there, and a checkpoint at the start.
 The others flow (`flows: true`): nothing is saved, and a fall costs one ramp. New maps have
 no spirals and no long curves, which on a phone are all holding on. What they have instead:
-gates to thread in mid-air (`n` in a recipe), jumps that take speed (`j`), crosswind (`g`)
-and rising air (`u`). The wind shows as streaks in the air and is worked out in `src/halls.js`.
+gates to thread in mid-air (`n` in a recipe) and jumps that take speed (`j`).
 
-Four things give a map a shape besides forward: shafts to fall down, with a hole in every floor
-(`o`), big turns in mid-air (`N<130`, any turn above 40 degrees, with arrows along the outside),
-corkscrews of walls round a tower (`C<60 C<60 C<60`, three or more), and airlocks (`k`), fields
-of light that take speed off. Without airlocks riders reach the top speed about halfway through
-a map and cruise from there, so the later acts of the flowing maps each start with one.
+Three things give a map a shape besides forward: shafts to fall down, with a hole in every floor
+(`o`), big turns in mid-air (`N<130`, any turn above 40 degrees, with arrows along the outside) and
+corkscrews of walls round a tower (`C<60 C<60 C<60`, three or more). At full speed a tower costs
+beginners too many falls, so the flowing maps have few.
+
+Recipes also know crosswind (`g`), rising air (`u`) and airlocks that take speed off (`k`), but no
+map uses them: players did not like them, and a test keeps them out.
 
 When a map of a world changes shape, raise its number in `SUITS` in `src/boards.js`: it then gets
 a new leaderboard, and players keep having finished it but not their old time.

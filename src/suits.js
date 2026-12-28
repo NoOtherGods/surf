@@ -75,8 +75,8 @@ export function levelsOf(place) {
 const SKILLS = {
   'sky-s0': 'Curves', 'arc-s3': 'Twin ridges', 'sal-s1': 'Zigzag', 'neo-s0': 'Boosts', 'neo-s2': 'Forks', 'arc-s7': 'Half circles', 'fes-s2': 'Tunnels',
   'arc-s4': 'Walls', 'sky-s4': 'Blocks', 'arc-s6': 'Steps', 'sal-s2': 'Long flights', 'sky-s8': 'Spirals', 'sal-s6': 'Needles', 'fes-s8': 'Wall to curve',
-  'emb-s2': 'Big drops', 'sto-w0': 'Crosswind', 'emb-w0': 'Rising air', 'old-s7': 'Forks after curves', 'sal-s8': 'Bends in the air', 'emb-s7': 'Drop and climb', 'fes-s10': 'Hop and step',
-  'neo-s8': 'Slingshots', 'vol-w0': 'Thermals', 'neo-s10': 'Blocks round a corner', 'emb-s9': 'Needles and curves', 'neo-s7': 'Moving ramps', 'old-s11': 'Staircase', 'emb-s10': 'Drops onto walls',
+  'emb-s2': 'Big drops', 'old-s7': 'Forks after curves', 'sal-s8': 'Bends in the air', 'emb-s7': 'Drop and climb', 'fes-s10': 'Hop and step',
+  'neo-s8': 'Slingshots', 'neo-s10': 'Blocks round a corner', 'emb-s9': 'Needles and curves', 'neo-s7': 'Moving ramps', 'old-s11': 'Staircase', 'emb-s10': 'Drops onto walls',
   'sto-s12': 'No rest', 'fes-s12': 'Left, right, moving', 'old-s12': 'Crossfire',
 };
 export const PRACTICE = Object.entries(SKILLS).map(([id, name], i) => {
