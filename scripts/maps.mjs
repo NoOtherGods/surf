@@ -56,7 +56,8 @@ const SLOW = 700; // slower than this nobody starts a part
 const FULL = 25; // resizings of one part before it counts as impossible
 
 /** One rider on one part: clean or not, how long, how fast at every ramp, and how they came to the next one. */
-function ridePart(map, level, a, rider, limit = 120) {
+function ridePart(map, level, a, rider, limit = 120, from = null) {
+  if (from) map.marks[a] = { ...map.marks[a], pos: from.slice(0, 3), vel: from.slice(3, 6), yaw: from[6] };
   const next = level.acts[a + 1];
   const v = [];
   let mark = null;
@@ -89,13 +90,15 @@ function sizePart(level, part, a, v, mark, marks, tries = FULL) {
   const to = level.acts[a + 1]?.from ?? level.recipe.split(' ').length;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  part.marks = a ? [...marks.slice(0, a), mark] : [];
+  // On a map that flows every rider comes in their own way, and mark has one for each.
+  const each = Array.isArray(mark?.[0]) ? mark : null;
+  part.marks = a ? [...marks.slice(0, a), each ? each[0] : mark] : [];
   addLevels([part]);
   let own = Array(to - from).fill(0); // 0: as levels.js guesses
   let best = null;
   for (let n = 0; n < tries && !(best?.clean >= needed(part)); n++) {
     const map = buildLevel(part.id, { drop: 0, v: [...v, ...own], flip: 0 });
-    const runs = TEAM.map((rider) => ridePart(map, part, a, rider));
+    const runs = TEAM.map((rider, i) => ridePart(map, part, a, rider, 120, each?.[i]));
     const good = runs.filter((r) => r.clean);
     const reach = runs.reduce((sum, r) => sum + (r.clean ? to + 1 : r.lost), 0);
     if (!best || good.length > best.clean || (good.length === best.clean && reach > best.reach)) best = { clean: good.length, reach, own, runs, good, mark };
@@ -149,10 +152,11 @@ function byParts(level) {
         if (sized.clean >= needed(level)) break;
       }
       if (sized.clean) {
-        part.marks = a ? [...marks.slice(0, a), sized.mark] : [];
+        const each = Array.isArray(sized.mark?.[0]) ? sized.mark : null;
+        part.marks = a ? [...marks.slice(0, a), each ? each[0] : sized.mark] : [];
         addLevels([part]);
         const map = buildLevel(part.id, { drop: 0, v: [...v, ...sized.own], flip: 0 });
-        const people = Array.from({ length: PEOPLE * (goal > 8 ? 25 : 9) }, (_, k) => ridePart(map, part, a, { hand: HUMAN, seed: k + 100 }));
+        const people = Array.from({ length: PEOPLE * (goal > 8 ? 25 : 9) }, (_, k) => ridePart(map, part, a, { hand: HUMAN, seed: k + 100 }, 120, each?.[k % each.length]));
         const need = people.length / Math.max(0.5, people.filter((r) => r.clean).length);
         // One jump that most people miss is no fun: the falls should come from all over.
         const falls = people.filter((r) => !r.clean).map((r) => r.lost);
@@ -178,14 +182,17 @@ function byParts(level) {
     v.push(...best.own);
     hards.length = 0;
     hards.push(...best.hards);
-    if (a) marks[a] = best.mark;
+    if (a) marks[a] = Array.isArray(best.mark[0]) ? best.mark[0] : best.mark;
     const tune = { drop: 0, v, flip: 0 };
     const sorted = [...best.good].sort((x, y) => x.time - y.time);
     done.par += sorted[0].time;
     done.top = Math.max(done.top, ...best.good.map((r) => r.top));
     // Part 1 starts over on its first ramp.
     if (!a) marks[0] = firstRamp(buildLevel(best.part.id, tune));
-    if (a + 1 < level.acts.length) done.ways = bestMarks(best.part, tune, marks, sorted.map((q) => q.mark));
+    if (a + 1 < level.acts.length && MAPS[level.place].flows) {
+      // Who fell goes on the way somebody else came.
+      done.ways = [best.runs.map((r, i) => r.mark ?? best.good[i % best.good.length].mark)];
+    } else if (a + 1 < level.acts.length) done.ways = bestMarks(best.part, tune, marks, sorted.map((q) => q.mark));
   }
   const { hards, v, marks, par, top, notes } = done;
   return { tune: { drop: 0, v, flip: 0 }, hards: hards.slice(0, moves.length), marks, par, top, notes: notes.join('\n    ') };
@@ -255,6 +262,42 @@ function makeStaged(level, onlyLook) {
   };
 }
 
+/**
+ * Parts are sized for one way of coming to them. In a whole run riders come in many
+ * ways, so this resizes the ramps where steady riders still fall, for all of them.
+ */
+function settle(level) {
+  const count = level.recipe.split(' ').length;
+  const riders = TEAM.slice(0, 5);
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const look = (v) => {
+    level.tune = { ...level.tune, v };
+    const map = Object.assign(buildLevel(level.id), { moves: count });
+    const runs = riders.map((rider) => ride(map, rider, LIMIT));
+    return { v, runs, falls: runs.reduce((s, r) => s + r.lost.length + (r.finished ? 0 : 8), 0), clean: runs.filter((r) => r.clean).length };
+  };
+  let best = look([...level.tune.v]);
+  const first = best.falls;
+  for (let n = 0; n < 45 && best.falls > 1; n++) {
+    const spots = new Set(best.runs.flatMap((r) => r.lost));
+    const v = best.v.slice();
+    for (const k of spots) {
+      if (spots.size > 2 && rnd() < 0.4) continue;
+      for (const i of [k, k + 1]) {
+        const seen = best.runs.map((r) => r.v[i]).filter(Boolean);
+        if (!seen.length || !i || i > count) continue;
+        const mean = seen.reduce((s, x) => s + x, 0) / seen.length;
+        v[i] = Math.round(mean * (0.78 + rnd() * 0.24));
+      }
+    }
+    const now = look(v);
+    if (now.falls < best.falls || (now.falls === best.falls && now.clean >= best.clean)) best = now;
+  }
+  console.error(`${level.place} as a whole: ${first} falls, then ${best.falls}, ${best.clean} of ${riders.length} clean`);
+  return { ...level.tune, v: best.v };
+}
+
 /** A map without checkpoints: sized part by part all the same, then ridden as a whole. */
 function makeFlowing(level) {
   const { marks: old, tune: gone, ...fresh } = mapOf(PLACES.find((p) => p.key === level.place), true);
@@ -262,6 +305,8 @@ function makeFlowing(level) {
   if (bad) return { text: `NOT CLEAN\n    ${bad}` };
   const own = { ...fresh, tune, hards };
   addLevels([own]);
+  if (overlaps(buildLevel(own.id))) return { text: 'RUNS INTO ITSELF' };
+  own.tune = settle(own);
   const map = buildLevel(own.id);
   if (overlaps(map)) return { text: 'RUNS INTO ITSELF' };
   const all = LINES.map((line) => ride(map, line, LIMIT));

@@ -187,7 +187,7 @@ function read({ recipe, hard: range, hards }, tune) {
           return { at, x: Math.round(mix(last.exit ?? last.off ?? 0, off, t)), half, long, back: edge(at - long - 350), front: edge(len - at - long - 150) };
         });
       }
-      if (lock) gap.lock = { from: len * 0.12, to: len * 0.6, speed: LOCK };
+      if (lock) gap.lock = { from: len * 0.05, to: len * 0.6, speed: LOCK };
       pieces.push(gap);
     }
     if (kind === 'H') {

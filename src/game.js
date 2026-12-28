@@ -333,7 +333,7 @@ export class Game {
       if (push.most) {
         // An airlock: a soft brake that never turns anyone.
         if (this.speed > push.most && inside(push, this.pos)) {
-          const k = Math.max(push.most / this.speed, 0.965);
+          const k = Math.max(push.most / this.speed, 0.92);
           this.vel = [this.vel[0] * k, this.vel[1], this.vel[2] * k];
         }
         continue;
