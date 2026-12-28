@@ -160,8 +160,17 @@
   <button id="close" class="main">Done</button>
 </section>
 <script type="module">
-import('./src/main.js').catch((e) => {
+import('./src/main.js').then(() => sessionStorage.removeItem('tries')).catch((e) => {
   console.error(e);
+  // For a minute after an update, old and new files can come mixed. Then trying again helps.
+  const tries = +(sessionStorage.tries ?? 0);
+  if (tries < 6) {
+    sessionStorage.tries = tries + 1;
+    document.getElementById('prompt').textContent = 'Getting the newest version…';
+    setTimeout(() => location.reload(), 4000 + tries * 4000);
+    return;
+  }
+  sessionStorage.removeItem('tries');
   document.getElementById('prompt').textContent = 'The 3D view could not start. Reload the page, or try another browser.';
 });
 </script>
