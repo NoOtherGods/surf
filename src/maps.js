@@ -29,11 +29,11 @@ export const MAPS = {
       ['Round the windmill', [0.08, 0.12], 'N C<42 C<42 C<42 C<42 N'],
       ['Stepping stones', [0.12, 0.2], 'N H3 N H4 V'],
       ['The dovecote', [0.12, 0.18], 'kN oN V N'],
-      ['Washing lines', [0.16, 0.22], 'kN nN V nN N'],
+      ['Washing lines', [0.12, 0.18], 'kN nN V nN N'],
       ['The long dive', [0.18, 0.22], 'kN D*2 jN V N N'],
       ['The quiet lane', [0.15, 0.2], 'kN V*1.2 lN rN N'],
       ['Hairpin lane', [0.18, 0.24], 'kN N<80 V N>80 N'],
-      ['Evening gold', [0.2, 0.28], 'B lN rN V oN N*1.4 N'],
+      ['Evening gold', [0.2, 0.28], 'B lN rN V*1.3 N N*1.4 N'],
     ],
   },
   // Walls and stairs in a white city: every act is a piece of a building.
