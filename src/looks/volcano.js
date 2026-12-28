@@ -38,9 +38,9 @@ const lavaRock = ({ assets: a }) => dress(new THREE.MeshStandardMaterial({ rough
     bend=mix(k1,k2,t);
     vec3 c=mix(vec3(.30,.26,.27)*g1*1.5,vec3(.34,.33,.36)*g2*1.35,t);c=mix(c,vec3(.17,.165,.18)*(.6+g2),smoothstep(.72,.95,n.y)*smoothstep(.35,.7,big)*.8);
     // Cracks: thin lines where two fields of noise meet.
-    float w1=vnoise(vW.xz/900.+vW.y/1100.)+.35*vnoise(vW.xz/260.),line=abs(w1-.66)*(1.+3.*g1);
+    if(low>.03){float w1=vnoise(vW.xz/900.+vW.y/1100.)+.35*vnoise(vW.xz/260.),line=abs(w1-.66)*(1.+3.*g1);
     float ember=smoothstep(.045,.0,line)*low*low;ember*=.6+.4*sin(uTime*1.3+big*20.);
-    light+=vec3(2.6,.42,.05)*ember*(.8+uHeat);light+=vec3(.9,.16,.03)*c*pow(smoothstep(3400.,-200.,up),2.)*(1.6+1.6*uHeat)*(.55+.45*max(0.,.6-n.y));
+    light+=vec3(2.6,.42,.05)*ember*(.8+uHeat);}light+=vec3(.9,.16,.03)*c*pow(smoothstep(3400.,-200.,up),2.)*(1.6+1.6*uHeat)*(.55+.45*max(0.,.6-n.y));
     diffuseColor.rgb=c;`,
   normal: BEND,
 });
@@ -51,11 +51,11 @@ const lava = () => new THREE.ShaderMaterial({
   vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader: `${AIR}uniform float uHeat;varying vec2 u;varying vec3 w;void main(){
     float mid=1.-smoothstep(300.,1500.,abs(u.y));vec2 q=vec2(u.x-uTime*mix(60.,230.,mid),u.y);
-    vec2 bend=vec2(fbm2(q/1500.),fbm2(q/1500.+9.))*900.;vec2 p=(q+bend)/vec2(620.,330.);
+    vec2 e=q/1500.;vec2 bend=vec2(vnoise(e)*.56+vnoise(e*2.03+17.)*.36,vnoise(e+9.)*.56+vnoise(e*2.03+26.)*.36)*900.;vec2 p=(q+bend)/vec2(620.,330.);
     vec2 id=floor(p),f=fract(p);float d1=9.,d2=9.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 o=vec2(float(i),float(j));vec2 c=o+vec2(hash1(id+o),hash1(id+o+31.))*.9-f;float l=dot(c,c);if(l<d1){d2=d1;d1=l;}else d2=min(d2,l);}
     float gap=sqrt(d2)-sqrt(d1);float px=fwidth(p.x)+fwidth(p.y);float hot=smoothstep(.30+px,.0,gap);hot=mix(hot,.34,smoothstep(.5,1.6,px));
-    hot=max(hot,smoothstep(.62,.8,fbm2(q/700.+3.))*mid);hot*=.75+.5*uHeat;
-    vec3 crust=vec3(.045,.026,.026)*(.6+.9*vnoise(q/60.))+vec3(.30,.035,.0)*.5;
+    if(mid>.01)hot=max(hot,smoothstep(.62,.8,fbm2(q/700.+3.))*mid);hot*=.75+.5*uHeat;
+    vec3 crust=vec3(.045,.026,.026)*(.6+.9*(px<.5?vnoise(q/60.):.5))+vec3(.30,.035,.0)*.5;
     vec3 c=mix(crust,mix(vec3(.95,.17,.02),vec3(1.,.80,.34),smoothstep(.45,1.1,hot)),smoothstep(.08,.6,hot));
     gl_FragColor=vec4(mix(inAir(c,w),c,.45),1.);}`,
 });
@@ -107,11 +107,15 @@ function mountain({ assets: a }, seed, power) {
 /** The column of ash: hundreds of slow heaps, lit red from the crater and white by lightning. */
 function plume(at, k, power) {
   const n = 130;
-  const ball = new THREE.IcosahedronGeometry(1, 4);
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', ball.attributes.position);
-  seeds(g, n, 4, 61);
-  return drawn(g, new THREE.ShaderMaterial({
+  // The same heaps twice: with fewer corners for a cloud on the horizon.
+  const [g, plain] = [4, 1].map((detail) => {
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.IcosahedronGeometry(1, detail).attributes.position);
+    seeds(geo, n, 4, 61);
+    geo.boundingSphere = new THREE.Sphere(at.clone().add(v(k * 0.3, k, 0)), k * 1.9);
+    return geo;
+  });
+  const mesh = drawn(g, new THREE.ShaderMaterial({
     uniforms: { ...air, ...heat, uPower: power, uAt: { value: at }, uK: { value: k } },
     vertexShader: `${'uniform float uTime,uPower,uK;uniform vec3 uAt;'}attribute vec4 seed;varying vec3 w,n;varying float h,s1;
       float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5);}
@@ -127,6 +131,9 @@ function plume(at, k, power) {
       float fl=smoothstep(.35,.0,abs(h-.33-.2*sin(floor(uTime*3.)*7.)));c+=vec3(.62,.66,1.)*uFlash*fl*(.25+.9*d);
       vec3 z=mix(inAir(c,w),c,.35);gl_FragColor=vec4(z,1.);}`,
   }), 0);
+  mesh.frustumCulled = true;
+  mesh.userData.near = (near) => { mesh.geometry = near ? g : plain; };
+  return mesh;
 }
 
 /** Forks of lightning in the ash. Each is a jagged line that flares up now and then. */
@@ -324,11 +331,13 @@ export const volcano = {
       const base = p.clone().setY(way.near(p.x, p.z).y + 1500); // the course comes down to it, and has to see it over the valley
       m.position.copy(base);
       m.scale.set(size * 1.1, size * tall, size * 1.1);
-      m.frustumCulled = false;
       // Drawn nearer and smaller by the same share: it looks just as big, but is never beyond sight.
       const far = new THREE.Group();
       ticks.push((t, dt, y, pos) => {
-        const f = Math.min(1, 52000 / Math.hypot(base.x - pos[0], base.z - pos[2]));
+        const d = Math.hypot(base.x - pos[0], base.z - pos[2]);
+        const f = Math.min(1, 52000 / d);
+        far.visible = d < 420000;
+        ash.userData.near(d < 130000);
         far.scale.setScalar(f);
         far.position.set(...pos).multiplyScalar(1 - f);
       });
@@ -336,7 +345,8 @@ export const volcano = {
       far.add(m);
       const top = base.clone().add(v(0, size * tall * 0.9, 0));
       far.add(fountain([{ p: top }], { each: i ? 200 : 420, size: 330, speed: 7600, spread: 0.38, fall: 1150, life: 8, power }));
-      far.add(plume(top.clone().add(v(0, size * 0.02, 0)), size * 0.85, power));
+      const ash = plume(top.clone().add(v(0, size * 0.02, 0)), size * 0.85, power);
+      far.add(ash);
       flares.push(bolts(top, size * 0.85));
       far.add(flares.at(-1).mesh);
     }

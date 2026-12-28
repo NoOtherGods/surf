@@ -312,12 +312,21 @@ export const storm = {
       ticks.push((t) => m.rotation.set(0, s.turn ?? 0.7, -t * s.rate - s.p.x, 'YXZ'));
     }
     const beast = cow(G);
-    if (herd.length) {
-      const cows = new THREE.InstancedMesh(beast, material, herd.length);
-      herd.forEach((c, i) => cows.setMatrixAt(i, new THREE.Matrix4().compose(c.p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), c.turn), v(95, 95, 95))));
+    // One herd per stretch of land, so that only cows near enough to be seen are drawn.
+    const herds = new Map();
+    for (const c of herd) {
+      const id = `${Math.floor(c.p.x / 9000)},${Math.floor(c.p.z / 9000)}`;
+      if (!herds.has(id)) herds.set(id, []);
+      herds.get(id).push(c);
+    }
+    for (const list of herds.values()) {
+      const cows = new THREE.InstancedMesh(beast, material, list.length);
+      list.forEach((c, i) => cows.setMatrixAt(i, new THREE.Matrix4().compose(c.p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), c.turn), v(95, 95, 95))));
       cows.castShadow = true;
-      cows.frustumCulled = false;
+      cows.computeBoundingSphere();
       group.add(cows);
+      const { x, z } = cows.boundingSphere.center;
+      ticks.push((t, dt, y, pos) => { cows.visible = Math.hypot(x - pos[0], z - pos[2]) < 26000 + cows.boundingSphere.radius; });
     }
     group.add(wheat(way, land.height, Math.round(15000 * Math.min(way.size, 5))));
 

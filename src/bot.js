@@ -247,7 +247,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       want = yawOf(add(target, me.pos, -1));
       const r = right(game.yaw);
       const into = r[0] * me.ramp[0] + r[2] * me.ramp[2] < 0 ? 1 : -1;
-      const face = pieces[riding].face;
+      const face = pieces[riding].face ?? 0; // none on the side of a block
       const height = along(at, i).p[1] - dipOf(pieces[riding], at - spans[riding].from) + face * (ride + (left < 0.7 ? hand.climb : 0));
       want -= into * Math.max(-0.3, Math.min(0.3, (height - me.pos[1]) * 0.0009));
     } else {

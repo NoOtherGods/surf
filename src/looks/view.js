@@ -74,6 +74,17 @@ export class View {
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
     this.stale = true;
+    this.slant();
+  }
+
+  /** Pictures seen at a slant take many looks each to stay sharp, and rock and grass fill the screen: fewer on Smooth. */
+  slant() {
+    const most = Math.min(this.quality === 'smooth' ? 2 : 8, this.renderer.capabilities.getMaxAnisotropy());
+    for (const t of this.assets?.all ?? []) {
+      if (t.anisotropy === 1 || t.anisotropy === most) continue;
+      t.anisotropy = most;
+      t.needsUpdate = true;
+    }
   }
 
   /** A new run starts sharp again: a phone that was hot may have cooled down. */
@@ -136,7 +147,10 @@ export class View {
     this.scene.environment = null;
     this.sky.material.dispose();
     const kit = { way: this.way, group: this.world, map, ticks: this.ticks, renderer: r, scene: this.scene, pmrem: this.pmrem, view: this };
-    if (world.load) this.assets = kit.assets = await world.load(kit);
+    if (world.load) {
+      this.assets = kit.assets = await world.load(kit);
+      this.slant();
+    }
     this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
     this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape);
     this.addEnds(world, kit);

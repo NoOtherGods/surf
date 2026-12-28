@@ -9,7 +9,7 @@ import { terrain } from './land.js';
 import { parade } from './worlds.js';
 
 // Sunlight that the waves far above have drawn into a net.
-const CAUS = `float caus(vec3 w){float far=smoothstep(15000.,3000.,distance(w,cameraPosition));if(far<.02)return 0.;vec2 p=w.xz/430.+w.y/1100.;float t=uTime*.34;float a=vnoise(p+vec2(t,-t*.6)),b=vnoise(p*1.63+vec2(-t*.8,t)+9.);
+const CAUS = `float caus(vec3 w){float far=smoothstep(9500.,3000.,distance(w,cameraPosition));if(far<.02)return 0.;vec2 p=w.xz/430.+w.y/1100.;float t=uTime*.34;float a=vnoise(p+vec2(t,-t*.6)),b=vnoise(p*1.63+vec2(-t*.8,t)+9.);
   return pow(max(0.,1.-abs(a+b-1.)*2.),7.)*far;}`;
 const net = (k) => `if(vWN.y>-.1)light+=pow(uNear,vec3(2.2))*caus(vW)*smoothstep(-.1,.8,normalize(vWN).y)*${k.toFixed(2)};`;
 
@@ -20,7 +20,7 @@ const waterSky = (high = '#4fc4cf', deep = '#0c3557') => new THREE.ShaderMateria
   fragmentShader: `${AIR}${BRUSH}uniform vec3 kH,kD;varying vec3 d;void main(){vec3 n=normalize(d);float h=n.y;vec2 u=n.xz/(abs(h)+.22);vec3 b=texture2D(tB,u*.5).rgb;
     vec3 a=airAt(n);float hh=h+(b.r-.5)*.10;vec3 c=mix(a,kH,smoothstep(.02,.75,hh));c=mix(c,kD,smoothstep(.0,-.6,h));
     float s=max(0.,dot(n,uSun));vec2 q=u*2.4;float t=uTime*.25;float net=0.;
-    if(h>.18){float w=fbm2(q+vec2(t,t*.5)),w2=fbm2(q*1.8-vec2(t*.7,t)+7.);net=pow(max(0.,1.-abs(w+w2-1.)*2.6),4.);c+=uNear*net*smoothstep(.18,.7,h)*(.18+.55*s*s);}
+    if(h>.18){vec2 e=q+vec2(t,t*.5),i=q*1.8-vec2(t*.7,t)+7.;float w=.6*vnoise(e)+.34*vnoise(e*2.03+17.),w2=.6*vnoise(i)+.34*vnoise(i*2.03+17.);net=pow(max(0.,1.-abs(w+w2-1.)*2.6),4.);c+=uNear*net*smoothstep(.18,.7,h)*(.18+.55*s*s);}
     c=mix(c,vec3(1.,1.,.92),smoothstep(.93,1.,s+.05*(net-.3))*.9);
     // Rays that fan out from the light.
     vec3 x=normalize(cross(uSun,vec3(0.,0.,1.))),y=cross(uSun,x);float ang=atan(dot(n,x),dot(n,y));if(s>.15){float ray=vnoise(vec2(ang*7.,uTime*.12))*vnoise(vec2(ang*19.,uTime*.2+4.));c+=uNear*ray*pow(s,2.5)*.75;}gl_FragColor=vec4(laid(c,b,.07)+(hash1(gl_FragCoord.xy)-.5)/255.,1.);}`,
@@ -45,8 +45,8 @@ const seabed = (colours = ['#d9c89a', '#3d5f86', '#5a4a86', '#d8607a']) => dress
   uniforms: { tB: { value: strokes() }, ...Object.fromEntries(colours.map((c, i) => [`k${i}`, { value: new THREE.Color(c) }])) },
   body: `vec3 n=normalize(vWN);bs=brushAt(vW,n,1000.);vec3 big=brushAt(vW+300.,n,4300.);float m=vnoise(vW.xz/900.);
     vec3 c=mix(mix(k1,k2,smoothstep(.35,.65,big.g+.3*(m-.5))),k0,smoothstep(.70,.86,n.y+(bs.r-.5)*.2));
-    float rip=sin((vW.x+vW.z*.6)/70.+6.*vnoise(vW.xz/700.));c*=1.+.07*rip*smoothstep(.8,.95,n.y)*smoothstep(9000.,2500.,distance(vW,cameraPosition));
-    float co=smoothstep(.62,.70,vnoise(vW.xz/340.+vW.y/300.)*.6+bs.b*.5)*smoothstep(.95,.7,n.y);c=mix(c,mix(k3,vec3(.95,.45,.12),step(.55,m)),co*.8);
+    float flat_=smoothstep(.8,.95,n.y)*smoothstep(9000.,2500.,distance(vW,cameraPosition));if(flat_>.02)c*=1.+.07*flat_*sin((vW.x+vW.z*.6)/70.+6.*vnoise(vW.xz/700.));
+    float co=smoothstep(.95,.7,n.y);if(co>.02)co*=smoothstep(.62,.70,vnoise(vW.xz/340.+vW.y/300.)*.6+bs.b*.5);c=mix(c,mix(k3,vec3(.95,.45,.12),step(.55,m)),co*.8);
     c=laid(laid(c,big,.3),bs,.42);${net(0.75)}diffuseColor.rgb=c;`,
   normal: 'normal=normalize(normal+(viewMatrix*vec4((bs.rbg-.5)*.6,0.)).xyz);',
 });

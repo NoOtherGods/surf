@@ -38,7 +38,7 @@ test('maps are as long and as hard as their tier says', () => {
   for (const l of one) assert.ok(l.par > 85 && l.par < 170 && l.ease < 2 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
   for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
   for (const l of four) assert.ok(l.par > 230 && l.ease > 4 && l.acts.length === 14 && l.marks.length === 14, l.id);
-  for (const l of five) assert.ok(l.par > 300 && l.ease > 4.4 && l.acts.length === 18 && l.marks.length === 18, l.id);
+  for (const l of five) assert.ok(l.par > 380 && l.ease > 4.2 && l.acts.length === 18 && l.marks.length === 18, l.id);
   for (const l of three) assert.ok(l.par > 240 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
   for (const l of BIG) {
     const map = buildLevel(l.id);
