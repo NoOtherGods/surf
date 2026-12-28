@@ -26,6 +26,7 @@
 // finish cleanly, and writes src/baked.js with its guide line and par time.
 import { HOP_SPEED } from './game.js';
 import { buildHalls } from './halls.js';
+import { MAX_VELOCITY } from './physics.js';
 import { baked } from './baked.js';
 
 // key: names the levels in saved times, so it stays when worlds move.
@@ -83,7 +84,7 @@ export const WORLDS = [
       ['Cinder steps', 1.03, 'P S hS lS rS D H6 hS >100 lS rS lW D S M<20 H5<60 hS <60 S fS N N'],
       ['Flashover', 1.05, 'P B fD T ] <150 B D rF H6 [ >90 B lW rW D mH5>50 M fN [ ] N'],
       ['Meltwater', 1, 'P D <90 V ] >160 D H6<90 N rW lN <90 T<20 fD )360 mH5 M ] N [ N'],
-      ['The long burn', 0.965, 'P D N rN H5 <120 B fD T >180 N ] [ V D mH6<60 <90 >90 B M<25 D (360 rF lW D H7 N <60 B T D [ N ] V lN rN mH6>70 N M fN N'],
+      ['The long burn', 0.86, 'P D N rN H5 <40 N D N >40 N ] [ V D H6 <35 N >35 N D V rN V D H7 N <40 N D V lN V H6 >40 N M V N'],
     ],
   },
 ];
@@ -257,13 +258,10 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
   return pieces;
 }
 
-// The long burn was built around the limit: without it even a steady bot can't stay on.
-const OLD_LIMIT = ['w4-9'];
-
 export const LEVELS = WORLDS.flatMap((w, world) =>
   w.levels.map(([name, hard, recipe, tip], n) => {
     const index = WORLDS.slice(0, world).reduce((s, x) => s + x.levels.length, 0) + n;
-    return { id: name === 'Arcadia' ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard, ...(OLD_LIMIT.includes(`${w.key}-${n + 1}`) && { capped: true }) };
+    return { id: name === 'Arcadia' ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard };
   }),
 );
 
@@ -292,7 +290,7 @@ export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard
   if (!found) return undefined;
   const level = { ...found, hard: hard ?? found.hard, hards: hard == null ? found.hards : undefined };
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
-  if (!level.capped) map.cap = Infinity; // Counter-Strike stops at 3500 on each axis
+  if (level.capped) map.cap = MAX_VELOCITY;
   // Checkpoints: where each part starts, and the ramp it starts with.
   if (level.marks) map.marks = level.marks.map((at, i) => at && markAt(at, map.steps.indexOf(level.acts[i].from)));
   // How far along each stage begins, for the rings there.

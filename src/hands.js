@@ -610,6 +610,15 @@ export class Hands {
     this.shine(dt);
   }
 
+  /** The sparks, made the first time they are asked for. */
+  sparking() {
+    if (!this.sparks) {
+      this.sparks = new Sparks();
+      this.scene.add(this.sparks.points);
+    }
+    return this.sparks;
+  }
+
   /** The light a moving skin throws on the glove, and the sparks it sheds while it is shown off. */
   shine(dt) {
     const { kind, cast } = this;
@@ -622,10 +631,7 @@ export class Hands {
     group.updateWorldMatrix(true, false);
     if (cast) cast.castAt.value.set(0, 1.5, 0).applyMatrix4(group.matrixWorld);
     if (this.calm) return;
-    if (!this.sparks) {
-      this.sparks = new Sparks();
-      this.scene.add(this.sparks.points);
-    }
+    this.sparking();
     const from = kind && this.clip ? (at) => at.set((Math.random() - 0.5) * 1.2, 2 + Math.random() * 8, 0).applyMatrix4(group.matrixWorld) : null;
     this.sparks.update(dt, from, kind?.cast ?? '#ffffff', (globalThis.innerHeight ?? 800) * Math.min(2, globalThis.devicePixelRatio ?? 1) * 0.55 * this.size);
   }

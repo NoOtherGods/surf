@@ -165,7 +165,7 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world
 - `src/campaign.js`: which levels are open, medals, goals and stars
 - `src/unlocks.js`: what cases hold and how likely it is, and the streaks stars buy
-- `src/alive.js`, `src/blades.js`: the skins that move by themselves, on everything red, gold and better
+- `src/alive.js`, `src/blades.js`: the skins that move by themselves, on everything red, gold and better Case hardened (`src/plain.js`) holds still, and about 1 pattern in 100 is a blue gem.
 - `src/plain.js`: the patterns that sit still, on plainer ones; run `node scripts/stills.mjs` after changing how any item looks
 - `src/inventory.js`: every copy a player has, with its pattern; `src/locker.js`: looking through them and trading five for one better; `src/parade.js`: one of them up close
 - `src/case.js`: opening a case; `src/gallery.js`: the pictures of knives and gloves

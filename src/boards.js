@@ -8,7 +8,7 @@ import { SUIT_LEVELS } from './suits.js';
 // LAYOUT when all of them do. src/campaign.js then needs the pars from before,
 // to keep the stars they were worth, and src/main.js drops the old times.
 const LAYOUT = 3;
-const NEWER = { 'w1-5': 4, 'w4-1': 4, 'w4-5': 4, 'w4-6': 4, 'w4-7': 9, 'w4-8': 4, 'w4-9': 4 };
+const NEWER = { 'w1-5': 4, 'w4-1': 4, 'w4-5': 4, 'w4-6': 4, 'w4-7': 9, 'w4-8': 4, 'w4-9': 9 };
 const suits = new Set(SUIT_LEVELS.map((l) => l.id));
 // The same for levels of the suits, which start at 1. A rebuilt one gets a number above
 // every NEWEST so far, so that players' old times for it are dropped.

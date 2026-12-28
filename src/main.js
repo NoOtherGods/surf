@@ -317,7 +317,7 @@ let news = crashed ? 'The last level was too much for this phone, so graphics ar
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: no speed limit on any map, and no more blind drops. So all maps start with fresh times, except Prism.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: no speed limit, no blind drops, and case hardened skins with blue gems. Maps start with fresh times. The first Prism is in Demo now.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -767,6 +767,8 @@ function wear() {
     // Plain streaks take on the colour of the air they are in.
     v.effects.setColours((!trail.stars && v.look?.streaks) || trail.colours);
   }
+  // A new skin is made ready now, or the next run would freeze as it starts.
+  if (view === worlds && !hold) view.handsOver();
 }
 
 function showLocker(open) {

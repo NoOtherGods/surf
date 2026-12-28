@@ -7,7 +7,7 @@ export const GRAVITY = 800;
 export const AIR_ACCEL = 150;
 export const AIR_CAP = 30;
 export const WISH_SPEED = 250;
-export const MAX_VELOCITY = 3500;
+export const MAX_VELOCITY = 3500; // where Counter-Strike stops, on each axis: here only on the first Prism, in Demo
 export const FRICTION = 4;
 export const WALKABLE = 0.7; // surfaces with normal.y below this are surfed
 // Source uses 16 and 72 with the eye at 64. On a phone that much unseen body
@@ -173,7 +173,7 @@ export function airTick(brushes, p, yaw, strafe, dt = TICK) {
     p.vel = airAccelerate(p.vel, [r[0] * strafe, 0, r[2] * strafe], dt);
   }
   const contacts = slideMove(brushes, p, dt);
-  const cap = p.cap ?? MAX_VELOCITY;
+  const cap = p.cap ?? Infinity;
   p.vel = p.vel.map((c) => Math.max(-cap, Math.min(cap, c)));
   p.vel[1] -= (GRAVITY * dt) / 2;
   return contacts;

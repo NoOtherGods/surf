@@ -215,10 +215,7 @@ export class View {
     r.setScissorTest(true);
     r.setScissor(0, 0, 1, 1);
     r.render(this.scene, this.camera);
-    const { hand } = QUALITY[this.quality];
-    this.hands.ready?.(r, !!hand, hand);
-    r.render(this.hands.scene, this.hands.camera);
-    r.setScissorTest(false);
+    this.handsOver();
     r.shadowMap.autoUpdate = shadows;
     // Backwards, because some of them share a shape.
     for (const [o, culled, mask, start, count] of all.reverse()) {
@@ -226,6 +223,26 @@ export class View {
       o.layers.mask = mask;
       o.geometry.setDrawRange(start, count);
     }
+  }
+
+  /** The same for the hands and what they wear, which are first seen as a run starts. */
+  handsOver() {
+    const { renderer: r, hands } = this;
+    const { hand } = QUALITY[this.quality];
+    hands.ready?.(r, !!hand, hand);
+    const { points } = hands.sparking();
+    const before = [];
+    hands.scene.traverse((o) => {
+      before.push([o, o.frustumCulled]);
+      o.frustumCulled = false;
+    });
+    points.visible = true;
+    r.setScissorTest(true);
+    r.setScissor(0, 0, 1, 1);
+    r.render(hands.scene, hands.camera);
+    r.setScissorTest(false);
+    points.visible = false;
+    for (const [o, culled] of before) o.frustumCulled = culled;
   }
 
   /** The ledge at the start and the gate at the finish. */
