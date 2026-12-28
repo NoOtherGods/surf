@@ -1380,7 +1380,7 @@ showCourse();
 showSharing();
 showState();
 uploader.flush();
-window.surf = { game, map, input, chooseCourse, get view() { return view; } }; // for tests and the console
+window.surf = { game, map, input, sound, chooseCourse, get view() { return view; } }; // for tests and the console
 save('prefs', prefs); // keeps a new player the same player
 requestAnimationFrame(frame);
 
