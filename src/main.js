@@ -170,14 +170,10 @@ const game = new Game(map, (event, data) => {
   } else if (event === 'launch') {
     showState();
     view.hands.draw();
-    if (map.stages) {
+    if (map.marks) {
       if (!game.begin) forget(runKey());
-      stageHint(game.mark);
-    } else if (game.begin) hint(partText(game.mark), map.acts[game.mark].name);
-    else if (map.marks) {
-      forget(runKey());
-      hint('A fall takes you back to the start of the part. Each part you reach is saved.');
     } else if (map.id === 'tutorial') lesson(0);
+    else if (levelOf(map.id)?.big) hint('');
     else if (levelOf(map.id)) hint(results[map.id]?.time ? '' : levelOf(map.id).tip ?? levelOf(map.id).about ?? '');
     else teach(prefs.mode === 'one' ? 'Drag left or right to steer.' : 'Hold D to stick to a ramp on your right.');
   } else if (event === 'ramp') {
@@ -243,8 +239,8 @@ const input = new Input($('view'), {
 /** What a course calls its parts. */
 const partWord = (level) => (level.stages ? 'Stage' : 'Part');
 const partText = (n) => `${partWord(levelOf(map.id))} ${n + 1} of ${map.marks.length}`;
-/** A stage says what to do there. */
-const stageHint = (n) => hint(map.acts[n].say, `${n + 1}. ${map.acts[n].name}`);
+/** What to do in a stage. It is said before a run starts and in the list, never on the way. */
+const sayOf = (n) => (map.stages ? map.acts[n].say : '');
 /** Where a run that is not finished waits. */
 const runKey = (id = map.id) => `run.${boardOf(id)}.${prefs.mode}`;
 const keptRun = (id) => (levelOf(id)?.marks ? load(runKey(id), null) : null);
@@ -262,8 +258,7 @@ function markReached(n) {
   if (n > reached(map.id)) save('reached', { ...load('reached', {}), [map.id]: n });
   keepRun();
   sound.hop();
-  if (map.stages) stageHint(n);
-  else hint(isPractice() ? partText(n) : `${partText(n)}, saved`, map.acts[n].name);
+  passing(n, map.acts[n].name);
 }
 
 /** A second finger: back to the last ramp, or the start of the part. A part is too much to lose to a stray touch. */
@@ -301,6 +296,7 @@ function showState() {
     $('level-name').textContent = `${map.acts[game.mark].name}, ${partText(game.mark).toLowerCase()}`;
     $('best').textContent = isPractice() ? 'Practice. It does not count as a run.' : `Your run so far: ${clock(game.time)}, ${fallsText(game.falls)}`;
   } else $('best').textContent = [best && `Best ${clock(best.time)}`, prefs.code && canRecord && 'private code on'].filter(Boolean).join(', ');
+  if (sayOf(game.mark)) $('best').textContent = `${sayOf(game.mark)} ${$('best').textContent}`;
 }
 
 /** A level's place and name. */
@@ -323,6 +319,13 @@ function showNotice() {
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
+/** The name of the stage or part just reached: one small line at the top, gone in a second. */
+function passing(n, name) {
+  hint(`${n + 1}. ${name}`);
+  $('hint').firstChild.classList.add('passing');
+  hintTimer = 1;
+}
+
 function hint(text, title) {
   $('hint').replaceChildren();
   if (!text) return;
@@ -331,7 +334,7 @@ function hint(text, title) {
   s.append(text);
   $('hint').append(s);
   // Long enough to read once, then out of the way.
-  hintTimer = Math.min(2.8, 1 + `${title ?? ''} ${text}`.split(/\s+/).length * 0.15);
+  hintTimer = Math.min(2.4, 0.9 + `${title ?? ''} ${text}`.split(/\s+/).length * 0.15);
 }
 // Nothing but the ground resets a run, so on a long fall say how to go back sooner.
 let falling = 0;
@@ -364,7 +367,7 @@ function stage({ stage: n, time }) {
   else if (map.marks) return; // markReached says it
   else if (levelOf(map.id)?.big) {
     const act = actAt(n);
-    if (act !== actAt(n - 1)) hint(`Part ${act + 1} of ${levelOf(map.id).acts.length}`, levelOf(map.id).acts[act].name);
+    if (act !== actAt(n - 1)) passing(act, levelOf(map.id).acts[act].name);
   } else if (levelOf(map.id)) {
     if (n > 0) hint('');
   } else if (prefs.mode === 'one') {
@@ -667,7 +670,7 @@ function partList(level) {
   row('go-start', '1', kept ? 'Start over' : 'Play from the start', kept ? 'Your saved run goes when you jump in' : `${level.acts.length} ${word}s. A fall takes you back to the start of the ${word}`, null);
   list.append(make('h3', '', `Practice a ${word}`));
   const far = rules.allOpen ? level.acts.length : reached(level.id);
-  level.acts.forEach(({ name }, i) => i && row(`part-${i + 1}`, i + 1, name, i <= far ? 'Open' : 'Opens when you reach it', { mark: i }, i <= far));
+  level.acts.forEach(({ name, say }, i) => i && row(`part-${i + 1}`, i + 1, name, i <= far ? say ?? 'Open' : 'Opens when you reach it', { mark: i }, i <= far));
   return list;
 }
 
