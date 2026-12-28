@@ -3,11 +3,11 @@
 // clock. uA, uB and uC are the skin's own colours.
 
 // Case hardened steel: blue in clouds, with straw, silver and a rim of purple between. How much of it
-// is blue goes by the pattern, in uSeed.w from -1 to 1, and the last few are blue all over.
-export const GEM = 0.97;
+// is blue goes by the pattern, in uSeed.w from -1 to 1, and for a blue gem is 1 and how far
+// the blue reaches, see gems.js.
 export const HARD = `vec3 hardened(vec2 p,float keen){
   vec2 q=p*uSeed.z+uSeed.xy;q+=.9*(vec2(af(q*1.3+5.),af(q*1.1+19.))-.5);
-  float f=af(q)*.8+af(q*2.7+31.)*.2;float s=uSeed.w*.5+.5;float nice=smoothstep(.7,.97,s);float d=f-(uSeed.w>${GEM.toFixed(2)}?.95:mix(.29,.57,s*s*s*s))+.03*keen;
+  float f=af(q)*.8+af(q*2.7+31.)*.2;float s=min(1.,uSeed.w*.5+.5);float nice=smoothstep(.7,.97,s);float d=f-(uSeed.w>1.?uSeed.w-1.:mix(.29,.57,s*s*s*s))+.03*keen;
   float cloud=af(q*1.7+vec2(3.,41.));
   vec3 blue=mix(vec3(.004,.02,.17),vec3(.03,.2,.62),smoothstep(.3,.62,cloud));blue=mix(blue,vec3(.16,.5,.86),.75*smoothstep(.6,.78,cloud));
   vec3 warm=mix(vec3(.46,.2,.02),vec3(.44,.37,.24),smoothstep(.38,.62,af(q*2.2+53.)));

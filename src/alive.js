@@ -3,7 +3,8 @@
 // glows brighter with speed, and breathes with the bass.
 import * as THREE from 'three';
 import { MORE_BLADES } from './blades.js';
-import { GEM, HARD, PLAIN } from './plain.js';
+import { GEMS } from './gems.js';
+import { HARD, PLAIN } from './plain.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -47,16 +48,16 @@ export const KINDS = {
   hole: { cast: '#ff9a4a', glow: 0.9, glint: true },
 };
 
-/** A pattern's own place in the noise, its size and its lean, from its number. */
-export function patternOf(seed = 0) {
+/** A pattern's own place in the noise, its size and its lean, from its number. hard: what is case hardened, a knife or 'hardened'. */
+export function patternOf(seed = 0, hard = null) {
   const r = (k) => {
     const x = Math.sin((seed + 1) * (12.9898 + k * 37.719)) * 43758.5453;
     return x - Math.floor(x);
   };
-  return new THREE.Vector4(r(1) * 40, r(2) * 40, 0.8 + r(3) * 0.55, r(4) * 2 - 1);
+  return new THREE.Vector4(r(1) * 40, r(2) * 40, 0.8 + r(3) * 0.55, hard && GEMS[seed] ? 1 + GEMS[seed][hard] : r(4) * 2 - 1);
 }
-/** Whether a pattern of a case hardened skin is blue all over: 11 in 1000 are. */
-export const isGem = (item) => !!item.hard && patternOf(item.seed).w > GEM;
+/** Whether a pattern of a case hardened skin is a blue gem: 11 in 1000 are. */
+export const isGem = (item) => !!item.hard && item.seed in GEMS;
 /** Patterns are numbered from 0 to 999. */
 export const PATTERNS = 1000;
 

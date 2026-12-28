@@ -375,7 +375,7 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
     p.steel.kind = kind;
     p.steel.needsUpdate = true;
   }
-  p.steel.seed.value.copy(patternOf(seed));
+  p.steel.seed.value.copy(patternOf(seed, still === 'hard' ? knife.id : null));
   // The fittings pick up a little of its light.
   p.grip.accent.value.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.1 * KINDS[alive].glow : 0);
   p.cord.emissive.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.16 * KINDS[alive].glow : 0);

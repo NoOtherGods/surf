@@ -24,7 +24,7 @@ import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
 import { PLAIN } from '../src/plain.js';
-import { KINDS, live, patternOf, pulse } from '../src/alive.js';
+import { KINDS, PATTERNS, isGem, live, patternOf, pulse } from '../src/alive.js';
 import { PRICE, add as gain, chances, dressed, found, piles, spare, trade, upgrade } from '../src/inventory.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel } from '../src/unlocks.js';
 import { Music, leadIn, openness, trackOf } from '../src/music.js';
@@ -983,6 +983,16 @@ test('a case is gold one time in ten, and can hold the same thing twice', () => 
   assert.equal(got.size, ITEMS.length);
   assert.equal(reel(ITEMS[3], 40, 34)[34], ITEMS[3]);
   assert.ok(earnedBefore(999).every(itemOf));
+});
+
+test('a few patterns of case hardened are blue gems, on every knife and the gloves', () => {
+  const hard = ITEMS.filter((i) => i.hard);
+  assert.equal(hard.length, 8);
+  assert.ok(hard.every(patterned));
+  const gems = Array.from({ length: PATTERNS }, (_, seed) => seed).filter((seed) => isGem({ hard: true, seed }));
+  assert.equal(gems.length, 11);
+  for (const seed of gems) for (const { id } of hard) assert.ok(patternOf(seed, id.split('/')[0]).w > 1, `${id} ${seed}`);
+  assert.ok(patternOf(5, 'm9').w < 1 && !isGem({ seed: gems[0] }));
 });
 
 test('the inventory keeps every copy, and everything from before it', () => {

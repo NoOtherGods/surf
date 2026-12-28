@@ -302,7 +302,7 @@ export function putOn(hands, shape = data) {
       glove.needsUpdate = true;
       if (flat) flat.needsUpdate = true;
     }
-    glove.extra.seed.value.copy(patternOf(look.weave));
+    glove.extra.seed.value.copy(patternOf(look.weave, look.stir === 'hard' ? 'hardened' : null));
     glove.look.g1.value.set(look.glove);
     glove.look.g2.value.set(look.trim);
     sleeve.look.c1.value.set(look.sleeve);
