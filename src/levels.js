@@ -99,7 +99,9 @@ const KEEP = 0.35; // share of each drop that riders turn into speed, for the gu
 
 const MOVE = /^([lrhfmgunjko]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
 
-const LOCK = 1500; // how fast an airlock lets riders out
+// How fast an airlock lets riders out. Where people are still learning it leaves enough
+// to cross the next gap even after a bad landing.
+const lockOf = (tier) => (tier <= 2 ? 2100 : 1500);
 const TURN = 3000; // how fast riders can turn in the air: this by their speed, in radians a second
 
 const HOP = (2 * HOP_SPEED) / 800; // seconds from one bounce to the next at the same height
@@ -131,13 +133,15 @@ function blocksFor(count, v, hard, i, sways) {
 }
 
 /** Turns a recipe into pieces. */
-function read({ recipe, hard: range, hards }, tune) {
+function read({ recipe, hard: range, hards, tier }, tune) {
+  const LOCK = lockOf(tier);
   const pieces = [];
   const moves = recipe.split(' ');
   // Gaps and ramps are sized for the speed a rider should have by then, so
   // that they land on the upper half of the next ramp instead of flying past.
   let v = 800;
   let curves = 0;
+  const paces = [];
   const fall = (drop) => (v = Math.min(3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
   moves.forEach((move, i) => {
     // A marathon goes from one difficulty to another on the way.
@@ -148,6 +152,7 @@ function read({ recipe, hard: range, hards }, tune) {
     const shaft = before.includes('o');
     const lock = before.includes('k');
     if (lock) v = Math.min(v, LOCK);
+    paces[i] = v;
     const size = Number(times);
     const spiral = '()'.includes(kind);
     const curve = spiral || '<>'.includes(kind);
@@ -234,9 +239,12 @@ function read({ recipe, hard: range, hards }, tune) {
       v = Math.max(v, boost);
     }
   });
-  // Which ramp of the recipe each piece is, or leads to.
+  // Which ramp of the recipe each piece is, or leads to, and how fast it should be ridden.
   let step = 0;
-  for (const p of pieces) p.step = step = p.move ?? step;
+  for (const p of pieces) {
+    p.step = step = p.move ?? step;
+    if (tier <= 2) p.pace = paces[step];
+  }
   v = tune.v[moves.length] || v;
   // The way out: a long leap through the gate, from however slow a finish.
   const leap = Math.round(v * 1.2);
