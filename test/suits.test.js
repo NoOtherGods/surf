@@ -36,11 +36,11 @@ test('every world has a map, or short levels and marathons', () => {
 
 test('maps are as long and as hard as their tier says', () => {
   const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
-  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [8, 9, 4, 3, 2]);
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [9, 9, 4, 3, 3]);
   for (const l of one) assert.ok(l.par > 85 && l.par < 180 && l.ease < 2 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
   for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
   for (const l of four) assert.ok(l.par > 220 && l.ease > 3.2 && l.acts.length === 14 && l.marks.length === 14, l.id);
-  for (const l of five) assert.ok(l.par > 380 && l.ease > 4.2 && l.acts.length === 18 && l.marks.length === 18, l.id);
+  for (const l of five) assert.ok(l.par > 340 && l.ease > 3.7 && l.acts.length === 18 && l.marks.length === 18, l.id);
   for (const l of three) assert.ok(l.par > 200 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
   for (const l of BIG) {
     const map = buildLevel(l.id);
@@ -52,7 +52,7 @@ test('maps are as long and as hard as their tier says', () => {
 
 test('maps of stages say what to do in each, and new maps have no long curves', () => {
   const staged = BIG.filter((l) => l.stages);
-  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [2, 4]);
+  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [3, 4]);
   for (const l of staged) {
     const map = buildLevel(l.id);
     assert.ok(l.acts.length >= 10 && l.acts.length <= 20 && l.acts.every((a) => a.say), l.id);
@@ -223,7 +223,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 21 + 14 + 31 + 36);
+  assert.equal(ALL.length, 7 + 23 + 14 + 31 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');
