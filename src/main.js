@@ -1,6 +1,6 @@
 import { buildMap } from './map.js';
 import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
-import { PLACES, PRACTICE, SHORT, SUITS, placeOf, sceneOf } from './suits.js';
+import { PLACES, PRACTICE, SHORT, SUITS, SUIT_LEVELS, placeOf, sceneOf } from './suits.js';
 import { TIERS as TIER } from './maps.js';
 import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, rules, starsBefore, starsOf } from './campaign.js';
 import { earnedBefore, newTrails, nextTrail, openCase, trailOf } from './unlocks.js';
@@ -122,6 +122,7 @@ if (layout < NEWEST) {
   results = rebuilt(results, layout);
   save('results', results);
   for (const { id } of LEVELS) for (let n = 2; n < layoutOf(id); n++) for (const mode of ['one', 'pro']) forget(`best3.${id}.${n}.${mode}`);
+  for (const { id } of SUIT_LEVELS) for (let n = 1; n < layoutOf(id); n++) for (const mode of ['one', 'pro']) forget(`best3.${id}.${n}.${mode}`);
   save('layout', NEWEST);
 }
 most = Math.max(most, starsOf(results));
@@ -311,12 +312,12 @@ function titleOf(level) {
 const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 4; // raised when there is something new to say to everyone
+const NEWS = 5; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: fourteen maps. Ten easier ones, half of them in short stages, and tiers 4 and 5. They are under Levels.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Prism II, with shafts and towers. The second half of ten older maps is new too, so their times start fresh.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 

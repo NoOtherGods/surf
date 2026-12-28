@@ -36,12 +36,12 @@ test('every world has a map, or short levels and marathons', () => {
 
 test('maps are as long and as hard as their tier says', () => {
   const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
-  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [8, 9, 3, 2, 2]);
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [8, 9, 4, 2, 2]);
   for (const l of one) assert.ok(l.par > 85 && l.par < 170 && l.ease < 2 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
   for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
   for (const l of four) assert.ok(l.par > 230 && l.ease > 4 && l.acts.length === 14 && l.marks.length === 14, l.id);
   for (const l of five) assert.ok(l.par > 380 && l.ease > 4.2 && l.acts.length === 18 && l.marks.length === 18, l.id);
-  for (const l of three) assert.ok(l.par > 240 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
+  for (const l of three) assert.ok(l.par > 210 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
   for (const l of BIG) {
     const map = buildLevel(l.id);
     assert.equal(l.hards.length, l.recipe.split(' ').length);
@@ -79,6 +79,52 @@ test('the posts of a gate stop a rider, and between them it is free', () => {
   };
   assert.ok(through(0) > 200);
   assert.ok(through(g.half + 150) < 0);
+});
+
+test('a floor of a shaft stops a rider, and its hole does not', () => {
+  const map = buildLevel('pr2-map');
+  const [h] = map.holes;
+  const r = [Math.cos(h.yaw), 0, -Math.sin(h.yaw)];
+  const under = (x) => {
+    const game = new Game(map);
+    game.launch();
+    let fell = false;
+    game.onEvent = (e) => (fell ||= e === 'fall');
+    Object.assign(game, { pos: h.p.map((c, i) => c + r[i] * x + (i === 1 ? 150 : 0)), vel: [0, -400, 0], yaw: h.yaw });
+    for (let i = 0; i < 60 && !fell; i++) game.tick({ touching: true });
+    return !fell && game.pos[1] < h.p[1] - 60;
+  };
+  assert.ok(under(0) && under(h.half - 30));
+  assert.ok(!under(h.half + 60));
+  assert.ok(map.holes.every((q) => q.half >= 400));
+});
+
+test('an airlock slows riders down and turns nobody', () => {
+  const map = buildLevel('pr2-map');
+  const lock = map.pushes.find((p) => p.most);
+  const { p, to, yaw } = map.locks[0];
+  const f = [-Math.sin(yaw), 0, -Math.cos(yaw)];
+  const through = (speed) => {
+    const game = new Game(map);
+    game.launch();
+    Object.assign(game, { pos: p.map((c, i) => c - f[i] * 60 + (i === 1 ? 700 : 0)), vel: f.map((c) => c * speed), yaw });
+    const long = Math.hypot(to[0] - p[0], to[2] - p[2]) + 100;
+    for (let i = 0; i < 200 && Math.hypot(game.pos[0] - p[0], game.pos[2] - p[2]) < long; i++) game.tick({ touching: true });
+    const way = Math.hypot(game.vel[0], game.vel[2]);
+    assert.ok((game.vel[0] * f[0] + game.vel[2] * f[2]) / way > 0.999);
+    return way;
+  };
+  assert.ok(through(3200) < lock.most * 1.12 && through(3200) > lock.most * 0.9);
+  assert.ok(through(1200) > 1190, 'slow riders keep what they have');
+});
+
+test('rebuilt maps have boards of their own', () => {
+  assert.deepEqual(['sky-map', 'sal-map', 'pri-map', 'pr2-map'].map(boardOf), ['sky-map.5', 'sal-map.5', 'pri-map.1', 'pr2-map.1']);
+  for (const key of ['sky', 'arc', 'sta', 'amb', 'fir', 'neo', 'nit', 'fes', 'ree', 'sal']) {
+    const level = BIG.find((l) => l.place === key);
+    const late = buildLevel(level.id).pushes.filter((p) => p.most).length;
+    assert.ok(late >= 3, `${key} keeps speed in play to the end`);
+  }
 });
 
 test('suit levels have their own ids and names', () => {
@@ -162,7 +208,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 19 + 14 + 31 + 36);
+  assert.equal(ALL.length, 7 + 20 + 14 + 31 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');

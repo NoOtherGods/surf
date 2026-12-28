@@ -10,10 +10,12 @@ import { SUIT_LEVELS } from './suits.js';
 const LAYOUT = 3;
 const NEWER = { 'w1-5': 4, 'w4-1': 4, 'w4-5': 4, 'w4-6': 4, 'w4-8': 4, 'w4-9': 4 };
 const suits = new Set(SUIT_LEVELS.map((l) => l.id));
-const SUITS = {}; // the same for levels of the suits, which are all as they were first made
+// The same for levels of the suits, which start at 1. A rebuilt one gets a number above
+// every NEWEST so far, so that players' old times for it are dropped.
+const SUITS = Object.fromEntries(['sky', 'arc', 'sta', 'amb', 'fir', 'neo', 'nit', 'fes', 'ree', 'sal'].map((k) => [`${k}-map`, 5]));
 export const layoutOf = (id) => (suits.has(id) ? SUITS[id] ?? 1 : NEWER[id] ?? LAYOUT);
 /** What a player's saved results are brought up to. */
-export const NEWEST = Math.max(LAYOUT, ...Object.values(NEWER));
+export const NEWEST = Math.max(LAYOUT, ...Object.values(NEWER), ...Object.values(SUITS));
 const isLevel = new Set([...suits, ...LEVELS.map((l) => l.id)]);
 
 export const boardOf = (id) => (isLevel.has(id) ? `${id}.${layoutOf(id)}` : id);

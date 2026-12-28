@@ -271,6 +271,17 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       want += wrap(q.yaw + down - want) * (1 - homing);
       // First through the gate, if there is one on the way.
       const { needle } = pieces[land.k - 1] ?? {};
+      const { shaft, turn = 0 } = pieces[land.k - 1] ?? {};
+      const start = spans[land.k - 1]?.from ?? 0;
+      const hole = shaft?.find((h) => start + h.at > at + 40);
+      if (hole || (Math.abs(turn) > 40 && land.t > 0.45)) {
+        // Down a shaft from hole to hole, or round a bend in the air.
+        const far = Math.min(hole ? start + hole.at : Infinity, Math.max(at + speed * 0.4, start + 200));
+        const g = along(far, i);
+        const part = Math.min(1, Math.max(0, (far - start) / (spans[land.k].from - start)));
+        const x = hole ? hole.x * Math.min(1, (far - start) / hole.at) : line ? line.x(0) * part : 0;
+        want = yawOf(add(add(g.p, right(g.yaw), x + miss * 0.5 * Math.min(1, land.t)), me.pos, -1));
+      }
       const post = needle && spans[land.k - 1].from + needle.at;
       if (post > at) {
         const g = along(post, i);

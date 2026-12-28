@@ -330,6 +330,14 @@ export class Game {
   follow(hopped = false, contacts = []) {
     const { map } = this;
     for (const push of map.pushes) {
+      if (push.most) {
+        // An airlock: a soft brake that never turns anyone.
+        if (this.speed > push.most && inside(push, this.pos)) {
+          const k = Math.max(push.most / this.speed, 0.965);
+          this.vel = [this.vel[0] * k, this.vel[1], this.vel[2] * k];
+        }
+        continue;
+      }
       const room = push.speed - dot(this.vel, push.dir);
       if (room > 0 && inside(push, this.pos)) this.vel = add(this.vel, push.dir, Math.min(room, push.rate ?? room));
     }

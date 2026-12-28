@@ -6,6 +6,7 @@ import { Hands } from '../hands.js';
 import { Effects } from '../effects.js';
 import { AutoPitch } from '../camera.js';
 import { HANDS, Markers, landingFor } from '../markers.js';
+import { rims, signs } from './rims.js';
 import { AIR, Way, air, dye, layRamps, paintedRamps, rgb, v } from './kit.js';
 import { lighten, pickSteps, steppedIn } from './lod.js';
 import { streaks } from './wind.js';
@@ -270,6 +271,33 @@ export class View {
     if (this.map.gates?.length) {
       post(stone, null, null, 0);
       post(glow, 12, 190, 1);
+    }
+    // Floors of shafts, the light round their holes, and the towers of corkscrews.
+    const { boxes = [], holes = [], locks = [] } = this.map;
+    const cubes = (material, list, shadow) => {
+      if (!list.length) return;
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      geo.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: 24 }, () => [0.92, 0.89, 0.84, 0]).flat(), 4));
+      const mesh = new THREE.InstancedMesh(geo, material, list.length);
+      list.forEach((b, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(v(...b.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(b.lean ?? 0, b.yaw, 0, 'YXZ')), v(...b.size))));
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = shadow;
+      this.world.add(mesh);
+    };
+    if (!world.ownBoxes) {
+      cubes(stone, boxes, true);
+      cubes(glow, rims(holes), false);
+    }
+    cubes(glow, signs(this.map), false);
+    // An airlock is a field of light that slows whoever flies through it.
+    for (const { p: at0, yaw: turn } of locks) {
+      const field = put(new THREE.PlaneGeometry(3400, 3400), new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...air, c: { value: rgb(world.gate) } },
+        vertexShader: 'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'uniform vec3 c;uniform float uTime;varying vec2 q;void main(){float e=max(abs(q.x),abs(q.y));float f=abs(fract(e*7.+uTime*.8)-.5);float p=fwidth(e*7.);float l=1.-smoothstep(.06,.06+p,f);gl_FragColor=vec4(c,(.05+.42*l)*smoothstep(.12,.9,e)*step(e,1.));}',
+      }), v(...at0), turn);
+      field.castShadow = false;
+      field.renderOrder = 4;
     }
     // A thin ring where each stage begins.
     if (this.map.stages) {

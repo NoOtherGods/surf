@@ -11,6 +11,10 @@ const rad = (d) => (d * Math.PI) / 180;
 // gap: open air between them. wind: how hard the air there pushes to the right and
 // up. needle: two posts to fly between, how far across, how far to the right and
 // half the room there is. tilt: downhill slope in degrees, start to end.
+// shaft: floors in a gap, each with a hole to fall through: how far across, how far
+// to the right, half its width and
+// length, and how much floor there is before and after it. lock: a stretch of a gap that takes
+// speed off. round: a slab that is part of a corkscrew, with a tower in the middle.
 // slab: one bank to ride, on the left (side -1) or the right (1). off: how far a
 // ramp is to the right of the path. A gap with a turn bends the way across it.
 // valley: two banks facing each other, under arches. taper: how much of a ridge
@@ -26,6 +30,7 @@ const ROOF = 1500; // the gate reaches this far above it
 const NOSE = 1500; // how long a ridge takes to reach full size
 const BLOCK = 110; // how thick a block is
 const POST = { wide: 300, deep: 170, low: -2300, high: 1250 }; // of a gate in mid-air
+const PLATE = { wide: 1500, thick: 50 }; // of a shaft's floors, from the middle of the hole
 const DIP = 380; // how far the front of a curve, a tunnel or a slab dips
 
 /** How far below the path a ramp hangs, a distance after its start. */
@@ -87,6 +92,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   const shapes = []; // every stretch of ramp and block as it was meant, for other ways to draw them
   /** A point beside the path: right and up from it. */
   const at = (s, right, up) => add(add(s.p, rightOf(s.yaw), right), [0, 1, 0], up);
+  let mover = null; // the moving ramp being built, if any
   const collide = (a, b) => {
     const brush = loft(a, b, { kind: 'world' });
     for (let k = 0; k < 3; k++) {
@@ -97,9 +103,21 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     else brushes.push(brush);
     return brush;
   };
-  let mover = null; // the moving ramp being built, if any
+
   const movers = [];
   const gates = [];
+  const boxes = []; // floors and towers, as { p, size, yaw }
+  const holes = []; // in the floors
+  const locks = [];
+  /** A solid box. What it stops: riders who touch a floor have fallen. */
+  const addBox = (p, size, yaw, kind = 'world') => {
+    const f = forwardOf(yaw);
+    const r = rightOf(yaw);
+    const [w, h, d] = size.map((c) => c / 2);
+    const face = (z) => [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => add(add(add(p, r, x), f, z), [0, y, 0]));
+    collide(face(-d), face(d)).kind = kind;
+    boxes.push({ p, size, yaw });
+  };
 
   // A ramp is many short solids. A rider pressed against one would catch the
   // exposed end of the next, so neighbours overlap: a piece reaches back into
@@ -238,8 +256,49 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
         }
         gates.push({ p: at(s, x, 0), yaw: s.yaw, half, ...POST });
       }
+      if (b.piece !== path[i - 1].piece) {
+        for (const { at: far, x, half, long, back, front } of piece.shaft ?? []) {
+          const s = station(began[b.piece] + far, i);
+          const p = at(s, x, 0);
+          const f = forwardOf(s.yaw);
+          const r = rightOf(s.yaw);
+          for (const side of [-1, 1]) {
+            addBox(add(add(p, r, (side * (half + PLATE.wide)) / 2), f, (front - back) / 2), [PLATE.wide - half, PLATE.thick, long * 2 + front + back], s.yaw, 'floor');
+            const strip = side > 0 ? front : back;
+            if (strip > 60) addBox(add(p, f, side * (long + strip / 2)), [half * 2, PLATE.thick, strip], s.yaw, 'floor');
+          }
+          holes.push({ p, yaw: s.yaw, half, long });
+        }
+        if (piece.lock) {
+          const [from, to] = [piece.lock.from, piece.lock.to].map((d) => station(began[b.piece] + d, i));
+          const box = (s) => [at(s, -HALL * 1.5, -1700), at(s, HALL * 1.5, -1700), at(s, HALL * 1.5, 2600), at(s, -HALL * 1.5, 2600)];
+          pushes.push({ planes: loft(box(from), box(to)).planes, dir: forwardOf(from.yaw), speed: 0, most: piece.lock.speed });
+          locks.push({ p: from.p, to: to.p, yaw: from.yaw });
+        }
+      }
       if (piece.type === 'hops' && b.piece !== path[i - 1].piece) addBlocks(piece, b.piece, i);
     }
+  }
+
+  // The towers that corkscrews go round.
+  for (let k = 0; k < pieces.length; k++) {
+    if (!pieces[k].round || pieces[k - 2]?.round) continue;
+    let last = k;
+    while (pieces[last + 2]?.round) last += 2;
+    if (last - k < 4) continue; // too few steps to go round anything
+    const way = path.filter((s) => s.piece >= k && s.piece <= last);
+    // Where the normals of the first and last step meet.
+    const [p, q] = [way[0], way.at(-1)];
+    const mid = way[way.length >> 1];
+    const r = [p, mid, q].map((s) => rightOf(s.yaw).map((c) => c * -pieces[k].side));
+    const cross2 = r[0][0] * r[1][2] - r[0][2] * r[1][0];
+    const t = ((mid.p[0] - p.p[0]) * r[1][2] - (mid.p[2] - p.p[2]) * r[1][0]) / cross2;
+    const centre = add(p.p, r[0], t);
+    const room = Math.min(...way.map((s) => Math.hypot(s.p[0] - centre[0], s.p[2] - centre[2])));
+    const wide = Math.min(2600, (room - 1150) * 1.4);
+    if (!(wide > 200)) continue;
+    const [top, low] = [p.p[1] + 2200, q.p[1] - 5000];
+    addBox([centre[0], (top + low) / 2, centre[2]], [wide, top - low, wide], p.yaw);
   }
 
   // Start: a ledge over the left side of the first ridge, with a wall behind.
@@ -321,6 +380,9 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     path,
     movers,
     gates,
+    boxes,
+    holes,
+    locks,
     /** The moving ramp or block around a point of the course, if there is one. */
     moverAt: (pos, reach = 100) => {
       if (!movers.length) return null;

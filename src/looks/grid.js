@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { AIR, RAMP_HEAD, Soup, air, clamp, dice, dress, mix, painted, rgb, v } from './kit.js';
 import { levelOf } from '../levels.js';
+import { rims } from './rims.js';
 
 const TAU = Math.PI * 2;
 
@@ -13,12 +14,13 @@ const TAU = Math.PI * 2;
 /** The colour of a piece, by the part of the map it is in. On other levels the colours go by from start to finish. */
 function hues(map, colours) {
   const acts = levelOf(map.id)?.acts;
-  const list = colours.map(rgb);
+  const list = colours.map((c) => (Array.isArray(c) ? c.map(rgb) : rgb(c)));
   const count = map.pieces.length;
   return (piece) => {
     const step = map.pieces[piece]?.step ?? 0;
     const k = acts ? acts.findLastIndex((a) => a.from <= step) : Math.floor((piece / count) * list.length);
-    return list[clamp(k, 0, 99) % list.length];
+    const own = list[clamp(k, 0, 99) % list.length];
+    return Array.isArray(own) ? own[step % 2] : own; // two colours take turns, ramp by ramp
   };
 }
 
@@ -153,6 +155,9 @@ function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true 
   const doors = walls ? (map.stages ?? map.marks?.slice(1).map((m) => map.nearest(m.pos).at) ?? []) : [];
   for (let d = 1800; d < way.length - 1500; d += every) {
     if (doors.some((x) => Math.abs(x - d) < 1500)) continue;
+    // Shafts, towers and turns in the air need the view for themselves.
+    const { shaft, round, turn = 0 } = map.pieces[map.nearest(way.at(d).p.toArray()).piece] ?? {};
+    if (shaft || round || Math.abs(turn) > 40) continue;
     const s = way.at(d);
     for (const side of [-1, 1]) put(s, d, side * half, mid, thick, high - low + thick, thick);
     put(s, d, 0, high, half * 2, thick, thick);
@@ -166,6 +171,15 @@ function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true 
     put(s, d, 0, -2700, 3200, 2400, 120, more);
   }
   return out;
+}
+
+/** The floors and towers that are really there, and the light round the holes. */
+function solids({ map }, hue) {
+  const own = (b, more) => ({ p: v(...b.p), size: b.size, turn: b.yaw, hue: hue(map.nearest(b.p).at), at: map.nearest(b.p).at, ...more });
+  return [
+    ...map.boxes.map((b) => (b.size[1] > 1000 ? own({ ...b, p: b.p }, { cell: 512, fill: 0.05 }) : own(b, { cell: 128, fill: 0.1 }))),
+    ...rims(map.holes).map((b) => own(b, { fill: 0.9 })),
+  ];
 }
 
 /** Things beside the course, at a distance that varies, one try for each. */
@@ -312,6 +326,35 @@ export const prism = {
       }
     });
     group.add(blocks(list, { face: '#050507', edge: 14, base: 0.5, wave: 0.9, grid: 0.3, sunny: 0.2 }));
+  },
+};
+
+// --- Prism II: two colours, two ideas -----------------------------------------------------------
+const PAIRS = [['#ff2a3c', '#ffb020'], ['#ff6a1a', '#2f7dff'], ['#ffd21f', '#9a3cff'], ['#a8f01e', '#ff34a0'], ['#22e05a', '#ff3040'], ['#16e0c0', '#ff7a1a'], ['#1fd0ff', '#ffe22a'], ['#2f6dff', '#a8f01e'], ['#5a4bff', '#ffc030'], ['#a03cff', '#3cffb0'], ['#ff34d0', '#1fd0ff'], ['#ffffff', '#a4a4bc']];
+export const prism2 = {
+  ...prism, name: 'Prism II', about: 'Shafts, towers and turns in the dark, two colours each',
+  hue: (map) => hues(map, PAIRS),
+  ownBoxes: true, // drawn with the rest, by solids()
+  build(kit) {
+    const { way, group } = kit;
+    const hue = hueAlong(kit, PAIRS);
+    const list = frames(kit, hue, { every: 3000 });
+    list.push(...solids(kit, hue));
+    // Great slabs that hang about the shafts at every angle, and rings of cubes that turn.
+    list.push(...beside(way, Math.round(230 * way.size), 71, [2900, 14000], (s, r, off, d) => {
+      const w = mix(260, 820, r());
+      const p = s.p.clone().add(v(0, mix(-2600, 2200, r()), 0));
+      if (r() < 0.3) return [{ p, size: [w, w, w], hue: hue(d), at: d, tip: [0.62, 0.78], turn: r() * TAU, spin: r() < 0.5 ? 0.3 : -0.22, fill: 0.08 }];
+      if (r() < 0.35) return [{ p, size: [w * 3.4, 90, w * 3.4], hue: hue(d), at: d, turn: s.yaw, cell: 256, fill: 0.05 }];
+      return [{ p, size: [w, mix(1400, 6000, r()), w], turn: s.yaw, hue: hue(d), at: d, cell: 256, fill: 0.035 }];
+    }));
+    const end = way.at(way.length);
+    const p = end.p.clone().addScaledVector(end.ahead, 13000).add(v(0, 1200, 0));
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU;
+      list.push({ p: p.clone().addScaledVector(end.right, Math.cos(a) * 5200).add(v(0, Math.sin(a) * 5200, 0)), size: [720, 720, 720], turn: end.yaw, tip: [0, a], spin: 0.4, hue: rgb(PAIRS[i % 11][i % 2]), fill: 0.2 });
+    }
+    group.add(blocks(list, { face: '#050507', edge: 14, base: 0.55, wave: 0.9, grid: 0.34, sunny: 0.2 }));
   },
 };
 

@@ -83,6 +83,15 @@ no spirals and no long curves, which on a phone are all holding on. What they ha
 gates to thread in mid-air (`n` in a recipe), jumps that take speed (`j`), crosswind (`g`)
 and rising air (`u`). The wind shows as streaks in the air and is worked out in `src/halls.js`.
 
+Four things give a map a shape besides forward: shafts to fall down, with a hole in every floor
+(`o`), big turns in mid-air (`N<130`, any turn above 40 degrees, with arrows along the outside),
+corkscrews of walls round a tower (`C<60 C<60 C<60`, three or more), and airlocks (`k`), fields
+of light that take speed off. Without airlocks riders reach the top speed about halfway through
+a map and cruise from there, so the later acts of the flowing maps each start with one.
+
+When a map of a world changes shape, raise its number in `SUITS` in `src/boards.js`: it then gets
+a new leaderboard, and players keep having finished it but not their old time.
+
 For now everything is open to everyone (`rules.allOpen` in `src/campaign.js`). With that off,
 parts open when they are reached and levels in the order below.
 
@@ -96,7 +105,7 @@ another season: `src/looks/hours.js` gives them their own light, sky, colours an
 one thing each that only they have. The classic levels, the tutorial and Sunset are drawn in
 the worlds as well.
 
-Three are made of lines (`src/looks/grid.js`): Blueprint, Prism and Afterglow. Their idea, one
+Four are made of lines (`src/looks/grid.js`): Blueprint, Prism, Prism II and Afterglow. Their idea, one
 thought and one colour at a time in the dark, comes from surf_kitsune; the maps are our own.
 Nearly all of their scenery is one draw of boxes, so they are the lightest worlds on a phone.
 

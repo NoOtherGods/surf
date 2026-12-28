@@ -5,12 +5,16 @@
 //   M ridge that moves              F fork, wide and slow or slim and fast
 //   H3 three blocks to hop over: they jump for you, you aim
 //   [ slab, one wall to ride on the left           ] on the right
+//   C<60 a step of a corkscrew: turn 60 degrees left in the air, round a tower, on to a
+//        wall on the outside. The turn can be as big as 180 on any ramp: then it is a fall
 //   <90 curve to the left           >90 to the right, in degrees
 //   (360 spiral down to the left    )360 to the right
 // Letters in front change where a ramp is, and numbers behind turn the flight to it:
 //   l set off to the left   r to the right   h higher up   f further away
 //   g a crosswind blows on the way  u hot air rises there: a long, floating flight
 //   n a gate to thread in mid-air   j a long jump that takes speed
+//   o a fall through a shaft, whose floors each have a hole
+//   k an airlock on the way, which takes speed off: the next ramps start fresh
 //   m with a block that moves       N>20 the flight before this ridge bends 20
 //   degrees to the right            H4>60 the blocks themselves bend round
 //   N*2 twice as long, a curve twice as wide, or a drop twice as deep
@@ -93,7 +97,10 @@ const rad = (d) => (d * Math.PI) / 180;
 const TUNE = { drop: 0, v: [], flip: 0 };
 const KEEP = 0.35; // share of each drop that riders turn into speed, for the guess
 
-const MOVE = /^([lrhfmgunj]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
+const MOVE = /^([lrhfmgunjko]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
+
+const LOCK = 1500; // how fast an airlock lets riders out
+const TURN = 3000; // how fast riders can turn in the air: this by their speed, in radians a second
 
 const HOP = (2 * HOP_SPEED) / 800; // seconds from one bounce to the next at the same height
 // Where the blocks of a section are, from side to side.
@@ -138,6 +145,9 @@ function read({ recipe, hard: range, hards }, tune) {
     const face = Math.round(mix(1040, 380, hard));
     v = tune.v[i] || v;
     const [, before, kind, degrees, bend, by, times = 1] = move.match(MOVE);
+    const shaft = before.includes('o');
+    const lock = before.includes('k');
+    if (lock) v = Math.min(v, LOCK);
     const size = Number(times);
     const spiral = '()'.includes(kind);
     const curve = spiral || '<>'.includes(kind);
@@ -151,7 +161,8 @@ function read({ recipe, hard: range, hards }, tune) {
       const cross = Math.sqrt(Math.abs(off - (last.exit ?? last.off ?? 0)) / (v * mix(0.4, 0.75, hard)));
       // Rising air carries more than half of a rider's weight.
       const lift = before.includes('u') ? 480 : 0;
-      const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1) * (lift ? 1.55 : 1) * (before.includes('j') ? 2 : 1) * (before.includes('n') ? mix(1.9, 1.3, hard) : 1), cross);
+      const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1) * (lift ? 1.55 : 1) * (before.includes('j') ? 2 : 1) * (before.includes('n') ? mix(1.9, 1.3, hard) : 1), cross, shaft ? mix(1.8, 2.3, hard) : 0, lock ? 0.9 : 0,
+        bend && kind !== 'H' && by > 40 ? (rad(by) * v) / (TURN * mix(0.42, 0.55, hard)) : 0);
       const len = Math.round(Math.max(520, v * time));
       const arc = len * Math.tan(rad(4)) + (400 - lift / 2) * (len / v) ** 2;
       const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? 260 * size : before.includes('j') ? mix(150, 40, hard) : mix(200, 90, hard);
@@ -165,6 +176,18 @@ function read({ recipe, hard: range, hards }, tune) {
       const gust = before.includes('g') ? Math.round(mix(240, 640, hard)) * (i % 2 ? 1 : -1) : 0;
       if (gust || lift) gap.wind = { side: gust, up: lift };
       if (before.includes('n')) gap.needle = { at: len * 0.56, x: Math.round(((last.exit ?? last.off ?? 0) + off) / 2), half: Math.round(mix(580, 165, hard ** 0.8)) };
+      if (shaft) {
+        const half = Math.round(mix(820, 430, hard));
+        const long = Math.round(half * 1.05 + v * 0.22);
+        // Whoever leaves the ramp high up comes down later, so the holes lie a little further on.
+        gap.shaft = [0.55, 0.78].map((t) => {
+          const at = len * t + v * 0.1;
+          // Under the last ramp and over the next one there is no room for floor.
+          const edge = (room) => Math.round(Math.max(0, Math.min(420, room)));
+          return { at, x: Math.round(mix(last.exit ?? last.off ?? 0, off, t)), half, long, back: edge(at - long - 350), front: edge(len - at - long - 150) };
+        });
+      }
+      if (lock) gap.lock = { from: len * 0.12, to: len * 0.6, speed: LOCK };
       pieces.push(gap);
     }
     if (kind === 'H') {
@@ -188,6 +211,7 @@ function read({ recipe, hard: range, hards }, tune) {
       const short = 'SLD'.includes(kind) ? 0.85 : 0.55;
       const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, short, hard)) * (kind === 'D' ? 1 : size));
       pieces.push({ type: 'ridge', len, tilt, face, off, ...more });
+      if (shaft) Object.assign(pieces.at(-1), { tilt: [16, tilt[1]], face: pieces.at(-1).face + 200 }); // to be landed on from high up
       fall((Math.tan(rad(tilt[0])) + Math.tan(rad(tilt[1]))) * len * 0.5);
     };
     const down = [mix(8, 11, hard), 4];
@@ -197,6 +221,8 @@ function read({ recipe, hard: range, hards }, tune) {
     if (kind === 'S') ridge(1.6, [8, 4], { name: 'Step' });
     if (kind === 'L') ridge(2, [12, 5], { name: 'Step' });
     if (slab) ridge(2.2, down, { name: 'Wall', type: 'slab', side: aside, face: face + 80 });
+    // The wall is on the outside of the turn, so that it carries riders round.
+    if (kind === 'C') ridge(1.1, [10, 5], { name: 'Corkscrew', type: 'slab', side: bend === '<' ? 1 : -1, face: face + 220, round: true });
     if (kind === 'T') ridge(2.2, [9, 4], { name: 'Twin ridges', type: 'lanes', face: Math.min(800, face), lanes: [-1, 1].map((s) => s * Math.round(mix(680, 560, hard))) });
     if (kind === 'F') ridge(2.4, [9, 4], { name: 'Fork', type: 'lanes', face: Math.min(860, face + 60), lanes: [-1, 1].map((s) => s * Math.round(mix(680, 580, hard))), slim: i % 2, boost: boost + 300 });
     if (kind === 'V') ridge(2.4, down, { name: 'Tunnel', type: 'valley', face: Math.round(mix(900, 540, hard)) });

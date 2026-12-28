@@ -23,6 +23,7 @@ export const SUITS = [
     { key: 'emb', tier: 4, name: 'Ember', look: 'ember', css: ['#c2453a', '#ffb45a'] },
     { key: 'blp', tier: 1, name: 'Blueprint', look: 'blueprint', css: ['#1f56b4', '#dcebff'] },
     { key: 'pri', tier: 2, name: 'Prism', look: 'prism', css: ['#0b0b12', '#ff3b5c'] },
+    { key: 'pr2', tier: 3, name: 'Prism II', look: 'prism2', css: ['#0b0b12', '#1fd0ff'] },
     { key: 'aft', tier: 3, name: 'Afterglow', look: 'afterglow', css: ['#140a1c', '#ff7a2e'] },
     { key: 'roc', tier: 3, name: 'Rocket Coast', look: 'rockets', css: ['#46a7ad', '#ffb21f'] },
   ] },
