@@ -18,11 +18,12 @@ function tile(item, shots) {
 
 /**
  * Spins into box. on: { tick(), won(item), use(item), done() }. Tapping the
- * strip skips to the end. Returns a function that stops it.
+ * strip skips to the end. from: what slides past, if not anything at all.
+ * Returns a function that stops it.
  */
-export function spin(box, prize, on) {
+export function spin(box, prize, on, from = null) {
   const strip = make('div', 'strip');
-  const items = reel(prize, LENGTH, AT);
+  const items = reel(prize, LENGTH, AT, Math.random, from?.filter((i) => i.id !== prize.id));
   const shots = pictures(items);
   strip.append(...items.map((i) => tile(i, shots)));
   const frame = make('div', 'reel');

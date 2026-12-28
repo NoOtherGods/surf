@@ -24,7 +24,7 @@ import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
 import { KINDS, live, patternOf, pulse } from '../src/alive.js';
-import { add as gain, dressed, found, piles, upgrade } from '../src/inventory.js';
+import { PRICE, add as gain, chances, dressed, found, piles, spare, trade, upgrade } from '../src/inventory.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel } from '../src/unlocks.js';
 import { Music, leadIn, openness, trackOf } from '../src/music.js';
 import { DELAY, LAST, RATE, SPARE, TRACKS } from '../src/tracks.js';
@@ -967,6 +967,31 @@ test('the inventory keeps every copy, and everything from before it', () => {
   assert.equal(dressed('knife', 'prism/gold#9', have).id, START[0]);
   assert.equal(dressed('knife', 'prism/gold#9', have, true).seed, 9);
   assert.equal(upgrade({}).copies.length, 2);
+});
+
+test('five of a tier trade for one of the next, of a kind that went in', () => {
+  const have = upgrade({});
+  const worn = have.copies.map((c) => c.key);
+  const give = (...ids) => ids.map((id) => gain(have, id).key);
+  const five = give(...Array(5).fill('karambit/mint'));
+  assert.equal(trade(have, five.slice(1), worn), null);
+  assert.equal(trade(have, [five[0], five[0], five[0], five[0], five[0]], worn), null);
+  assert.equal(trade(have, [...five.slice(1), ...give('karambit/lava')], worn), null); // mixed tiers
+  assert.equal(trade(have, five, [five[2]]), null); // one of them is worn
+  assert.equal(have.copies.length, 8);
+  const got = trade(have, five, worn);
+  assert.equal(itemOf(got.id).model, 'karambit');
+  assert.equal(itemOf(got.id).tier, 1);
+  assert.equal(have.copies.length, 4);
+  // The first knife and gloves can never go, only more of the same.
+  const plain = give('butterfly/steel');
+  assert.deepEqual(spare(have, []).filter((c) => c.id === START[0]).map((c) => c.key), plain);
+  // Gold gloves become some Unreal knife, with a pattern; and there it ends.
+  const best = trade(have, give(...Array(5).fill('midas')), worn);
+  assert.equal(itemOf(best.id).tier, 5);
+  assert.ok(best.seed >= 0);
+  assert.equal(trade(have, give(...Array(5).fill('fin/space')), worn), null);
+  for (const { id } of ITEMS.filter((i) => i.tier < 5)) assert.ok(chances(Array(PRICE).fill({ id })).every((c) => c.length && c.every((i) => i.tier === itemOf(id).tier + 1)));
 });
 
 test('every red, gold and better moves, and nothing plainer does', () => {

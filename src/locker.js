@@ -1,21 +1,23 @@
 // The locker: what the player has, what it looks like up close, and what to wear.
 import { pictures, show } from './gallery.js';
-import { dressed, found, piles } from './inventory.js';
+import { PRICE, dressed, found, piles, spare, whole } from './inventory.js';
 import { make, parade } from './parade.js';
 import { ITEMS, TIERS, TRAILS, nextTrail, patterned, trailOf } from './unlocks.js';
 
-const SHELVES = [['knife', 'Knives'], ['gloves', 'Gloves'], ['trail', 'Streaks']];
+const SHELVES = [['knife', 'Knives'], ['gloves', 'Gloves'], ['trail', 'Streaks'], ['trade', 'Trade']];
 const ATONCE = 8; // pictures drawn between two frames, so the page never stands still
 
 export class Locker {
   shelf = 'knife';
   by = 'rare';
+  tier = null; // the tier being traded
+  put = []; // the numbers of the copies put in
   every = false; // showing every skin there is, for whoever may use them all
   stops = [];
   turn = 0; // which filling is the latest
   end = () => {};
 
-  /** has: { have(), wear(), open(), stars(), most(), choose(slot, what), seen(keys) } */
+  /** has: { have(), wear(), open(), stars(), most(), choose(slot, what), seen(keys), worn(), trade(keys) } */
   constructor(box, has) {
     this.box = box;
     this.has = has;
@@ -55,6 +57,7 @@ export class Locker {
     const { has, shelf } = this;
     const parts = [this.choice(SHELVES, shelf, (id) => (this.shelf = id), 'What to look at')];
     if (shelf === 'trail') parts.push(...this.trails());
+    else if (shelf === 'trade') parts.push(...this.trading());
     else {
       const open = has.open();
       const every = open && this.every;
@@ -117,6 +120,82 @@ export class Locker {
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+
+  /** Five of a tier in, one of the next out. */
+  trading() {
+    const { has } = this;
+    const all = spare(has.have(), has.worn()).map(whole);
+    const last = TIERS.length - 1;
+    const of = (n) => all.filter((i) => i.tier === n);
+    this.tier ??= Math.max(0, TIERS.findIndex((_, n) => n < last && of(n).length >= PRICE));
+    const list = of(this.tier);
+    this.put = this.put.filter((key) => list.some((i) => i.key === key));
+    const next = TIERS[this.tier + 1];
+    const tiers = this.choice(TIERS.slice(0, last).map((t, n) => [n, `${t.name} ${of(n).length}`]), this.tier, (n) => {
+      this.tier = n;
+      this.put = [];
+    }, 'Which tier to trade');
+    tiers.classList.add('tiers');
+    [...tiers.children].forEach((b, n) => b.style.setProperty('--tier', TIERS[n].colour));
+
+    const slots = make('div', 'slots');
+    const go = make('button', 'main', '');
+    const fill = make('button', 'plain', 'Pick for me');
+    const grid = make('div', 'grid');
+    const tiles = new Map();
+    const waiting = [];
+    const mark = () => {
+      const full = this.put.length === PRICE;
+      slots.replaceChildren(...Array.from({ length: PRICE }, (_, n) => {
+        const item = list.find((i) => i.key === this.put[n]);
+        const slot = make('span', item ? 'full' : '');
+        slot.style.setProperty('--tier', TIERS[this.tier].colour);
+        if (item) slot.append(Object.assign(new Image(), { src: pictures([item], true).get(item), alt: `${item.finish} ${item.name}` }));
+        return slot;
+      }));
+      tiles.forEach((tile, key) => {
+        const on = this.put.includes(key);
+        tile.classList.toggle('here', on);
+        tile.setAttribute('aria-pressed', on);
+        tile.disabled = full && !on;
+      });
+      go.disabled = !full;
+      go.textContent = full ? `Trade ${PRICE} for 1 ${next.name}` : `Pick ${PRICE - this.put.length} more`;
+      fill.hidden = full || list.length < PRICE;
+    };
+    for (const item of list.sort((a, b) => b.key - a.key)) {
+      const tile = make('button', 'item');
+      tile.style.setProperty('--tier', TIERS[item.tier].colour);
+      const picture = make('img', '');
+      picture.alt = '';
+      waiting.push([picture, item]);
+      tile.append(picture, make('span', '', item.finish), make('small', '', item.seed == null ? item.name : `${item.name} #${item.seed}`));
+      tile.addEventListener('click', () => {
+        this.put = this.put.includes(item.key) ? this.put.filter((k) => k !== item.key) : [...this.put, item.key].slice(0, PRICE);
+        mark();
+      });
+      tiles.set(item.key, tile);
+      grid.append(tile);
+    }
+    // What there is most of goes first.
+    const many = (i) => list.filter((o) => o.id === i.id).length;
+    fill.addEventListener('click', () => {
+      const more = list.filter((i) => !this.put.includes(i.key)).sort((a, b) => many(b) - many(a) || a.id.localeCompare(b.id));
+      this.put = [...this.put, ...more.map((i) => i.key)].slice(0, PRICE);
+      mark();
+    });
+    go.addEventListener('click', () => {
+      const keys = this.put;
+      go.disabled = true; // one tap, one trade
+      this.put = [];
+      has.trade(keys);
+    });
+    mark();
+    this.draw(waiting);
+    const about = make('p', '', `${PRICE} ${TIERS[this.tier].name} make 1 ${next.name}. It comes out as one of the types you put in, so ${PRICE} karambits always make a karambit.`);
+    const none = list.length < PRICE ? make('p', '', `You have ${list.length} to spare. What you're wearing and your first knife and gloves don't count.`) : '';
+    return [tiers, about, slots, go, fill, none, grid].filter(Boolean);
   }
 
   trails() {

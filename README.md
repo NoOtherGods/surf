@@ -144,7 +144,7 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/campaign.js`: which levels are open, medals, goals and stars
 - `src/unlocks.js`: what cases hold and how likely it is, and the streaks stars buy
 - `src/alive.js`: the skins that move by themselves, on everything red, gold and better
-- `src/inventory.js`: every copy a player has, with its pattern; `src/locker.js`: looking through them; `src/parade.js`: one of them up close
+- `src/inventory.js`: every copy a player has, with its pattern; `src/locker.js`: looking through them and trading five for one better; `src/parade.js`: one of them up close
 - `src/case.js`: opening a case; `src/gallery.js`: the pictures of knives and gloves
 - `src/effects.js`: speed streaks and sparks
 - `src/sound.js`: wind, ramps, landings and chimes

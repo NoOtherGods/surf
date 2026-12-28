@@ -20,7 +20,7 @@ import { View } from './scene.js';
 import { CARRIED, packProgress, unpackProgress } from './carry.js';
 import { NEWEST, boardOf, layoutOf } from './boards.js';
 import { pulse } from './alive.js';
-import { add, dressed, upgrade, whole } from './inventory.js';
+import { add, chances, dressed, trade, upgrade, whole } from './inventory.js';
 import { Locker } from './locker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -500,7 +500,25 @@ function unbox(box, after = () => {}) {
   stopCase = null;
   if (loot.shut <= 0) return after();
   loot.shut--;
-  const copy = add(loot, openCase().id);
+  reveal(box, add(loot, openCase().id), null, after);
+}
+
+/** Trades five for one better. As with a case, it is done at once and the strip is for show. */
+function tradeUp(keys) {
+  const could = chances(loot.copies.filter((c) => keys.includes(c.key))).flat().map((i) => ({ ...i }));
+  const copy = trade(loot, keys, wornKeys());
+  if (!copy) return fillLocker();
+  stopCase?.();
+  $('open-case').disabled = true;
+  reveal($('case-box'), copy, could, fillLocker);
+  $('locker').scrollTop = 0;
+}
+
+/** The numbers of the copies in use. */
+const wornKeys = () => ['knife', 'gloves'].map((slot) => dressed(slot, prefs.wear[slot], loot, everySkin()).key);
+
+/** Spins to a copy the player has just been given. */
+function reveal(box, copy, from, after) {
   copy.fresh = true;
   const item = whole(copy);
   keep('loot', loot);
@@ -516,7 +534,7 @@ function unbox(box, after = () => {}) {
       seen([copy.key]);
       after();
     },
-  });
+  }, from);
 }
 
 
@@ -763,7 +781,7 @@ function seen(keys) {
   keep('loot', loot);
 }
 
-const locker = new Locker($('slots'), { have: () => loot, wear: () => prefs.wear, open: everySkin, stars: () => starsOf(results), most: () => most, choose, seen });
+const locker = new Locker($('slots'), { have: () => loot, wear: () => prefs.wear, open: everySkin, stars: () => starsOf(results), most: () => most, choose, seen, worn: wornKeys, trade: tradeUp });
 
 function fillLocker() {
   $('open-case').hidden = !loot.shut;
@@ -1064,7 +1082,7 @@ function showSharing(message) {
     : prefs.code ? 'Off, but the private code still sends your runs.' : 'Off. Nothing is sent.');
   $('code-form').hidden = !!prefs.code;
   $('code-off').hidden = !prefs.code;
-  $('code-status').textContent = prefs.code ? 'On. surf_utopia is in Levels, and every run is sent.' : '';
+  $('code-status').textContent = prefs.code ? 'On. Every skin is open in the Locker, surf_utopia is in Levels, and every run is sent.' : '';
   showNotice();
 }
 

@@ -1,7 +1,7 @@
 // What a player has: every copy that came out of a case, each with a number of
 // its own and, where the skin moves, a pattern of its own.
 import { PATTERNS } from './alive.js';
-import { ITEMS, START, itemOf, patterned } from './unlocks.js';
+import { ITEMS, START, TIERS, itemOf, patterned } from './unlocks.js';
 
 const roll = (random) => Math.floor(random() * PATTERNS);
 
@@ -74,4 +74,36 @@ export function piles(slot, have, by = 'rare') {
 /** How many different items of a slot there are, and how many of them the player has. */
 export function found(slot, have) {
   return [new Set(have.copies.filter((c) => itemOf(c.id).slot === slot).map((c) => c.id)).size, ITEMS.filter((i) => i.slot === slot).length];
+}
+
+/** How many of one tier make one of the next. */
+export const PRICE = 5;
+
+/** The copies that may be traded away: not what is worn, nor the last of what everyone starts with. */
+export function spare(have, worn) {
+  return have.copies.filter((c) => !worn.includes(c.key) && !(START.includes(c.id) && have.copies.find((o) => o.id === c.id) === c));
+}
+
+/** What five copies could turn into: the next tier, in the knives, or the gloves, that went in. */
+export function chances(copies) {
+  const items = copies.map((c) => itemOf(c.id));
+  const next = ITEMS.filter((i) => i.tier === items[0]?.tier + 1);
+  // Each copy brings what it stands for; gloves bring any knife where the next tier has no gloves.
+  return items.map((i) => {
+    const same = next.filter((n) => n.slot === i.slot && n.model === i.model);
+    return same.length ? same : next;
+  });
+}
+
+/** Trades copies, by number, for one of the next tier, and gives it. Null, and nothing changes, if they won't do. */
+export function trade(have, keys, worn, random = Math.random) {
+  const free = spare(have, worn);
+  const copies = [...new Set(keys)].map((k) => free.find((c) => c.key === k));
+  if (copies.length !== PRICE || copies.includes(undefined)) return null;
+  const { tier } = itemOf(copies[0].id);
+  if (tier >= TIERS.length - 1 || copies.some((c) => itemOf(c.id).tier !== tier)) return null;
+  const one = chances(copies)[Math.floor(random() * PRICE)];
+  const { id } = one[Math.floor(random() * one.length)];
+  have.copies = have.copies.filter((c) => !copies.includes(c));
+  return add(have, id, random);
 }

@@ -90,10 +90,11 @@ function pick(items, random) {
   return from[Math.floor(random() * from.length)];
 }
 
-/** The strip of items that slides past, with the prize at the given place. */
-export function reel(prize, length, at, random = Math.random) {
+/** The strip of items that slides past, with the prize at the given place. from: only these slide past. */
+export function reel(prize, length, at, random = Math.random, from = null) {
   return Array.from({ length }, (_, i) => {
     if (i === at) return prize;
+    if (from) return from[Math.floor(random() * from.length)];
     const tier = roll(random);
     return pick(ITEMS.filter((x) => x.tier === tier && x !== prize), random);
   });

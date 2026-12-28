@@ -104,6 +104,17 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 .picks{display:flex;gap:6px;margin:0 0 8px}
 .picks button{flex:1;min-height:44px;padding:0 6px;border:0;border-radius:10px;background:#3a123014;color:var(--ink);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .picks button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.picks.tiers{display:grid;grid-template-columns:repeat(6,1fr)}
+.picks.tiers button{grid-column:span 2;padding:0 2px;font-size:15px;white-space:nowrap;border-bottom:4px solid var(--tier)}
+.picks.tiers button:nth-child(n+4){grid-column:span 3}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 0}
+.slots span{display:grid;place-items:center;height:52px;border-radius:9px;border:2px dashed #3a123050}
+.slots .full{border:0;border-bottom:4px solid var(--tier);background:#3a123014}
+.slots img{display:block;width:100%;height:44px;object-fit:contain}
+#slots .main{margin-top:10px}
+#slots .main:disabled{background:#3a123014;color:#3a1230b0;cursor:default}
+#slots .main~.grid{margin-top:10px}
+#slots .main~p{margin-top:8px}
 .item .many{position:absolute;right:6px;top:6px;padding:1px 7px;border-radius:99px;background:var(--ink);color:var(--paper);font-style:normal;font-size:14px}
 .item .fresh{background:var(--hot);color:#fff}
 .item .swatch{display:block;height:26px;border-radius:7px;box-shadow:inset 0 0 0 1px #3a123040}
