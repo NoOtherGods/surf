@@ -23,7 +23,8 @@ import { gzipSync } from 'node:zlib';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
-import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, reel, worn } from '../src/unlocks.js';
+import { KINDS, live, patternOf, pulse } from '../src/alive.js';
+import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel, worn } from '../src/unlocks.js';
 import { Music, leadIn, openness, trackOf } from '../src/music.js';
 import { DELAY, LAST, RATE, SPARE, TRACKS } from '../src/tracks.js';
 import { baked } from '../src/baked.js';
@@ -942,6 +943,22 @@ test('a case is gold one time in ten, never repeats and runs dry', () => {
   assert.equal(reel(ITEMS[3], 40, 34)[34], ITEMS[3]);
   assert.ok(earnedBefore(999).every(itemOf));
   assert.equal(worn('knife', 'prism/gold', START).id, START[0]);
+});
+
+test('every red, gold and better moves, and nothing plainer does', () => {
+  for (const item of ITEMS) {
+    assert.equal(patterned(item), item.tier >= 3, item.id);
+    if (item.slot === 'knife' && item.alive) assert.ok(KINDS[item.alive], item.id);
+  }
+  assert.deepEqual(patternOf(412), patternOf(412));
+  assert.notDeepEqual(patternOf(412), patternOf(413));
+  const run = (speed) => {
+    const from = live.uT.value;
+    for (let i = 0; i < 300; i++) pulse(1 / 60, speed);
+    return live.uT.value - from;
+  };
+  const slow = run(0);
+  assert.ok(Math.abs(slow - 5) < 0.01 && run(3000) > slow * 1.8);
 });
 
 const shape = readFileSync(new URL('../src/looks/hand.bin', import.meta.url));

@@ -125,7 +125,7 @@ fieldset .tabs{grid-template-columns:repeat(3,1fr)}
 #hint span{transition:opacity .3s}
 #hint .gone{opacity:0}
 fieldset .tabs+p{min-height:20px}
-.item img{display:block;width:100%;height:56px;object-fit:contain}
+.item img,.item canvas{display:block;width:100%;height:56px;object-fit:contain}
 .item[style*="--tier"]{border-bottom:4px solid var(--tier)}
 .case{margin:0 0 14px}
 .reel{position:relative;overflow:hidden;height:188px;border-radius:12px;background:#1d1024;cursor:pointer}
@@ -142,6 +142,21 @@ fieldset .tabs+p{min-height:20px}
 .prize.won.gold b,.prize.won.gold span{color:#2a1404}
 .prize.won .use{position:absolute;right:14px;bottom:16px;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#fff;color:#3a1230;font:inherit;font-weight:700}
 .prize.won b,.prize.won span{max-width:calc(100% - 110px)}
+.prize.won.unreal{background:radial-gradient(circle at 50% 35%,#4a3fae,#12133a 60%,#070818)}
+/* A red, a gold or better, on its own over everything. */
+.parade{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;color:#fff;padding:calc(var(--t) + 16px) var(--r) calc(var(--b) + 20px) var(--l);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--tier) 62%,#1d1024),color-mix(in srgb,var(--tier) 20%,#120a18) 58%,#0d0712);animation:lit .5s ease-out}
+.parade.unreal{background:radial-gradient(circle at 50% 42%,#4b4796,#14143a 55%,#06060f)}
+.parade canvas{flex:1;width:calc(100% + var(--l) + var(--r));margin:0 calc(-1*var(--r)) 0 calc(-1*var(--l));min-height:0;-webkit-mask-image:linear-gradient(#000 84%,#0000);mask-image:linear-gradient(#000 84%,#0000);animation:won .7s cubic-bezier(.2,1.4,.4,1)}
+.parade .about{text-align:center;padding:8px 0 18px}
+.parade em{display:inline-block;padding:3px 12px;border-radius:99px;background:#0d0712;font-style:normal;font-weight:700;font-size:16px}
+.parade h2{font-size:44px;font-style:italic;font-weight:800;line-height:1.05;margin:10px 0 2px}
+.parade p{margin:0;font-size:19px}
+.parade .pair{display:flex;gap:10px;width:min(420px,100%);margin:0 auto}
+.parade .pair button{flex:1;margin:0}
+.parade .later{background:#ffffff26;color:#fff}
+@keyframes lit{from{opacity:0;filter:brightness(2.5)}}
+@media(max-height:480px){.parade{flex-flow:row wrap;align-content:stretch}.parade canvas{flex:1 1 55%;height:calc(100% + var(--b) + 20px);margin-right:0}.parade .about{flex:1 1 35%;align-self:center}.parade .pair{position:absolute;right:var(--r);bottom:calc(var(--b) + 16px);width:38%}.parade h2{font-size:32px}}
+@media(prefers-reduced-motion:reduce){.parade,.parade canvas{animation:none}}
 @keyframes won{from{transform:scale(.8);opacity:0}}
 @media(prefers-reduced-motion:reduce){.prize.won{animation:none}}
 .shut{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;height:188px;border:0;border-radius:12px;background:#1d1024;color:#fff;font:inherit;font-size:20px;font-weight:700;cursor:pointer}

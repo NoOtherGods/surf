@@ -1,4 +1,5 @@
-// Small pictures of knives and gloves, for the locker and for cases.
+// Small pictures of knives and gloves, for the locker and for cases, and the
+// same ones moving.
 import * as THREE from 'three';
 import { Hands } from './hands.js';
 import { putOn } from './looks/hand.js';
@@ -6,72 +7,163 @@ import { buildKnife, finish, paints } from './knives.js';
 
 const W = 240;
 const H = 150;
-const made = new Map(); // item id to image address
+const made = new Map(); // item and pattern to image address
+const nameOf = (item) => `${item.id}#${item.seed ?? 0}`;
 
-/** Draws whichever of these are not drawn yet, and gives all pictures by id. */
+/** Draws whichever of these are not drawn yet, and gives them all by item id. */
 export function pictures(items) {
-  const missing = [...new Set(items)].filter((i) => !made.has(i.id));
+  const missing = [...new Map(items.filter((i) => !made.has(nameOf(i))).map((i) => [nameOf(i), i])).values()];
   if (missing.length) draw(missing);
-  return made;
+  return new Map(items.map((i) => [i.id, made.get(nameOf(i))]));
 }
 
-function draw(items) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setSize(W, H, false);
-  const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#ffffff', '#7c6a88', 3));
-  const sun = new THREE.DirectionalLight('#fff0d8', 1.6);
-  sun.position.set(-3, 6, 5);
-  scene.add(sun);
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
-  camera.position.z = 90;
-  const box = new THREE.Box3();
-  const mid = new THREE.Vector3();
-  const size = new THREE.Vector3();
-  const shoot = (thing, id, seen = thing) => {
-    scene.add(thing);
+/** Somewhere to draw things one at a time, filling a picture of w by h. */
+class Booth {
+  constructor() {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#7c6a88', 3));
+    const sun = new THREE.DirectionalLight('#fff0d8', 1.6);
+    sun.position.set(-3, 6, 5);
+    this.scene.add(sun);
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+    this.camera.position.z = 90;
+    this.size = '';
+  }
+
+  /** Where the camera has to look to see all of something. */
+  frame({ thing, seen = thing }) {
+    this.scene.add(thing);
     thing.updateMatrixWorld(true);
-    box.setFromObject(seen, true).getCenter(mid);
-    box.getSize(size);
-    const half = Math.max(size.x / 2, (size.y / 2) * (W / H)) * 1.08;
-    Object.assign(camera, { left: mid.x - half, right: mid.x + half, top: mid.y + (half * H) / W, bottom: mid.y - (half * H) / W });
-    camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    made.set(id, renderer.domElement.toDataURL());
-    scene.remove(thing);
-  };
+    const box = new THREE.Box3().setFromObject(seen, true);
+    this.scene.remove(thing);
+    return { mid: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) };
+  }
 
+  shoot({ thing }, { mid, size }, w, h, room = 1.08) {
+    if (this.size !== `${w} ${h}`) this.renderer.setSize(w, h, false);
+    this.size = `${w} ${h}`;
+    const half = Math.max(size.x / 2, (size.y / 2) * (w / h)) * room;
+    Object.assign(this.camera, { left: mid.x - half, right: mid.x + half, top: mid.y + (half * h) / w, bottom: mid.y - (half * h) / w });
+    this.camera.updateProjectionMatrix();
+    this.scene.add(thing);
+    this.renderer.render(this.scene, this.camera);
+    this.scene.remove(thing);
+    return this.renderer.domElement;
+  }
+
+  close() {
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}
+
+/** A knife on show. put(item) finishes it, turn(a) turns it about its own length. */
+function knifeUp(model) {
   const p = paints();
-  for (const model of new Set(items.filter((i) => i.model).map((i) => i.model))) {
-    const knife = buildKnife(model, p);
-    const turn = new THREE.Group();
-    turn.add(knife.group);
-    turn.rotation.set(0.3, 0.35, 0.95, 'ZYX');
-    for (const item of items.filter((i) => i.model === model)) {
-      finish(knife, p, item);
-      shoot(turn, item.id);
-    }
-    turn.traverse((o) => o.geometry?.dispose());
-  }
+  const knife = buildKnife(model, p);
+  const thing = new THREE.Group();
+  const spun = new THREE.Group();
+  spun.add(knife.group);
+  thing.add(spun);
+  thing.rotation.set(0.3, 0.35, 0.95, 'ZYX');
+  return {
+    thing,
+    put: (item) => finish(knife, p, item),
+    turn: (a) => {
+      spun.rotation.y = a;
+    },
+    drop: () => {
+      thing.traverse((o) => o.geometry?.dispose());
+      Object.values(p).forEach((m) => m.dispose());
+    },
+  };
+}
 
-  const gloves = items.filter((i) => i.glove);
-  if (gloves.length) {
-    const hands = new Hands(true);
-    hands.resize(1);
-    hands.update({ rampNormal: null, vel: [0, 0, 0], state: 'ready' }, 0, 0.01);
-    // Frame the hand alone, not the whole arm.
-    let hand;
-    const arm = new THREE.Group();
-    if (putOn(hands)) arm.add((hand = hands.gloves[1]));
-    else hands.left.traverse((o) => (hand ??= o.isSkinnedMesh ? o : undefined));
-    arm.add(hands.left);
-    for (const item of gloves) {
-      hands.wear(item);
-      shoot(arm, item.id, hand);
+/** A gloved hand on show, framed by the hand alone, not the whole arm. */
+function gloveOn() {
+  const hands = new Hands(true);
+  hands.resize(1);
+  hands.update({ rampNormal: null, vel: [0, 0, 0], state: 'ready' }, 0, 0.01);
+  let seen;
+  const thing = new THREE.Group();
+  if (putOn(hands)) thing.add((seen = hands.gloves[1]));
+  else hands.left.traverse((o) => (seen ??= o.isSkinnedMesh ? o : undefined));
+  thing.add(hands.left);
+  const rest = hands.left.rotation.y;
+  return {
+    thing,
+    seen,
+    put: (item) => hands.wear({ ...item, weave: item.seed, model: 'butterfly', alive: null }),
+    turn: (a) => {
+      hands.left.rotation.y = rest + 0.45 * Math.sin(a);
+    },
+    drop: () => {
+      hands.scene.add(thing);
+      const paint = new Set();
+      hands.scene.traverse((o) => {
+        // The shape of the glove is shared with the hands in the game.
+        if (!hands.gloves?.includes(o)) o.geometry?.dispose();
+        if (o.material) paint.add(o.material);
+      });
+      paint.forEach((m) => m.dispose());
+    },
+  };
+}
+const setUp = (item) => (item.model ? knifeUp(item.model) : gloveOn());
+
+function draw(items) {
+  const booth = new Booth();
+  for (const kind of new Set(items.map((i) => i.model))) {
+    const prop = kind ? knifeUp(kind) : gloveOn();
+    for (const item of items.filter((i) => i.model === kind)) {
+      prop.put(item);
+      made.set(nameOf(item), booth.shoot(prop, booth.frame(prop), W, H).toDataURL());
     }
-    hands.scene.add(arm);
-    hands.scene.traverse((o) => o.geometry?.dispose());
+    prop.drop();
   }
-  renderer.dispose();
-  renderer.forceContextLoss();
+  booth.close();
+}
+
+const shows = new Set();
+let booth = null;
+
+/**
+ * Keeps an item moving on a canvas, until the function it returns is called.
+ * turning: it also turns slowly. All canvases share one drawing surface.
+ */
+export function show(canvas, item, { turning = false, room } = {}) {
+  booth ??= new Booth();
+  const prop = setUp(item);
+  prop.put(item);
+  const start = performance.now();
+  const one = { canvas, prop, turning, room, start, view: booth.frame(prop), pen: canvas.getContext('2d') };
+  if (!shows.size) requestAnimationFrame(step);
+  shows.add(one);
+  return () => {
+    if (!shows.delete(one)) return;
+    prop.drop();
+    if (shows.size) return;
+    booth.close();
+    booth = null;
+  };
+}
+
+function step(now) {
+  if (!shows.size) return;
+  requestAnimationFrame(step);
+  const sharp = Math.min(2, devicePixelRatio);
+  for (const { canvas, prop, turning, room, start, view, pen } of shows) {
+    const [w, h] = [Math.round(canvas.clientWidth * sharp), Math.round(canvas.clientHeight * sharp)];
+    if (!w || !h) continue;
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    if (turning) {
+      // It lingers on its flats and passes its edge sooner.
+      const u = (now - start) / 1000 / 1.9;
+      prop.turn(u - 0.36 * Math.sin(2 * u));
+    }
+    const shot = booth.shoot(prop, view, w, h, room);
+    pen.clearRect(0, 0, w, h);
+    pen.drawImage(shot, 0, 0);
+  }
 }

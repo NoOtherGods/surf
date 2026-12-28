@@ -143,6 +143,7 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/halls.js`: builds a level by sweeping its pieces along one path, and the look of each world
 - `src/campaign.js`: which levels are open, medals, goals and stars
 - `src/unlocks.js`: what cases hold and how likely it is, and the streaks stars buy
+- `src/alive.js`: the skins that move by themselves, on everything red, gold and better
 - `src/case.js`: opening a case; `src/gallery.js`: the pictures of knives and gloves
 - `src/effects.js`: speed streaks and sparks
 - `src/sound.js`: wind, ramps, landings and chimes

@@ -1,6 +1,7 @@
 // A real hand shape on the game's own hand skeleton, in a techwear glove with
 // Counter-Strike's woven back, leather palm and stitched knuckles.
 import * as THREE from 'three';
+import { gloveCode, live, patternOf } from '../alive.js';
 import { coarse } from './lod.js';
 
 const NOISE = `
@@ -69,10 +70,19 @@ function joints(inverses) {
 
 const PLAIN = { piping: '#c9ced6', thread: '#e6dfcf', cuff: '#15171b' };
 
+// The knife's light on the glove, and the glove's own moving skin, go on last.
+function enliven(s, look, stir) {
+  const code = gloveCode(stir);
+  Object.assign(s.uniforms, live, { uSeed: look.seed, uCast: look.cast, uCastAt: look.castAt, gCloth: look.g1, gTrim: look.g2 });
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${code.common}`).replace('#include <opaque_fragment>', `${code.light}\n#include <opaque_fragment>`);
+}
+
 function gloveMaterial(inverses) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.7 });
   const col = (x) => ({ value: new THREE.Color(x) });
   m.look = { J: { value: joints(inverses) }, g1: col('#30353e'), g2: col('#d8352f'), g3: col(PLAIN.piping), g4: col(PLAIN.thread) };
+  m.extra = { ...m.look, seed: { value: patternOf(0) }, cast: col('#000000'), castAt: { value: new THREE.Vector3(0, 0, -40) } };
+  m.stir = null;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.look);
     s.vertexShader = s.vertexShader
@@ -138,8 +148,9 @@ function gloveMaterial(inverses) {
         float hx=hgt(vR+dFdx(vR),vF+dFdx(vF))-h0,hy=hgt(vR+dFdy(vR),vF+dFdy(vF))-h0;vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
         normal=normalize(abs(dt)*normal-sign(dt)*(hx*r1+hy*r2)*1.4*(1.-sh)*(1.-smoothstep(.5,1.5,px)));}`)
       .replace('#include <opaque_fragment>', 'outgoingLight+=GL;\n#include <opaque_fragment>');
+    if (!s.bare) enliven(s, m.extra, m.stir);
   };
-  m.customProgramCacheKey = () => 'techcs';
+  m.customProgramCacheKey = () => `techcs${m.stir}`;
   return m;
 }
 
@@ -150,7 +161,7 @@ const FLAT = { y: [-13.3, 8], z: [-8, 7], size: [1024, 1536] };
 const LAID = `vec2 laid(vec3 p){return vec2((p.z-(${FLAT.z[0].toFixed(1)}))/${(FLAT.z[1] - FLAT.z[0]).toFixed(1)},(p.y-(${FLAT.y[0].toFixed(1)}))/${(FLAT.y[1] - FLAT.y[0]).toFixed(1)});}`;
 
 function paintGlove(renderer, glove, shape, pictures) {
-  const source = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
+  const source = { bare: true, uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
   glove.onBeforeCompile(source);
   const pattern = source.fragmentShader;
   const cut = pattern.lastIndexOf('float back=smoothstep(.1,.35,vF)');
@@ -192,8 +203,9 @@ function flatGlove(glove, pictures) {
       .replace('#include <color_fragment>', 'vec2 at=laid(vR);vec4 paint=mix(texture2D(under,at),texture2D(over,at),smoothstep(-.06,.06,vF));diffuseColor.rgb=paint.rgb*paint.rgb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(paint.a,.05,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;');
+    enliven(s, glove.extra, glove.stir);
   };
-  m.customProgramCacheKey = () => 'flatglove';
+  m.customProgramCacheKey = () => `flatglove${glove.stir}`;
   return m;
 }
 
@@ -285,12 +297,19 @@ export function putOn(hands, shape = data) {
   };
   hands.dress = (look) => {
     stale = true;
+    if (glove.stir !== (look.stir ?? null)) {
+      glove.stir = look.stir ?? null;
+      glove.needsUpdate = true;
+      if (flat) flat.needsUpdate = true;
+    }
+    glove.extra.seed.value.copy(patternOf(look.weave));
     glove.look.g1.value.set(look.glove);
     glove.look.g2.value.set(look.trim);
     sleeve.look.c1.value.set(look.sleeve);
     sleeve.look.c2.value.set(look.sleeve).multiplyScalar(0.45);
     sleeve.look.c3.value.set(look.trim);
   };
+  hands.cast = glove.extra; // where the light of the knife falls from
   hands.dress(hands.dressed);
   return true;
 }

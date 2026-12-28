@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { glove as GLOVE_MESH, sleeve as SLEEVE_MESH } from './handmesh.js';
 import { DIGITS, WRIST } from './skeleton.js';
+import { KINDS, Sparks, live } from './alive.js';
 import { buildKnife, finish, paints } from './knives.js';
 import { MOVES } from './moves/index.js';
 import { ANGLES, REST, sample } from './moves/rig.js';
@@ -393,13 +394,14 @@ export class Hands {
   }
 
   /** Puts on a knife, its finish and a pair of gloves from the locker. */
-  wear({ model = 'butterfly', glove = GLOVE, trim = TRIM, sleeve = SLEEVE, ...look } = {}) {
+  wear({ model = 'butterfly', glove = GLOVE, trim = TRIM, sleeve = SLEEVE, stir, weave, ...look } = {}) {
     const { paint } = this;
     paint.glove.color.set(glove);
     paint.glove.trim.value.set(trim);
     paint.sleeve.trim.value.set(trim);
     paint.sleeve.color.set(sleeve);
-    this.dressed = { glove, trim, sleeve };
+    this.dressed = { glove, trim, sleeve, stir, weave };
+    this.kind = KINDS[look.alive] ?? null;
     this.dress?.(this.dressed); // the detailed gloves, once they are on
     if (this.knife?.id !== model) {
       this.knife?.group.traverse((o) => o.geometry?.dispose());
@@ -605,7 +607,29 @@ export class Hands {
     if (this.own) this.moveKnife(p);
     // The free hand is never quite still, and spreads as the player falls.
     this.bendLeft();
+    this.shine(dt);
   }
+
+  /** The light a moving skin throws on the glove, and the sparks it sheds while it is shown off. */
+  shine(dt) {
+    const { kind, cast } = this;
+    if (cast) {
+      const { uHeat, uBass } = live;
+      cast.cast.value.set(kind?.cast ?? '#000000').multiplyScalar(kind ? kind.glow * (0.5 + 0.35 * uHeat.value + 0.35 * uBass.value) : 0);
+    }
+    if (!kind && !this.sparks?.points.visible) return;
+    const { group } = this.knife;
+    group.updateWorldMatrix(true, false);
+    if (cast) cast.castAt.value.set(0, 1.5, 0).applyMatrix4(group.matrixWorld);
+    if (this.calm) return;
+    if (!this.sparks) {
+      this.sparks = new Sparks();
+      this.scene.add(this.sparks.points);
+    }
+    const from = kind && this.clip ? (at) => at.set((Math.random() - 0.5) * 1.2, 2 + Math.random() * 8, 0).applyMatrix4(group.matrixWorld) : null;
+    this.sparks.update(dt, from, kind?.cast ?? '#ffffff', (globalThis.innerHeight ?? 800) * Math.min(2, globalThis.devicePixelRatio ?? 1) * 0.55 * this.size);
+  }
+
   /** Bends the fingers of the knife hand to match a pose. */
   bendRight(p, turning) {
     const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);

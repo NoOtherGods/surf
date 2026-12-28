@@ -4,11 +4,12 @@
 
 /** What a case can hold, plainest first. odds are chances in a hundred. */
 export const TIERS = [
-  { id: 'blue', name: 'Rare', odds: 34, colour: '#4b69ff' },
+  { id: 'blue', name: 'Rare', odds: 33, colour: '#4b69ff' },
   { id: 'purple', name: 'Mythical', odds: 25, colour: '#8847ff' },
   { id: 'pink', name: 'Legendary', odds: 18, colour: '#d32ce6' },
   { id: 'red', name: 'Ancient', odds: 13, colour: '#eb4b4b' },
   { id: 'gold', name: 'Gold', odds: 10, colour: '#e8ae1c' },
+  { id: 'unreal', name: 'Unreal', odds: 1, colour: '#b9c4ff' },
 ];
 
 export const MODELS = [
@@ -21,6 +22,7 @@ export const MODELS = [
   { id: 'prism', name: 'Prism' },
 ];
 
+// alive: the skin moves by itself, see alive.js.
 export const FINISHES = [
   { id: 'steel', name: 'Plain steel', tier: 0, blade: ['#c9d3dc'], grip: '#8b93a3', cord: '#6f7a4a' },
   { id: 'mint', name: 'Mint', tier: 0, blade: ['#dff7ee', '#8fe8cb'], grip: '#3fc9a0', cord: '#24584c' },
@@ -28,10 +30,11 @@ export const FINISHES = [
   { id: 'dusk', name: 'Dusk', tier: 1, blade: ['#ffd36a', '#ff5a7d', '#6a3df0'], grip: '#d9c7ff', cord: '#7a3a6a' },
   { id: 'neon', name: 'Live wire', tier: 2, blade: ['#35f2ff', '#ff3caa'], grip: '#1b1548', cord: '#ff3caa', shine: true },
   { id: 'pearl', name: 'Pearl', tier: 2, blade: ['#fdf3ff', '#b8f2ee', '#ffd9ec'], grip: '#fffdf6', cord: '#d9c7e8' },
-  { id: 'lava', name: 'Magma', tier: 3, blade: ['#2a1014', '#ff4a1c', '#ffd24a'], grip: '#3a1518', cord: '#a8321c', shine: true },
-  { id: 'gem', name: 'Emerald', tier: 3, blade: ['#04382a', '#12c07a', '#b9ffd0'], grip: '#0f4a38', cord: '#0c6f52', shine: true },
-  { id: 'gold', name: 'Solid gold', tier: 4, blade: ['#ffe28a', '#f0a91e'], grip: '#f7c33a', cord: '#3a2a1a', shine: true },
-  { id: 'fade', name: 'Full fade', tier: 4, blade: ['#ffd24a', '#ff5a3c', '#e02cc0', '#5a3cff', '#35d2ff'], grip: '#f2dcff', cord: '#e02cc0', shine: true },
+  { id: 'lava', name: 'Magma', tier: 3, blade: ['#2a1014', '#ff4a1c', '#ffd24a'], grip: '#3a1518', cord: '#a8321c', shine: true, alive: 'lava' },
+  { id: 'gem', name: 'Emerald', tier: 3, blade: ['#04382a', '#12c07a', '#b9ffd0'], grip: '#0f4a38', cord: '#0c6f52', shine: true, alive: 'gem' },
+  { id: 'gold', name: 'Solid gold', tier: 4, blade: ['#ffe28a', '#f0a91e'], grip: '#f7c33a', cord: '#3a2a1a', shine: true, alive: 'gold' },
+  { id: 'fade', name: 'Full fade', tier: 4, blade: ['#ffd24a', '#ff5a3c', '#e02cc0', '#5a3cff', '#35d2ff'], grip: '#f2dcff', cord: '#e02cc0', shine: true, alive: 'fade' },
+  { id: 'space', name: 'Deep space', tier: 5, blade: ['#10143a', '#4a2a9a', '#9fb4ff'], grip: '#23264a', cord: '#3a3f8a', shine: true, alive: 'space' },
 ];
 
 const GLOVES = [
@@ -41,10 +44,10 @@ const GLOVES = [
   { id: 'moss', name: 'Moss', tier: 1, glove: '#3b4a2c', trim: '#e6d58a', sleeve: '#6a5a3a' },
   { id: 'city', name: 'After hours', tier: 2, glove: '#1b1548', trim: '#3cf0ff', sleeve: '#ff3caa' },
   { id: 'rose', name: 'Rose', tier: 2, glove: '#f7b8cc', trim: '#ffffff', sleeve: '#c2406e' },
-  { id: 'coal', name: 'Coal', tier: 3, glove: '#2a1a1a', trim: '#ff8a2a', sleeve: '#8a2c34' },
-  { id: 'crimson', name: 'Crimson weave', tier: 3, glove: '#b3121f', trim: '#f4efe8', sleeve: '#2a1420' },
-  { id: 'royal', name: 'Royal', tier: 4, glove: '#5a1230', trim: '#ffd24a', sleeve: '#fff3e2' },
-  { id: 'midas', name: 'Midas', tier: 4, glove: '#e0a21c', trim: '#fff3c0', sleeve: '#3a1230' },
+  { id: 'coal', name: 'Coal', tier: 3, glove: '#2a1a1a', trim: '#ff8a2a', sleeve: '#8a2c34', stir: 'embers' },
+  { id: 'crimson', name: 'Crimson weave', tier: 3, glove: '#b3121f', trim: '#f4efe8', sleeve: '#2a1420', stir: 'thread' },
+  { id: 'royal', name: 'Royal', tier: 4, glove: '#5a1230', trim: '#ffd24a', sleeve: '#fff3e2', stir: 'gleam' },
+  { id: 'midas', name: 'Midas', tier: 4, glove: '#e0a21c', trim: '#fff3c0', sleeve: '#3a1230', stir: 'melt' },
 ];
 
 export const TRAILS = [
@@ -61,6 +64,9 @@ export const ITEMS = [
   ...GLOVES.map((g) => ({ ...g, slot: 'gloves', name: 'Gloves', finish: g.name })),
 ];
 export const itemOf = (id) => ITEMS.find((i) => i.id === id);
+
+/** Whether every one that drops has a pattern of its own. */
+export const patterned = (item) => !!(item.alive || item.stir);
 
 /** What everyone starts with. */
 export const START = ['butterfly/steel', 'plum'];

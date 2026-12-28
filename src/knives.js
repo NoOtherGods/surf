@@ -3,6 +3,7 @@
 // facing the eye. Handles stay within what the hand closes round: about 1.1
 // either side and 0.5 deep.
 import * as THREE from 'three';
+import { KINDS, bladeCode, live, patternOf } from './alive.js';
 
 /** Many shapes as one mesh, so each colour costs one draw call. */
 export function solid(geos, material) {
@@ -15,15 +16,22 @@ export function solid(geos, material) {
 
 /**
  * Brushed metal. There is no room to reflect, so the shader makes one up: a sky,
- * a floor and two soft lights that slide over the steel as it turns.
+ * a floor and two soft lights that slide over the steel as it turns. Set
+ * material.kind to one of the moving skins, and needsUpdate, and it wears that.
  */
 export function metal(color, { brush = 0, flat = false } = {}) {
   const material = new THREE.MeshLambertMaterial({ color, vertexColors: flat });
   material.polish = { value: 1 };
+  material.accent = { value: new THREE.Color(0) }; // light of its own, faint
+  material.seed = { value: patternOf(0) };
+  material.kind = null;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.polish = material.polish;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float polish;\nvarying vec3 vRest;').replace(
+    const code = material.kind && bladeCode(material.kind);
+    Object.assign(shader.uniforms, { polish: material.polish, accent: material.accent }, code && { ...live, uSeed: material.seed });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRest;${code ? 'attribute float keen;varying float vKeen;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position;${code ? 'vKeen = keen;' : ''}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform float polish;\nuniform vec3 accent;\nvarying vec3 vRest;${code ? code.common : ''}`).replace(
       '#include <opaque_fragment>',
       `
       float grain = vRest.y * 46.0;
@@ -31,16 +39,20 @@ export function metal(color, { brush = 0, flat = false } = {}) {
       float scratch = (sin(grain + sin(vRest.x * 2.0)) + sin(grain * 2.7 + 1.3)) * 0.5 * fine * ${brush.toFixed(2)};
       // Real steel is never quite flat, so the light runs along it.
       vec3 n = normalize(normal + vec3(vRest.x * 0.12, scratch * 0.06 + (vRest.y - 4.0) * 0.035, 0.0));
+      vec3 body = diffuseColor.rgb, lit = vec3(0.0);
+      float shine = polish;
+      ${code ? code.shape : ''}
       vec3 r = reflect(-normalize(vViewPosition), n);
       float room = mix(0.2, 0.62, smoothstep(-0.7, 0.5, r.y));
       room += 0.75 * smoothstep(0.2, 0.0, abs(r.x * 0.8 + r.y * 0.5 - 0.42)) + 0.5 * smoothstep(0.12, 0.0, abs(r.x * 0.9 - r.y * 0.3 + 0.55));
       vec3 warm = mix(vec3(0.86, 0.8, 1.05), vec3(1.12, 1.0, 0.86), smoothstep(-0.4, 0.8, r.y));
       float rim = pow(1.0 - saturate(dot(n, normalize(vViewPosition))), 4.0);
-      outgoingLight = diffuseColor.rgb * (warm * (room * 1.25 + scratch * 0.05) * polish + 0.12) + rim * 0.22;
+      ${code ? code.paint : ''}
+      outgoingLight = body * (warm * (room * 1.25 + scratch * 0.05) * shine + 0.12) + lit + rim * (0.22 + accent * 1.5) + accent * (0.35 + 0.65 * body);
       #include <opaque_fragment>`,
     );
   };
-  material.customProgramCacheKey = () => `metal${brush}${flat}`;
+  material.customProgramCacheKey = () => `metal${brush}${flat}${material.kind}`;
   return material;
 }
 
@@ -350,11 +362,19 @@ export function buildKnife(id, p) {
 }
 
 /** Colours a knife. A blade fades through its colours from base to point. */
-export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3', shine = false, cord = '#6f7a4a' } = {}) {
+export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3', shine = false, cord = '#6f7a4a', alive = null, seed = 0 } = {}) {
   p.grip.color.set(grip);
   p.cord.color.set(cord);
   p.glow.color.set(colours.at(-1)).lerp(new THREE.Color('#ffffff'), 0.25);
   p.steel.polish.value = shine ? 1.35 : 1;
+  if (p.steel.kind !== alive) {
+    p.steel.kind = alive;
+    p.steel.needsUpdate = true;
+  }
+  p.steel.seed.value.copy(patternOf(seed));
+  // The fittings pick up a little of its light.
+  p.grip.accent.value.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.1 * KINDS[alive].glow : 0);
+  p.cord.emissive.set(alive ? KINDS[alive].cast : '#000000').multiplyScalar(alive ? 0.16 * KINDS[alive].glow : 0);
   const stops = colours.map((c) => new THREE.Color(c));
   const c = new THREE.Color();
   for (const { geometry } of knife.edges) {
@@ -371,5 +391,14 @@ export function finish(knife, p, { blade: colours = ['#c9d3dc'], grip = '#8b93a3
       out.push(c.r, c.g, c.b);
     }
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
+    if (alive) geometry.setAttribute('keen', new THREE.Float32BufferAttribute(Float32Array.from({ length: at.count }, (_, i) => keen(knife, Math.floor(i / strip), i % 6)), 1));
   }
 }
+
+// Of the strips blade() makes, the fourth to sixth lie along the edge. Each has
+// six corners a row, of which the second, fifth and sixth are on its far line.
+const keen = (knife, strip, corner) => {
+  if (knife.floats) return 0.5; // shards are edges all over
+  const far = corner === 1 || corner > 3;
+  return strip === 4 || (strip === 3 && far) || (strip === 5 && !far) ? 1 : 0;
+};

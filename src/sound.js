@@ -160,12 +160,12 @@ export class Sound {
     if (this.ready) this.note(this.out, 'square', 84, this.ctx.currentTime, 0.03, 0.05, 3000, 0.001);
   }
 
-  /** What was in the case: more notes for a better tier, 0 to 4. */
+  /** What was in the case: more notes for a better tier, 0 to 5. */
   prize(tier) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
-    [0, 7, 12, 16, 19, 24, 28, 31].slice(0, 2 + Math.round(tier * 1.5)).forEach((n, i) => this.note(this.out, 'triangle', 60 + n, t + i * 0.07, 0.9, 0.2, 7000, 0.004));
-    if (tier === 4) this.hiss(this.out, t, 6000, 0.12, 0.9);
+    [0, 7, 12, 16, 19, 24, 28, 31, 36, 40].slice(0, 2 + Math.round(tier * 1.5)).forEach((n, i) => this.note(this.out, 'triangle', 60 + n, t + i * 0.07, 0.9, 0.2, 7000, 0.004));
+    if (tier >= 4) this.hiss(this.out, t, 6000, 0.12, 0.9);
   }
 
   finish(gold) {
