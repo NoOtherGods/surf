@@ -3,7 +3,7 @@ import { LEVELS, WORLDS, buildLevel, levelOf } from './levels.js';
 import { PLACES, PRACTICE, SHORT, SUITS, placeOf, sceneOf } from './suits.js';
 import { TIERS as TIER } from './maps.js';
 import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, rules, starsBefore, starsOf } from './campaign.js';
-import { earnedBefore, itemOf, newTrails, openCase, trailOf } from './unlocks.js';
+import { earnedBefore, newTrails, nextTrail, openCase, trailOf } from './unlocks.js';
 import { spin } from './case.js';
 import { buildUtopia } from './utopia.js';
 import { unpackMap } from './bsp.js';

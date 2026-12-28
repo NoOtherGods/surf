@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK, airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
@@ -1185,5 +1185,19 @@ test('a slow network, no network, a hidden tab and a new choice never silence th
     assert.equal(music.now, null);
   } finally {
     s.done();
+  }
+});
+
+// A name used without its import only fails when that line runs, which may be at the finish line.
+test('nothing is called that a file has not imported or made', () => {
+  const dir = new URL('../src/', import.meta.url);
+  const files = readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js'));
+  const code = new Map(files.map((f) => [f, readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\/|(?<![:'"])\/\/.*$/gm, '')]));
+  const exported = new Set([...code.values()].flatMap((c) => [...c.matchAll(/export (?:async )?(?:const|let|class|function\*?) (\w+)/g)].map((m) => m[1])));
+  for (const [file, text] of code) {
+    if (text.includes('vec3')) continue; // shader code has names of its own
+    const called = new Set([...text.matchAll(/(?<![.\w$'"-])(\w+)\(/g)].map((m) => m[1]).filter((n) => exported.has(n)));
+    // Anything imported or made is also written somewhere without being called.
+    for (const name of called) assert.match(text, new RegExp(`(?<![.\\w])${name}\\b(?!\\()|function\\*? ${name}\\(|^ +(?:async )?${name}\\(.*\\) \\{$`, 'm'), `${file} calls ${name}`);
   }
 });
