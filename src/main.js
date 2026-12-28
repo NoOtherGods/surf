@@ -317,7 +317,7 @@ let news = crashed ? 'The last level was too much for this phone, so graphics ar
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: a Demo tab, with a Prism that has no speed limit. And there is now a Prism in every tier.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: a Demo tab, with a Prism that has no speed limit. Prism Mirror is new too, and Prism II is now tier 4.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 

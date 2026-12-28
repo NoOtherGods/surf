@@ -26,7 +26,7 @@ test('every world has a map, or short levels and marathons', () => {
     const all = levelsOf(p);
     assert.ok(p.campaign || p.demo || (p.tier >= 1 && p.tier <= 5), p.key);
     if (MAPS[p.key]) {
-      assert.deepEqual(all.map((l) => [l.id, l.tier]), [[`${p.key}-map`, p.tier]]);
+      assert.deepEqual(all.map((l) => [l.id, l.tier]), [[`${p.key}-map`, p.demo ? MAPS[p.key].tier : p.tier]]);
       continue;
     }
     assert.equal(all.filter((l) => !l.marathon).length, 14, p.key);
@@ -36,7 +36,7 @@ test('every world has a map, or short levels and marathons', () => {
 
 test('maps are as long and as hard as their tier says', () => {
   const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
-  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [9, 9, 4, 3, 3]);
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [8, 9, 4, 3, 2]);
   for (const l of one) assert.ok(l.par > 85 && l.par < 180 && l.ease < 2 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
   for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
   for (const l of four) assert.ok(l.par > 220 && l.ease > 3.2 && l.acts.length === 14 && l.marks.length === 14, l.id);
@@ -52,7 +52,7 @@ test('maps are as long and as hard as their tier says', () => {
 
 test('maps of stages say what to do in each, and new maps have no long curves', () => {
   const staged = BIG.filter((l) => l.stages);
-  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [3, 4]);
+  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [2, 4]);
   for (const l of staged) {
     const map = buildLevel(l.id);
     assert.ok(l.acts.length >= 10 && l.acts.length <= 20 && l.acts.every((a) => a.say), l.id);
@@ -223,7 +223,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 23 + 14 + 31 + 36);
+  assert.equal(ALL.length, 7 + 21 + 14 + 31 + 36);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');
@@ -231,9 +231,9 @@ test('new levels have medals, goals, stars and a leaderboard each', () => {
     results[l.id] = addRun(l.id, undefined, { time: l.par, falls: 0, top: l.top });
     assert.ok(boards[boardOf(l.id)] > 5 && boards[boardOf(l.id)] < l.par, l.id);
   }
-  assert.equal(starsOf(results), SUIT_LEVELS.length * 5);
+  assert.equal(starsOf(results), SUIT_LEVELS.filter((l) => !l.demo).length * 5);
   assert.equal(ALL_STARS, ALL.length * 5);
-  assert.equal(Object.keys(boards).length, ALL.length + 2);
+  assert.equal(Object.keys(boards).length, ALL.length + SUIT_LEVELS.filter((l) => l.demo).length + 2);
 });
 
 test('every world has a look', () => {

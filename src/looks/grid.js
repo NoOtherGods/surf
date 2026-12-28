@@ -336,6 +336,7 @@ export const prism = {
 // --- Prism Unlimited: the same, for speeds without a limit --------------------------------------------
 export const prismx = {
   ...prism, name: 'Prism Unlimited', about: 'Prism, stretched out for speed',
+  dens: 0.000018, // the next ramp is further off
   build(kit) {
     const { way, group, map } = kit;
     const hue = hueAlong(kit, ROOMS);

@@ -106,7 +106,8 @@ one thing each that only they have. The classic levels, the tutorial and Sunset 
 the worlds as well.
 
 Seven are made of lines (`src/looks/grid.js`): Blueprint, Afterglow and the Prism suite, which has
-a map in every tier: Zero, Prism, Mirror, II and Black. Their idea, one
+its own suit. Maps marked `demo` sit in the Demo tab and count for nothing; a map marked `free` has no
+speed limit (elsewhere it is 3500 on each axis, as in the Source engine). Their idea, one
 thought and one colour at a time in the dark, comes from surf_kitsune; the maps are our own.
 Nearly all of their scenery is one draw of boxes, so they are the lightest worlds on a phone.
 
