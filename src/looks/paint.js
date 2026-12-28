@@ -56,9 +56,9 @@ export function strokes() {
 }
 
 export const BRUSH = `uniform sampler2D tB;
-vec3 brushAt(vec3 w,vec3 n,float s){vec3 m=pow(abs(n),vec3(4.));m/=m.x+m.y+m.z;return texture2D(tB,w.zy/s).rgb*m.x+texture2D(tB,w.xz/s).rgb*m.y+texture2D(tB,w.xy/s).rgb*m.z;}
-vec3 laid(vec3 c,vec3 b,float k){ // warm paint in the light strokes, cool in the dark ones
-  float l=(b.r-.5)*2.,h=(b.g-.5)*2.;c*=1.+l*k;c=mix(c,c*vec3(1.16,1.,.80),clamp(h*k*1.6,0.,1.));return mix(c,c*vec3(.80,.94,1.24),clamp(-h*k*1.6,0.,1.));}`;
+vec3 brushAt(vec3 w,vec3 n,float s){vec3 m=pow(abs(n),vec3(4.));m/=m.x+m.y+m.z;vec3 c=vec3(0.);
+  // What weighs too little to see is not looked up.
+  if(m.x>.01)c+=texture2D(tB,w.zy/s).rgb*m.x;if(m.y>.01)c+=texture2D(tB,w.xz/s).rgb*m.y;if(m.z>.01)c+=texture2D(tB,w.xy/s).rgb*m.z;return c;}`;
 
 /** Paint over a colour per vertex. tint.a as in kit.js: above 0.9 it shines; 0.2 is masonry. */
 export function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, head = '', more = '', ...rest } = {}) {

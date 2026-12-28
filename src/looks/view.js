@@ -16,7 +16,7 @@ import { gloveUp } from './hand.js';
 export const QUALITY = {
   // error: by how many pixels something far away may be off. hand: how fine its
   // shape is, in centimetres, with a painted glove. Max works out every pixel.
-  smooth: { ratio: 1.25, shadow: 0, error: 2.2, hand: 0.22 },
+  smooth: { ratio: 1.25, shadow: 0, error: 3, hand: 0.22 },
   balanced: { ratio: 2, shadow: 1536, error: 1.8, hand: 0.12 },
   max: { ratio: 3, shadow: 3072, error: 1 },
 };

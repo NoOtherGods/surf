@@ -165,8 +165,8 @@ if (id === 'board') {
     let real = 'recording gone';
     if (row.body) {
       const run = open(row.body);
-      const { map, replay } = await version(row.build, run.info.map);
       let top = 0;
+      const { map, replay } = await version(row.build, run.info.map);
       const game = replay(map, run, (g) => (top = Math.max(top, g.speed)));
       real = game.state === 'finished' && Math.abs(row.kind === 'time' ? game.time - row.value : top - row.value) < (row.kind === 'time' ? 0.05 : 25) ? 'replays' : `DOES NOT REPLAY (${game.state}, ${num(game.time, 2)} s, top ${num(top)})`;
     }
@@ -187,7 +187,12 @@ if (id === 'board') {
   const all = [];
   for (const row of rows) {
     const run = open(row.body);
-    const a = analyse(run, await version(row.build, run.info.map));
+    const game = await version(row.build, run.info.map).catch(() => null);
+    if (!game) {
+      console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${(row.name ?? '-').padEnd(16)} ${run.info.map}, which this build does not have`);
+      continue;
+    }
+    const a = analyse(run, game);
     all.push({ run, a, build: `${row.build} ${run.info.map ?? 'sunset'}` });
     console.log(`${row.id}  ${row.created.slice(0, 16)}  ${row.build}  ${(row.name ?? '-').padEnd(16)} ${run.info.map ?? 'sunset'}  ${run.info.mode}  ${run.outcome.padEnd(8)} ${num(run.ticks / 100, 2).padStart(6)} s  ramp ${a.ramps.filter(Boolean).length}  falls ${a.falls.length}  top ${num(a.top)}  frame ${run.frames.median}/${run.frames.p95} ms${a.drift > 1 ? `  drift ${num(a.drift, 1)} (played on other physics or browser)` : ''}`);
   }

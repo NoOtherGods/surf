@@ -757,7 +757,7 @@ test('blocks bounce a rider on by themselves, without costing speed', () => {
   assert.ok(least > 1799, `down to ${least}`);
 });
 
-test('only the ground ends a fall, in halls, at sea and on the first courses', () => {
+test('only the ground ends a fall, in the classics and on the first courses', () => {
   for (const id of ['w1-1', 'w3-1', 'w4-1', 'w2-1', 'w2-9', 'sunset', 'tutorial']) {
     const map = buildLevel(id) ?? buildMap(id);
     for (const at of [0.3, 0.6]) {
@@ -778,9 +778,8 @@ test('only the ground ends a fall, in halls, at sea and on the first courses', (
       }
       assert.equal(falls, 1, id);
       const next = before.pos[1] + before.vel[1] * TICK * 2;
-      // Give or take the slope of the floor. Falls used to end 330 above it.
-      const floor = map.sea ?? map.nearest(before.pos).p[1] - 1250;
-      assert.ok(next < floor + 200, `${id} ${next | 0} over ${floor | 0}`);
+      // Falls used to end 920 below the ramps.
+      assert.ok(next < (map.ramps ? map.sea + 200 : map.nearest(before.pos).p[1] - 2500), `${id} at ${next | 0}`);
     }
   }
 });
