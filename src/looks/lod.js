@@ -3,8 +3,9 @@
 // changes. Each step lets corners move by up to so many units, and a step is
 // used only where that is about a pixel or two on the screen.
 import * as THREE from 'three';
+import { mergeGeometries } from './merge.js';
 
-export const STEPS = [10, 22, 48, 100, 210]; // units
+export const STEPS = [10, 22, 48, 100, 210, 440, 900]; // units
 const known = new WeakMap();
 
 /** Triangles of a geometry with everything inside a cube of `cell` pulled together. */
@@ -92,6 +93,29 @@ export function stepsOf(geo, scale) {
 /** Which part of a mesh's triangles to draw at which step. */
 export const setRanges = (mesh, ranges) => (mesh.userData.ranges = ranges);
 
+/** One geometry that is `near` up close and `far` from the given step on, for shapes that can be made with less. */
+export function twoWays(near, far, step) {
+  const geo = mergeGeometries([near, far].map((g) => {
+    const out = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'uv']) if (g.attributes[name]) out.setAttribute(name, g.attributes[name]);
+    const n = g.attributes.position.count;
+    out.setIndex(g.index ?? [...Array(n).keys()]);
+    return out;
+  }));
+  const [a, b] = [near, far].map((g) => g.index?.count ?? g.attributes.position.count);
+  return { geo, ranges: Array.from({ length: STEPS.length + 1 }, (_, k) => (k < step ? [0, a] : [a, b])) };
+}
+
+/** The same buffers, with a part to draw of its own. */
+export function own(geo) {
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(geo.attributes)) out.setAttribute(name, a);
+  out.setIndex(geo.index);
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  out.boundingSphere = geo.boundingSphere;
+  return out;
+}
+
 /** Gives groups of copies their steps, splitting those that go all along the course. */
 export function lighten(world) {
   const found = [];
@@ -144,10 +168,14 @@ export function steppedIn(world) {
 }
 
 const at = new THREE.Vector3();
-/** Picks every step for this frame. reach: how many units away one unit of change may be shown. */
-export function pickSteps(list, eye, reach) {
+/**
+ * Picks every step for this frame. reach: how many units away one unit of change may be shown.
+ * dens: how thick the air is. What the mist has half hidden may be simpler still.
+ */
+export function pickSteps(list, eye, reach, dens = 0) {
   for (const l of list) {
-    const d = Math.max(0, at.copy(l.ball.center).applyMatrix4(l.mesh.matrixWorld).distanceTo(eye) - l.ball.radius);
+    let d = Math.max(0, at.copy(l.ball.center).applyMatrix4(l.mesh.matrixWorld).distanceTo(eye) - l.ball.radius);
+    d /= Math.max(0.2, Math.exp(-((d * dens) ** 1.25))); // as inAir in kit.js
     let k = 0;
     while (k < STEPS.length && STEPS[k] * reach * (k < l.step ? 0.92 : 1) < d) k++;
     if (k === l.step) continue;

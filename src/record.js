@@ -56,6 +56,18 @@ export class Recorder {
     const long = r.turns.length > 60000;
     const frames = [...r.frames].sort((a, b) => a - b);
     const at = (q) => Math.round((frames[Math.floor((frames.length - 1) * q)] ?? 0) * 10) / 10;
+    // Where in the run it was slow: the typical frame of every five seconds, and the longest single ones.
+    const [each, late] = [[], []];
+    let [t, part] = [0, []];
+    r.frames.forEach((ms, i) => {
+      t += ms;
+      part.push(ms);
+      if (ms > 45) late.push([Math.round(t / 100) / 10, Math.round(ms)]);
+      if (t < (each.length + 1) * 5000 && i < r.frames.length - 1) return;
+      each.push(Math.round(part.sort((a, b) => a - b)[part.length >> 1]));
+      part = [];
+    });
+    late.sort((a, b) => b[1] - a[1]).splice(40);
     return {
       v: 1, id: r.id, outcome, ticks: r.turns.length, info: r.info, yaw: r.yaw,
       turns: toBase64(new Float32Array(r.turns)),
@@ -63,7 +75,7 @@ export class Recorder {
       // Of a long run, whole units do: it has to fit in one row of the database.
       states: toBase64(new Float32Array(long ? r.states.map((x, i) => (i % 7 === 6 ? Math.round(x * 64) / 64 : Math.round(x / 4) * 4)) : r.states)),
       thumb: long ? [] : r.thumb, events: r.events,
-      frames: { count: frames.length, median: at(0.5), p95: at(0.95), worst: at(1) },
+      frames: { count: frames.length, median: at(0.5), p95: at(0.95), worst: at(1), each: each.slice(0, 400), late },
     };
   }
 

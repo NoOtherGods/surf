@@ -1056,6 +1056,7 @@ async function open(id, place, begin = null) {
   prefs.course = id;
   save('prefs', prefs);
   wear();
+  view.handOver?.();
   map = next;
   map.acts = levelOf(id)?.acts;
   game.setMap(map, begin);
@@ -1355,7 +1356,8 @@ function put(id, value) {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const real = Math.max(0, now - last);
+  const dt = Math.min(0.1, real / 1000);
   last = now;
   if (hold) return;
 
@@ -1368,7 +1370,7 @@ function frame(now) {
       // is as smooth at 60 fps as at 120.
       // Rounded to what the recording stores, so replays match exactly.
       const dyaw = Math.fround(input.takeTurn() / ticks);
-      if (game.state === 'running') recorder.frame(dt * 1000);
+      if (game.state === 'running') recorder.frame(real);
       for (let i = 0; i < ticks; i++) {
         previous = game.pos;
         game.teleported = false;

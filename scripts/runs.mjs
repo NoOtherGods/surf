@@ -41,6 +41,8 @@ async function version(build, course = 'sunset') {
     utopia ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', ['utopia'])).map((r) => r.part).join('');
     map = buildUtopia(await unpackMap(utopia));
   } else if (existsSync(new URL('src/levels.js', base)) && !['sunset', 'tutorial'].includes(course)) {
+    // The worlds' maps join the levels in a file of their own.
+    if (existsSync(new URL('src/suits.js', base))) await import(new URL('src/suits.js', base));
     map = (await import(new URL('src/levels.js', base))).buildLevel(course);
   } else if (course === 'arcadia') {
     map = (await import(new URL('src/arcadia.js', base))).buildArcadia();
@@ -137,6 +139,7 @@ async function detail(row, run) {
   console.log(`${row.id}  ${row.created}  build ${row.build}`);
   console.log(`${run.info.map ?? 'sunset'}, ${run.outcome} after ${run.ticks / 100} s, ${info.mode}, turn speed ${info.sens}, flick ${info.flick}, screen ${info.screen.join(' x ')}`);
   console.log(`frames: median ${run.frames.median} ms, p95 ${run.frames.p95} ms, worst ${run.frames.worst} ms`);
+  if (run.frames.each) console.log(`  every 5 s: ${run.frames.each.join(' ')}\n  longest: ${run.frames.late.map(([t, ms]) => `${ms} ms at ${t} s`).join(', ') || 'none'}`);
   console.log(`top speed ${num(a.top)}, manual resets ${a.resets}, replay drift ${num(a.drift, 3)} units\n`);
   console.log('ramp  reached  speed in  landed at  avg height off line  speed out  release up  left at  falls');
   a.ramps.forEach((r, i) => {

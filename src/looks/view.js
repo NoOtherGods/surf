@@ -16,7 +16,7 @@ import { gloveUp } from './hand.js';
 export const QUALITY = {
   // error: by how many pixels something far away may be off. hand: how fine its
   // shape is, in centimetres, with a painted glove. Max works out every pixel.
-  smooth: { ratio: 1.25, shadow: 0, error: 3, hand: 0.22 },
+  smooth: { ratio: 1.25, shadow: 0, error: 5, hand: 0.22 },
   balanced: { ratio: 2, shadow: 1536, error: 1.8, hand: 0.12 },
   max: { ratio: 3, shadow: 3072, error: 1 },
 };
@@ -192,6 +192,41 @@ export class View {
     await Promise.race([made, new Promise((done) => setTimeout(done, 5000))]);
   }
 
+  /**
+   * Gives the phone every shape of the world now. Otherwise each one is sent the
+   * first time it comes into view, in the middle of a run, and the frame waits for it.
+   */
+  handOver() {
+    const { renderer: r } = this;
+    const all = [];
+    this.world.traverse((o) => {
+      if (!o.isMesh || !o.geometry.attributes.position) return;
+      const { start, count } = o.geometry.drawRange;
+      all.push([o, o.frustumCulled, o.layers.mask, start, count]);
+    });
+    for (const [o] of all) {
+      o.frustumCulled = false;
+      o.layers.mask = 1;
+      o.geometry.setDrawRange(0, 3); // a triangle of each is enough
+    }
+    const shadows = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false;
+    r.setScissorTest(true);
+    r.setScissor(0, 0, 1, 1);
+    r.render(this.scene, this.camera);
+    const { hand } = QUALITY[this.quality];
+    this.hands.ready?.(r, !!hand, hand);
+    r.render(this.hands.scene, this.hands.camera);
+    r.setScissorTest(false);
+    r.shadowMap.autoUpdate = shadows;
+    // Backwards, because some of them share a shape.
+    for (const [o, culled, mask, start, count] of all.reverse()) {
+      o.frustumCulled = culled;
+      o.layers.mask = mask;
+      o.geometry.setDrawRange(start, count);
+    }
+  }
+
   /** The ledge at the start and the gate at the finish. */
   addEnds(world, kit) {
     const start = this.way.at(0);
@@ -323,7 +358,7 @@ export class View {
     } else this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunAt, 1000);
 
     // How far off one unit of change is as big as that many pixels.
-    pickSteps(this.stepped, camera.position, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error));
+    pickSteps(this.stepped, camera.position, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), this.quality === 'smooth' ? air.uDens.value : 0);
     this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
     // The hands go first, into the nearest slice of the depth buffer, so that
     // no work goes into the scenery behind them.
@@ -357,13 +392,13 @@ export class View {
         this.stale = true;
       }
       this.before = null;
-    } else if (typical > 0.0195 && this.ratio > 1 && !this.capped && this.quality !== 'max') {
+    } else if (typical > 0.0195 && !held && this.ratio > 1 && !this.capped && this.quality !== 'max') {
       this.before = { typical, ratio: this.ratio };
       this.ratio = Math.max(1, this.ratio * 0.8);
       this.stale = true;
     } else if (riding) {
       // Half-seconds of riding below 50 frames a second, less the good ones.
-      this.slow = Math.max(0, this.slow + (typical > 0.0195 && !(held && this.capped) ? 1 : -1));
+      this.slow = Math.max(0, this.slow + (typical > 0.0195 && !held ? 1 : -1));
     }
   }
 

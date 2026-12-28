@@ -1,6 +1,7 @@
 // The painterly suit. One tile of real brush strokes, made at the start, is laid
 // over everything: it breaks up colour, bends the light and frays the clouds.
 import * as THREE from 'three';
+import { own, setRanges, twoWays } from './lod.js';
 import { AIR, Soup, air, clamp, dice, dress, fbm, mix, paintedRamps, rgb, smooth, v } from './kit.js';
 import { birds, fall, parade, shapes } from './worlds.js';
 import { gallery } from './life.js';
@@ -211,7 +212,7 @@ const trunk = (k) => {
 
 let forms;
 export const F = () => (forms ??= {
-  ...shapes(), isle: [0, 1, 2, 3].map(isle), leaf: [0, 1, 2].map((k) => lump(k, 2, 0.6)), cloud: [4, 5, 6].map((k) => lump(k, 4, 0.75)), trunk: [0, 2, 4].map(trunk),
+  ...shapes(), isle: [0, 1, 2, 3].map(isle), leaf: [0, 1, 2].map((k) => lump(k, 2, 0.6)), cloud: [4, 5, 6].map((k) => lump(k, 4, 0.75)), puff: [4, 5, 6].map((k) => twoWays(lump(k, 4, 0.75), lump(k, 2, 0.75), 3)), trunk: [0, 2, 4].map(trunk),
   stem: new THREE.CylinderGeometry(0.6, 1, 1, 8, 1, true).translate(0, 0.5, 0), cone: new THREE.ConeGeometry(1, 1, 20).translate(0, 0.5, 0), ball: new THREE.SphereGeometry(1, 10, 7), cap: new THREE.SphereGeometry(1, 16, 5, 0, TAU, 0, Math.PI / 2), disc: new THREE.CylinderGeometry(1, 1, 1, 12, 1).translate(0, 0.5, 0),
   balloon: new THREE.LatheGeometry([[0.001, -1.25], [0.22, -1.22], [0.42, -0.95], [0.82, -0.45], [1, 0.05], [0.92, 0.5], [0.62, 0.84], [0.001, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 32),
 });
@@ -238,7 +239,9 @@ function banks(way, material, { every = 420, near = 3400, far = 17000, low = -24
     cells.set(id, [...(cells.get(id) ?? []), q]);
   }
   for (const [i, cell] of [...cells.values()].entries()) {
-    const m = new THREE.InstancedMesh(F().cloud[i % 3], material, cell.length);
+    const { geo, ranges } = F().puff[i % 3];
+    const m = new THREE.InstancedMesh(own(geo), material, cell.length);
+    setRanges(m, ranges);
     cell.forEach(([p, g, turn], k) => m.setMatrixAt(k, new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), turn), v(g * 1.25, g * flat, g))));
     m.computeBoundingSphere();
     out.add(m);
