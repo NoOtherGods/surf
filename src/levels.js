@@ -9,6 +9,7 @@
 //   (360 spiral down to the left    )360 to the right
 // Letters in front change where a ramp is, and numbers behind turn the flight to it:
 //   l set off to the left   r to the right   h higher up   f further away
+//   g a crosswind blows on the way  u hot air rises there: a long, floating flight
 //   m with a block that moves       N>20 the flight before this ridge bends 20
 //   degrees to the right            H4>60 the blocks themselves bend round
 //   N*2 twice as long, a curve twice as wide, or a drop twice as deep
@@ -91,7 +92,7 @@ const rad = (d) => (d * Math.PI) / 180;
 const TUNE = { drop: 0, v: [], flip: 0 };
 const KEEP = 0.35; // share of each drop that riders turn into speed, for the guess
 
-const MOVE = /^([lrhfm]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
+const MOVE = /^([lrhfmgu]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
 
 const HOP = (2 * HOP_SPEED) / 800; // seconds from one bounce to the next at the same height
 // Where the blocks of a section are, from side to side.
@@ -147,9 +148,11 @@ function read({ recipe, hard: range, hards }, tune) {
       const last = pieces.at(-1);
       // Crossing from one side to the other takes a longer flight.
       const cross = Math.sqrt(Math.abs(off - (last.exit ?? last.off ?? 0)) / (v * mix(0.4, 0.75, hard)));
-      const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1), cross);
+      // Rising air carries more than half of a rider's weight.
+      const lift = before.includes('u') ? 480 : 0;
+      const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1) * (lift ? 1.55 : 1), cross);
       const len = Math.round(Math.max(520, v * time));
-      const arc = len * Math.tan(rad(4)) + 400 * (len / v) ** 2;
+      const arc = len * Math.tan(rad(4)) + (400 - lift / 2) * (len / v) ** 2;
       const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? 260 * size : mix(200, 90, hard);
       // Off the last block riders are still bouncing up.
       const bounce = last.type === 'hops' ? HOP_SPEED * (len / v) - len * Math.tan(rad(4)) : 0;
@@ -158,6 +161,8 @@ function read({ recipe, hard: range, hards }, tune) {
       const low = kind === 'H' ? 350 * (len / v) ** 2 + len * 0.12 : 0;
       const gap = { type: 'gap', len, drop: Math.round(Math.max(40, arc + bounce + low + spare + tune.drop)), move: i };
       if (bend && kind !== 'H') gap.turn = Number(by) * (bend === '<' ? 1 : -1);
+      const gust = before.includes('g') ? Math.round(mix(240, 640, hard)) * (i % 2 ? 1 : -1) : 0;
+      if (gust || lift) gap.wind = { side: gust, up: lift };
       pieces.push(gap);
     }
     if (kind === 'H') {

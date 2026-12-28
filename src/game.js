@@ -57,6 +57,7 @@ export class Game {
     this.track = [];
     this.top = (from && begin.top) || 0; // best speed so far
     this.flight = 0; // ticks since touching anything
+    this.wind = null; // the wind the player is flying through
     this.moving = false;
     this.hopping = false; // bouncing over blocks, until the next ramp
     this.saves = []; // recent good moments, on maps without fixed respawns
@@ -266,6 +267,9 @@ export class Game {
   move() {
     const mover = this.state === 'running' ? this.map.moverAt?.(this.pos) : null;
     this.moving = !!mover;
+    // Only someone in the air is carried off.
+    this.wind = (this.state === 'running' && this.flight > 0 && this.map.windAt?.(this.pos)) || null;
+    if (this.wind) this.vel = add(this.vel, this.wind, TICK);
     if (!mover) return airTick(this.map.brushes, this, this.yaw, this.key);
     const from = mover.shift(this.ticks - 1);
     const to = mover.shift(this.ticks);

@@ -8,12 +8,14 @@ const FALLING = 350; // u/s of fall before the landing gets its full glance
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /** Where the player lands if they fly straight, when, and the
- * share of speed the impact takes. Null if never. */
-export function predictLanding(brushes, pos, vel) {
+ * share of speed the impact takes. Null if never. windAt: how the air pushes at a place. */
+export function predictLanding(brushes, pos, vel, windAt = null) {
   let p = pos;
   let v = vel;
   const dt = 0.08;
   for (let i = 0; i < 20; i++) {
+    const wind = windAt?.(p);
+    if (wind) v = add(v, wind, dt / 2);
     const next = [p[0] + v[0] * dt, p[1] + v[1] * dt - (GRAVITY * dt * dt) / 2, p[2] + v[2] * dt];
     const hit = trace(brushes, p, next);
     if (hit.startSolid) return null;
@@ -25,6 +27,7 @@ export function predictLanding(brushes, pos, vel) {
     }
     p = next;
     v = [v[0], v[1] - GRAVITY * dt, v[2]];
+    if (wind) v = add(v, wind, dt / 2);
   }
   return null;
 }

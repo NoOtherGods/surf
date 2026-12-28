@@ -129,6 +129,98 @@ export const MAPS = {
       ['Throne of tides', [0.68, 0.78], 'D*2 )360 ] [ M lW N rW H6 >110 N*1.3 N'],
     ],
   },
+  // Tier 4 brings the air into it. Red canyons at sunset: long drops, and hot air
+  // that carries flights far longer than they look.
+  emb: {
+    tier: 4, tries: [4, 16], about: 'Long drops, hot rising air and a canyon that never runs straight',
+    acts: [
+      ['Kindling', [0.5, 0.58], 'P D N <80 rN V D N'],
+      ['Rising heat', [0.55, 0.64], 'N uN V uN lN uV N'],
+      ['Switchbacks', [0.58, 0.66], '<90 >90 <70 >110 V <60 >60 N'],
+      ['The mesa', [0.6, 0.68], 'D [ ] uN lW D rN N'],
+      ['Coal seam', [0.62, 0.7], 'V H6 lW N mH5 rW V N'],
+      ['Hawk road', [0.64, 0.72], 'N uN<20 uN>20 lN uW <90 uN N'],
+      ['Rockfall', [0.66, 0.74], 'D S hS lS D rS hS M N'],
+      ['The narrows', [0.68, 0.76], '[ ] [ V lW rW ] [ N'],
+      ['Burning bridge', [0.7, 0.78], 'B uH6 N M uV lM rN N'],
+      ['Split moon', [0.7, 0.8], 'T lF uT <120 rF D N>25 N'],
+      ['Dust devil', [0.72, 0.8], '(360 uN )360 lW uN N'],
+      ['Firebreak', [0.74, 0.82], 'D N<25 uN>25 W hS uS mH6 <90 N'],
+      ['Hundred degrees', [0.76, 0.84], 'B D uM lW rW >150 uV H7<50 N'],
+      ['Burn out', [0.78, 0.86], 'D*2.5 uN lW [ uN ] M D uH6 rW <120 N*1.3 N'],
+    ],
+  },
+  // Open plains under a turning sky. The wind blows across the flights, one way
+  // and then the other, and harder as the storm comes closer.
+  sto: {
+    tier: 4, tries: [4, 16], about: 'Crosswinds that change sides, all the way into the eye of the storm',
+    acts: [
+      ['Wind chime', [0.5, 0.58], 'P N gN V gN rN N'],
+      ['Gust front', [0.55, 0.64], 'N gN gN gV lN gN N'],
+      ['The crossroads', [0.58, 0.66], 'T gN lF gT >90 rF N'],
+      ['Open range', [0.6, 0.68], 'B fN gN fV gfN <70 >70 N'],
+      ['Barn dance', [0.62, 0.7], 'V gM N lM gN mH5 V N'],
+      ['Power lines', [0.64, 0.72], 'W gN lW gW rN gW N'],
+      ['Hailstones', [0.66, 0.74], 'N H6 gN H7>40 gV mH5 N'],
+      ['The windmills', [0.68, 0.76], '<120 gN )360 gW <90 V N'],
+      ['Cattle gate', [0.7, 0.78], '[ g] g[ N gV lW ] N'],
+      ['Siren', [0.7, 0.8], 'B gN<20 gN>20 gM fN gW N'],
+      ['Supercell', [0.72, 0.8], 'D guN gV guN lW gM N'],
+      ['The funnel', [0.74, 0.82], '(360 guN (360 gM V uN N'],
+      ['Debris', [0.76, 0.84], 'V gM mH6 gW rM gS hS gN N'],
+      ['Eye of the storm', [0.78, 0.86], 'B D*2 gW gM )360 guV gH6 lW gW <120 gN*1.3 N'],
+    ],
+  },
+  // Tier 5 asks for all of it at once, in long parts. An old city in the hills:
+  // walls, stairs, broken bridges and bell towers. Nothing helps, nothing blows:
+  // it is all in the hands.
+  old: {
+    tier: 5, tries: [6, 26], about: 'An empire of walls, stairs and broken bridges, with nothing to help you',
+    acts: [
+      ['Warm stone', [0.6, 0.66], 'P N V <90 rN W V N'],
+      ['The goat path', [0.64, 0.72], 'N lS hS rS lW hS rN S N'],
+      ['The aqueduct', [0.66, 0.74], '[ ] lW [ V rW ] [ N'],
+      ['Fallen columns', [0.68, 0.76], 'V H6 lN W mH5 rW H6<40 N'],
+      ['The cistern', [0.7, 0.78], '(360 V lW )360 ] [ W N'],
+      ['Watchtower', [0.72, 0.8], 'S hS hS lW rS hS M hS N'],
+      ['The triple gate', [0.72, 0.8], 'T lF [ T rF ] <90 lT N'],
+      ['Sundial', [0.74, 0.82], '<120 >120 W <60 >60 lM V N'],
+      ['The bell tower', [0.75, 0.84], 'D M lW rM hS mH6 M N'],
+      ['Colonnade', [0.76, 0.85], '[ N<25 ] N>25 [ W ] lW [ N'],
+      ['The crypt', [0.78, 0.86], 'D V lW V rW mH6 V W N'],
+      ['Parapet', [0.8, 0.87], 'W lW rW hS lW rS hS W N'],
+      ['Buttress road', [0.8, 0.88], '] <120 [ >120 ] M [ W N'],
+      ['The broken bridge', [0.82, 0.89], 'B fN H7 fW lF H7>50 fN rW N'],
+      ['Catacombs', [0.84, 0.9], 'V )360 lW rM V mH6<40 [ ] N'],
+      ['Siege', [0.85, 0.92], 'D T<20 lM rW hS lF W >150 M N'],
+      ['Sack of the city', [0.86, 0.94], 'B N<25 W>25 mH7 lW [ ] rM hS lS W N'],
+      ['Empire road', [0.88, 0.96], 'D*2.5 W lW T (360 ] [ mH7 rW hS lM W <120 N*1.3 N'],
+    ],
+  },
+  // And a mountain that is going off: hot air, wind, moving rock, great drops.
+  vol: {
+    tier: 5, tries: [6, 26], about: 'Up a mountain while it erupts: hot air, ash wind, moving rock and one last dive',
+    acts: [
+      ['Base camp', [0.6, 0.66], 'P B N >70 lN uV rW N'],
+      ['Black sand', [0.64, 0.72], 'N gN lW gV gN rW uN N'],
+      ['Lava tube', [0.66, 0.74], 'V <110 V >110 lW V uV N'],
+      ['Tremor', [0.68, 0.76], 'N M lW gM rN mH6 M N'],
+      ['The vents', [0.7, 0.78], 'B uN uW uN<25 uN>25 uM uV N'],
+      ['Obsidian', [0.72, 0.8], '[ W ] lW g[ ] rW W N'],
+      ['Cinder cone', [0.72, 0.8], '(360 uN lW (360 gN W N'],
+      ['Pumice', [0.74, 0.82], 'V H7 gN mH6 lW uH6<40 rN N'],
+      ['Seismograph', [0.75, 0.84], '<60 >60 <90 >90 lW <60 >60 M N'],
+      ['Ash wind', [0.76, 0.85], 'B gW gM gN<20 gW gV gM gW N'],
+      ['Fault line', [0.78, 0.86], 'D lF uT gF D rF W uN N'],
+      ['Lightning rod', [0.8, 0.87], 'S hS gS lW hS uS guM hS N'],
+      ['Crater rim', [0.8, 0.88], 'B )360 gW uV >150 lM gW N'],
+      ['Heat haze', [0.82, 0.89], 'N uW lW uM guN [ uN ] rW N'],
+      ['The chimney', [0.84, 0.9], 'D guN D gW D uM D lW N'],
+      ['Eruption', [0.85, 0.92], 'B gM mH7 guW <120 gM lW uH7 rW N'],
+      ['Ring of fire', [0.86, 0.94], '<180 gW )360 lW uM (360 gW W N'],
+      ['Ground zero', [0.88, 0.96], 'D*3 guN lW gM [ u] mH7 rW gM uW D W uV gW <120 N*1.3 N'],
+    ],
+  },
 };
 
 /**

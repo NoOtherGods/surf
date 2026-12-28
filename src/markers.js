@@ -16,11 +16,11 @@ const apart = (a, b) => Math.hypot(...add(a, b, -1));
 
 /** Where a flight ends, counting a moving ramp as staying where it is now. */
 export function landingFor(map, pos, vel, ticks) {
-  const still = predictLanding(map.brushes, pos, vel);
+  const still = predictLanding(map.brushes, pos, vel, map.windAt);
   const mover = map.movers?.length && map.moverAt(pos, 3000);
   if (!mover) return still;
   const shift = mover.shift(ticks);
-  const land = predictLanding(mover.brushes, add(pos, shift, -1), vel);
+  const land = predictLanding(mover.brushes, add(pos, shift, -1), vel, map.windAt && ((p) => map.windAt(add(p, shift))));
   if (!land || (still && still.time < land.time)) return still;
   return { ...land, point: add(land.point, shift) };
 }

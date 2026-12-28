@@ -8,7 +8,7 @@ const rad = (d) => (d * Math.PI) / 180;
 
 // ridge: a long roof shape, ridden on either side. lanes: ridges side by side.
 // curve: a banked wall on the outside of a turn, positive to the left.
-// gap: open air between them. tilt: downhill slope in degrees, start to end.
+// gap: open air between them. wind: how hard the air there pushes to the right and up. tilt: downhill slope in degrees, start to end.
 // slab: one bank to ride, on the left (side -1) or the right (1). off: how far a
 // ramp is to the right of the path. A gap with a turn bends the way across it.
 // valley: two banks facing each other, under arches. taper: how much of a ridge
@@ -467,6 +467,12 @@ export function buildHalls({ id, pieces, theme = 'arcadia', respawnSpeed = 1300 
     },
     pieces,
     nearest,
+    /** How the air pushes there, in units a second faster every second, or nothing. */
+    windAt: pieces.some((p) => p.wind) ? (pos) => {
+      const s = nearest(pos);
+      const { wind } = pieces[s.piece] ?? {};
+      return wind && add([0, wind.up, 0], rightOf(s.yaw), wind.side);
+    } : null,
     /** Below here only the ground is left to land on, or a ramp further down. */
     tooLow: (pos) => {
       const s = nearest(pos);

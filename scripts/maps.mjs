@@ -144,7 +144,7 @@ function byParts(level) {
         part.marks = a ? [...marks.slice(0, a), sized.mark] : [];
         addLevels([part]);
         const map = buildLevel(part.id, { drop: 0, v: [...v, ...sized.own], flip: 0 });
-        const people = Array.from({ length: PEOPLE * 9 }, (_, k) => ridePart(map, part, a, { hand: HUMAN, seed: k + 100 }));
+        const people = Array.from({ length: PEOPLE * (goal > 8 ? 25 : 9) }, (_, k) => ridePart(map, part, a, { hand: HUMAN, seed: k + 100 }));
         const need = people.length / Math.max(0.5, people.filter((r) => r.clean).length);
         // One jump that most people miss is no fun: the falls should come from all over.
         const falls = people.filter((r) => !r.clean).map((r) => r.lost);
@@ -165,6 +165,7 @@ function byParts(level) {
       }
       if (!best) return { bad: [...notes, `${level.acts[a].name}: nobody gets through`].join('\n    ') };
     }
+    console.error(`${level.place} ${a + 1} ${level.acts[a].name}: ${best.clean} of 8, ${best.need.toFixed(1)} tries for ${goal.toFixed(1)}`);
     notes.push(`${level.acts[a].name}: ${best.clean} of 8 steady riders, ${best.need.toFixed(1)} tries for ${goal.toFixed(1)}, hard ${best.hards[from + 1].toFixed(2)} to ${best.hards.at(-1).toFixed(2)}`);
     v.push(...best.own);
     hards.length = 0;

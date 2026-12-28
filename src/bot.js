@@ -45,11 +45,11 @@ export function playRun(map, { delay = 0, wobble = 0, maxRate = 3.5, limit = 90,
 
 // How a hand misses. delay: seconds from seeing to steering. aim: how far off it
 // points, in radians, drifting. height: how far from the wanted height it rides,
-// as a share of the ramp's face. timing: how early or late it leaves a ramp, in
+// as a share of the ramp's face. gust: how wrong it judges the wind, as a share. timing: how early or late it leaves a ramp, in
 // seconds. slip: how often the thumb runs out of glass and has to be put back,
 // times a minute. misread: how wrong it judges where to come down, in units.
-export const STEADY = { delay: 0, aim: 0, height: 0, timing: 0, slip: 0, misread: 0, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
-export const HUMAN = { delay: 0.2, aim: 0.02, height: 0.12, timing: 0.07, slip: 3, misread: 40, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
+export const STEADY = { delay: 0, aim: 0, height: 0, timing: 0, slip: 0, misread: 0, gust: 0, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
+export const HUMAN = { delay: 0.2, aim: 0.02, height: 0.12, timing: 0.07, slip: 3, misread: 40, gust: 0.3, rate: 3.5, climb: 0.1, soft: 0.35, swing: 0.7, settle: 0.2 };
 
 const RIDES = ['ridge', 'lanes', 'valley', 'slab', 'curve', 'hops'];
 const SLOPE = Math.tan((52 * Math.PI) / 180);
@@ -115,6 +115,16 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
   };
   const inPiece = (k, at) => at < spans[k].to;
 
+  /** How far the wind before ramp k takes a flight that has t seconds to go. */
+  const carried = (k, at, speed, t) => {
+    const { wind } = pieces[k - 1] ?? {};
+    if (!wind) return { up: 0, side: 0 };
+    const start = Math.max(0, (spans[k - 1].from - at) / speed);
+    const long = Math.max(0, Math.min(t, (spans[k].from - at) / speed) - start);
+    const far = long * long * 0.5 + long * Math.max(0, t - start - long);
+    return { up: wind.up * far, side: wind.side * far };
+  };
+
   /** Where a flight from here meets a ramp, trying the next one if it clears this one. */
   const landing = (k, at, i, pos, vel) => {
     const speed = Math.max(250, me.speed);
@@ -123,7 +133,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       const start = spans[k].from + (last ? 300 : Math.min(260, speed * 0.12));
       for (let d = Math.max(start, at + 60); d < spans[k].to - (last ? 0 : speed * 0.1); d += 120) {
         const t = (d - at) / speed;
-        const y = pos[1] + vel[1] * t - 400 * t * t;
+        const y = pos[1] + vel[1] * t - 400 * t * t + carried(k, at, speed, t).up;
         const q = along(d, i);
         if (pieces[k].type === 'hops') {
           const block = lines[k][0].block((d - spans[k].from) / pieces[k].len);
@@ -136,7 +146,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       // Only just too high: the top of the face near its end will do.
       const d = spans[k].to - speed * 0.12;
       const t = (d - at) / speed;
-      if (pieces[k].face && t > 0 && pos[1] + vel[1] * t - 400 * t * t <= along(d, i).p[1] + pieces[k].face * 0.25) return { k, at: d, t, i: along(d, i).i };
+      if (pieces[k].face && t > 0 && pos[1] + vel[1] * t - 400 * t * t + carried(k, at, speed, t).up <= along(d, i).p[1] + pieces[k].face * 0.25) return { k, at: d, t, i: along(d, i).i };
     }
   };
 
@@ -147,6 +157,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
   let ride = 0; // height this ramp is ridden at
   let early = 0; // seconds before the end of this ramp to look on
   let miss = 0; // sideways misjudgement of this landing
+  let fooled = 0; // by the wind on this flight
   let slipping = 0;
   let current = -1;
   let falls = 0;
@@ -173,6 +184,11 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
         vel: [vel[0] * c + vel[2] * si, vel[1] - g * late, vel[2] * c - vel[0] * si],
         pos: [pos[0] + (vel[0] * half[0] + vel[2] * half[1]) * late, pos[1] + vel[1] * late - (g * late * late) / 2, pos[2] + (vel[2] * half[0] - vel[0] * half[1]) * late],
       };
+      const wind = ramp ? null : map.windAt?.(pos);
+      if (wind) {
+        me.vel = add(me.vel, wind, late);
+        me.pos = add(me.pos, wind, (late * late) / 2);
+      }
       // Bounces come like clockwork, so nobody waits to see one.
       if (game.hopping) [me.pos[1], me.vel[1]] = [game.pos[1], game.vel[1]];
       me.speed = Math.hypot(me.vel[0], me.vel[2]);
@@ -196,6 +212,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       ride = hand.height * bell();
       early = 0.16 + hand.timing * bell();
       miss = hand.misread * bell();
+      if (map.windAt) fooled = (hand.gust ?? 0) * bell();
     }
     const speed = Math.max(300, me.speed);
     const left = riding >= 0 ? (spans[riding].to - at) / speed : 0;
@@ -240,7 +257,7 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
       const q = spot(land.k, line, land.at, land.i);
       // Near the front of a ramp, keep a little wide of its tip.
       const wide = 80 * (line?.rises ?? 0) * Math.max(0, 1 - (land.at - spans[land.k].from) / 900);
-      let target = add(q.p, right(q.yaw), miss * Math.min(1, land.t) - wide);
+      let target = add(q.p, right(q.yaw), miss * Math.min(1, land.t) - wide - carried(land.k, at, speed, land.t).side * (1 + fooled));
       const mover = (pieces[land.k].moves || land.block?.sways) && map.moverAt(along(land.at, land.i).p, land.block ? 0 : 500);
       if (mover) target = add(target, mover.shift(game.ticks + land.t / TICK));
       const bearing = yawOf(add(target, me.pos, -1));
