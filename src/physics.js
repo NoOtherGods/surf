@@ -173,7 +173,8 @@ export function airTick(brushes, p, yaw, strafe, dt = TICK) {
     p.vel = airAccelerate(p.vel, [r[0] * strafe, 0, r[2] * strafe], dt);
   }
   const contacts = slideMove(brushes, p, dt);
-  p.vel = p.vel.map((c) => Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, c)));
+  const cap = p.cap ?? MAX_VELOCITY;
+  p.vel = p.vel.map((c) => Math.max(-cap, Math.min(cap, c)));
   p.vel[1] -= (GRAVITY * dt) / 2;
   return contacts;
 }

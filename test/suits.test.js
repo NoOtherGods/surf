@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEVELS, buildLevel } from '../src/levels.js';
 import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, rules, starsOf } from '../src/campaign.js';
-import { boardOf, boards } from '../src/boards.js';
+import { boardOf, boards, freeBoards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
 import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
@@ -24,7 +24,7 @@ test('every world has a map, or short levels and marathons', () => {
   assert.deepEqual(PLACES.filter((p) => p.campaign).map((p) => p.key), ['moon']);
   for (const p of PLACES) {
     const all = levelsOf(p);
-    assert.ok(p.campaign || (p.tier >= 1 && p.tier <= 5), p.key);
+    assert.ok(p.campaign || p.demo || (p.tier >= 1 && p.tier <= 5), p.key);
     if (MAPS[p.key]) {
       assert.deepEqual(all.map((l) => [l.id, l.tier]), [[`${p.key}-map`, p.tier]]);
       continue;
@@ -99,8 +99,23 @@ test('a floor of a shaft stops a rider, and its hole does not', () => {
   assert.ok(map.holes.every((q) => q.half >= 400));
 });
 
+test('only maps without a limit let riders go faster than the engine does', () => {
+  const push = (id) => {
+    const map = buildLevel(id);
+    const game = new Game(map);
+    game.launch();
+    Object.assign(game, { pos: map.start.pos.map((c, i) => c + (i === 1 ? 3000 : 0)), vel: [0, 0, -6000], yaw: 0 });
+    game.tick({ touching: true });
+    return game.speed;
+  };
+  assert.ok(push('pri-map') <= 3501);
+  assert.ok(push('prx-map') > 5990);
+  assert.deepEqual(freeBoards, ['prx-map.1']);
+  assert.ok(!BIG.some((l) => l.demo) && !ALL.some((l) => l.demo));
+});
+
 test('an airlock slows riders down and turns nobody', () => {
-  const map = buildLevel('pr2-map');
+  const map = buildLevel('arc-map');
   const lock = map.pushes.find((p) => p.most);
   const { p, to, yaw } = map.locks[0];
   const f = [-Math.sin(yaw), 0, -Math.cos(yaw)];

@@ -10,7 +10,7 @@ import { made } from './suitlevels.js';
 export const SHORT = 14; // levels in a world
 export const LONG = 2; // and marathons
 
-// key: names saved times. tier: how hard its map is. hard: from its first level to its last. What the
+// demo: a world to try something out in, apart from the tiers. key: names saved times. tier: how hard its map is. hard: from its first level to its last. What the
 // levels are about is in ideas.js. css: the two colours of its card in the menu.
 export const SUITS = [
   { key: 'minimal', name: 'Minimal', about: 'Clean shapes, strong colour', places: [
@@ -30,6 +30,7 @@ export const SUITS = [
     { key: 'pri', tier: 2, name: 'Prism', look: 'prism', css: ['#0b0b12', '#ff3b5c'] },
     { key: 'pr3', tier: 3, name: 'Prism Mirror', look: 'prism3', css: ['#0d0f18', '#c8f04a'] },
     { key: 'pr2', tier: 4, name: 'Prism II', look: 'prism2', css: ['#0b0b12', '#1fd0ff'] },
+    { key: 'prx', demo: true, name: 'Prism Unlimited', look: 'prismx', css: ['#05050a', '#22e05a'] },
     { key: 'pr5', tier: 5, name: 'Prism Black', look: 'prism5', css: ['#000000', '#e8e8f0'] },
   ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [

@@ -74,6 +74,11 @@ export class Game {
     this.onEvent('restart');
   }
 
+  /** Some maps have no speed limit: then this is Infinity. */
+  get cap() {
+    return this.map.cap;
+  }
+
   get time() {
     return this.ticks * TICK;
   }

@@ -4,7 +4,7 @@
 // account. surf_utopia and surf_kitsune, and runs on them, need the private code.
 import files from './files.js';
 import build from './build.js';
-import boards from './boards.js';
+import boards, { free } from './boards.js';
 import { tidyName } from './names.js';
 
 const MAX_BODY = 1_900_000; // a long marathon; a database row holds 2 MB
@@ -57,7 +57,7 @@ export function judge(run) {
   let jumps = 0;
   for (let i = 0; i < states.length; i += 7) {
     const speed = Math.hypot(states[i + 3], states[i + 4], states[i + 5]);
-    if (!(speed <= MAX_SPEED)) return null;
+    if (!(speed <= (free.includes(run.info.board) ? 60000 : MAX_SPEED))) return null;
     top = Math.max(top, Math.hypot(states[i + 3], states[i + 5]));
     if (i === 0) continue;
     const moved = Math.hypot(states[i] - states[i - 7], states[i + 1] - states[i - 6], states[i + 2] - states[i - 5]);
@@ -86,7 +86,8 @@ const newName = () => `Surfer ${1000 + Math.floor(Math.random() * 9000)}`;
 
 /** The players of a board, best first. "all" is the top speed on any course. */
 async function ranking(env, board, kind) {
-  const where = board === 'all' ? '?1 = ?1' : 's.board = ?1';
+  // Without a speed limit a top speed says nothing next to the others.
+  const where = board === 'all' ? `?1 = ?1${free.map((id) => ` AND s.board <> '${id}'`).join('')}` : 's.board = ?1';
   // With MIN or MAX, SQLite takes the other columns from the winning row.
   const { results } = await env.DB.prepare(
     `SELECT s.player, p.name, ${BETTER[kind]}(s.value) AS value, s.board, s.mode, s.created FROM scores s JOIN players p ON p.id = s.player

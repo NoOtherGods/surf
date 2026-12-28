@@ -333,6 +333,33 @@ export const prism = {
   },
 };
 
+// --- Prism Unlimited: the same, for speeds without a limit --------------------------------------------
+export const prismx = {
+  ...prism, name: 'Prism Unlimited', about: 'Prism, stretched out for speed',
+  build(kit) {
+    const { way, group, map } = kit;
+    const hue = hueAlong(kit, ROOMS);
+    // Everything here stands further apart the faster its ramps are, so that it goes by at a steady beat.
+    const pace = (d) => clamp((map.pieces[map.nearest(way.at(d).p.toArray()).piece]?.pace ?? 2000) / 2400, 0.8, 5);
+    const list = frames(kit, hue, { every: 6500 });
+    const r = dice(33);
+    for (let d = 1500; d < way.length; d += 520 * pace(d)) {
+      const k = pace(d);
+      const s = way.beside(d, (r() < 0.5 ? -1 : 1) * mix(2700, 13000, r() ** 1.8));
+      const w = mix(300, 900, r()) * Math.sqrt(k);
+      const h = mix(1200, 5200, r() * r());
+      const b = r() < 0.16
+        ? { p: s.p.clone().add(v(0, mix(-600, 2600, r()), 0)), size: [w, w, w], hue: hue(d), at: d, tip: [0.62, 0.78], turn: r() * TAU, spin: 0.3, fill: 0.08 }
+        : { p: s.p.clone().add(v(0, mix(-2600, 900, r()), 0)), size: [w, h, w * k], turn: s.yaw, hue: hue(d), at: d, cell: 256, fill: 0.035 };
+      if (free(way, b, 620)) list.push(b);
+    }
+    const end = way.at(way.length);
+    const p = end.p.clone().addScaledVector(end.ahead, 14000).add(v(0, 1500, 0));
+    ROOMS.forEach((c, i) => list.push({ p: p.clone().addScaledVector(end.ahead, i * 900), size: [9600 - i * 620, 9600 - i * 620, 90], turn: end.yaw, tip: [0, i * 0.12], hue: rgb(c), fill: 0.02 }));
+    group.add(blocks(list, { face: '#050507', edge: 14, base: 0.5, wave: 0.9, grid: 0.3, sunny: 0.2 }));
+  },
+};
+
 // --- Prism II: two colours, two ideas -----------------------------------------------------------
 const PAIRS = [['#ff2a3c', '#ffb020'], ['#ff6a1a', '#2f7dff'], ['#ffd21f', '#9a3cff'], ['#a8f01e', '#ff34a0'], ['#22e05a', '#ff3040'], ['#16e0c0', '#ff7a1a'], ['#1fd0ff', '#ffe22a'], ['#2f6dff', '#a8f01e'], ['#5a4bff', '#ffc030'], ['#a03cff', '#3cffb0'], ['#ff34d0', '#1fd0ff'], ['#ffab14', '#2f9dff'], ['#ff4a7a', '#1fe08a'], ['#ffffff', '#a4a4bc']];
 export const prism2 = {

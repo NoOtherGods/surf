@@ -21,6 +21,9 @@ const isLevel = new Set([...suits, ...LEVELS.map((l) => l.id)]);
 
 export const boardOf = (id) => (isLevel.has(id) ? `${id}.${layoutOf(id)}` : id);
 
+/** The boards of courses without a speed limit. Their speeds are not compared with others. */
+export const freeBoards = SUIT_LEVELS.filter((l) => l.free).map((l) => boardOf(l.id));
+
 /** Every board, with a time in seconds that nobody could honestly beat. */
 export const boards = {
   sunset: 9,

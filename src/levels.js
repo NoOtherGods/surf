@@ -133,7 +133,7 @@ function blocksFor(count, v, hard, i, sways) {
 }
 
 /** Turns a recipe into pieces. */
-function read({ recipe, hard: range, hards, tier }, tune) {
+function read({ recipe, hard: range, hards, tier, free }, tune) {
   const LOCK = lockOf(tier);
   const pieces = [];
   const moves = recipe.split(' ');
@@ -142,7 +142,7 @@ function read({ recipe, hard: range, hards, tier }, tune) {
   let v = 800;
   let curves = 0;
   const paces = [];
-  const fall = (drop) => (v = Math.min(3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
+  const fall = (drop) => (v = Math.min(free ? 20000 : 3000, Math.sqrt(v * v + 2 * 800 * Math.max(0, drop) * KEEP)));
   moves.forEach((move, i) => {
     // A marathon goes from one difficulty to another on the way.
     const hard = hards ? hards[i] : Array.isArray(range) ? mix(range[0], range[1], i / moves.length) : range;
@@ -284,6 +284,7 @@ export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard
   if (!found) return undefined;
   const level = { ...found, hard: hard ?? found.hard, hards: hard == null ? found.hards : undefined };
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
+  if (level.free) map.cap = Infinity;
   // Checkpoints: where each part starts, and the ramp it starts with.
   if (level.marks) map.marks = level.marks.map((at, i) => at && markAt(at, map.steps.indexOf(level.acts[i].from)));
   // How far along each stage begins, for the rings there.

@@ -8,6 +8,7 @@ const LOOKS = {
   ember: async () => (await import('./worlds.js')).minimal.ember,
   blueprint: async () => (await import('./grid.js')).blueprint,
   prism: async () => (await import('./grid.js')).prism,
+  prismx: async () => (await import('./grid.js')).prismx,
   prism0: async () => (await import('./grid.js')).prism0,
   prism3: async () => (await import('./grid.js')).prism3,
   prism5: async () => (await import('./grid.js')).prism5,

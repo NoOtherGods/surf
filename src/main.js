@@ -317,7 +317,7 @@ let news = crashed ? 'The last level was too much for this phone, so graphics ar
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Prism in every tier. Prism Zero, Prism Mirror and Prism Black join it, and Prism II is now tier 4.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: a Demo tab, with a Prism that has no speed limit. And there is now a Prism in every tier.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -568,8 +568,8 @@ function showLevels(open) {
   }
   // Opens where the player is.
   const level = levelOf(map.id);
-  const kind = !level ? 'maps' : level.practice ? 'practice' : !level.place ? (prefs.last === 'classics' ? 'classics' : 'maps') : level.place === CAMPAIGN.key ? 'campaign' : 'maps';
-  tab = { suit: kind, place: kind === 'maps' && level?.place && (!level.big || level.marks) ? level.place : null };
+  const kind = !level ? 'maps' : level.demo ? 'demo' : level.practice ? 'practice' : !level.place ? (prefs.last === 'classics' ? 'classics' : 'maps') : level.place === CAMPAIGN.key ? 'campaign' : 'maps';
+  tab = { suit: kind, place: ['maps', 'demo'].includes(kind) && level?.place && (!level.big || level.marks) ? level.place : null };
   fillLevels();
   $('levels').querySelector('.here')?.scrollIntoView({ block: 'center' });
 }
@@ -629,6 +629,25 @@ function worldCard(p, lines) {
   return card;
 }
 
+/** The card of a world with one big map. */
+function bigCard(p, shelf = 'maps') {
+  const [level] = levelsIn(p.key);
+  const { time } = results[level.id] ?? {};
+  const score = make('span', '', time != null ? `Best ${clock(time)}` : level.marks ? `${styleOf(p)}, ${level.acts.length} ${partWord(level).toLowerCase()}s` : `${styleOf(p)}, ${minutes(level)}`);
+  if (time != null) score.append(badge(medal(level.id, time)));
+  const card = worldCard(p, [make('span', 'about', level.about), score]);
+  card.id = 'map-' + level.id;
+  card.className = 'big';
+  if (level.marks) card.setAttribute('aria-expanded', p.key === tab.place);
+  card.addEventListener('click', () => {
+    prefs.last = shelf;
+    if (!level.marks) return pick(level.id);
+    tab.place = tab.place === p.key ? null : p.key;
+    fillLevels();
+  });
+  return card;
+}
+
 /** Every world by tier: its map, or the levels it has until its map is built. */
 function mapShelf() {
   return TIER.flatMap(({ n, about }) => {
@@ -638,20 +657,7 @@ function mapShelf() {
       const all = levelsIn(p.key);
       const [level] = all;
       if (level.big) {
-        const { time } = results[level.id] ?? {};
-        const score = make('span', '', time != null ? `Best ${clock(time)}` : level.marks ? `${styleOf(p)}, ${level.acts.length} ${partWord(level).toLowerCase()}s` : `${styleOf(p)}, ${minutes(level)}`);
-        if (time != null) score.append(badge(medal(level.id, time)));
-        const card = worldCard(p, [make('span', 'about', level.about), score]);
-        card.id = 'map-' + level.id;
-        card.className = 'big';
-        if (level.marks) card.setAttribute('aria-expanded', p.key === tab.place);
-        card.addEventListener('click', () => {
-          prefs.last = 'maps';
-          if (!level.marks) return pick(level.id);
-          tab.place = tab.place === p.key ? null : p.key;
-          fillLevels();
-        });
-        cards.append(card);
+        cards.append(bigCard(p));
       } else {
         const card = worldCard(p, [make('span', '', `Map to come. ${all.filter((l) => done(l.id)).length} of ${all.length} levels`)]);
         card.id = 'place-' + p.key;
@@ -679,7 +685,7 @@ function partList(level) {
     text.append(make('b', '', title), make('small', '', about));
     button.append(make('i', 'n', n), text);
     button.addEventListener('click', () => {
-      prefs.last = 'maps';
+      prefs.last = level.demo ? 'demo' : 'maps';
       pick(level.id, begin);
     });
     list.append(button);
@@ -741,7 +747,16 @@ function classicShelf() {
   })];
 }
 
-const SHELVES = { maps: mapShelf, campaign: campaignShelf, practice: practiceShelf, classics: classicShelf };
+/** Maps to try something out on. */
+function demoShelf() {
+  const here = PLACES.filter((p) => p.demo);
+  const cards = make('div', 'cards');
+  cards.append(...here.map((p) => bigCard(p, 'demo')));
+  const open = here.find((p) => p.key === tab.place);
+  return [make('p', '', 'Experiments. They have a leaderboard, but no stars.'), cards, ...(open ? [partList(levelsIn(open.key)[0])] : [])];
+}
+
+const SHELVES = { maps: mapShelf, demo: demoShelf, campaign: campaignShelf, practice: practiceShelf, classics: classicShelf };
 
 /** Dresses the hands and the streaks in whatever is chosen. */
 function wear() {

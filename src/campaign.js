@@ -11,12 +11,14 @@ export const rules = { allOpen: true };
 const OPEN = 2; // unfinished levels on offer at once, so one hard level never blocks the way
 
 /** Every level that counts: the worlds of the suits, then the classics. */
-export const ALL = [...SUIT_LEVELS, ...LEVELS];
+export const ALL = [...SUIT_LEVELS.filter((l) => !l.demo), ...LEVELS];
 const inside = new Map(PLACES.map((p) => [p.key, SUIT_LEVELS.filter((l) => l.place === p.key && !l.practice)]));
 /** A world's levels in order, marathons last. */
 export const levelsIn = (place) => inside.get(place);
+/** Maps for trying something out. They count for nothing. */
+export const DEMOS = SUIT_LEVELS.filter((l) => l.demo);
 /** The big maps, easiest first. */
-export const BIG = SUIT_LEVELS.filter((l) => l.big).sort((a, b) => a.tier - b.tier || (a.ease ?? 0) - (b.ease ?? 0));
+export const BIG = SUIT_LEVELS.filter((l) => l.big && !l.demo).sort((a, b) => a.tier - b.tier || (a.ease ?? 0) - (b.ease ?? 0));
 /** The world whose levels are played from start to finish. */
 export const CAMPAIGN = PLACES.find((p) => p.campaign);
 
