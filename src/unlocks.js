@@ -22,7 +22,7 @@ export const MODELS = [
   { id: 'prism', name: 'Prism' },
 ];
 
-// alive: the skin moves by itself, see alive.js. still: a pattern that does not, see
+// hard: case hardened, where some patterns are blue all over. alive: the skin moves by itself, see alive.js. still: a pattern that does not, see
 // plain.js. shine: true for a polished one, or how much of a mirror it is, where 1 is steel.
 export const FINISHES = [
   { id: 'steel', name: 'Plain steel', tier: 0, blade: ['#c9d3dc'], grip: '#8b93a3', cord: '#6f7a4a' },
@@ -54,6 +54,7 @@ export const FINISHES = [
   { id: 'sakura', name: 'Sakura', tier: 3, blade: ['#7a1028', '#ffb0c4'], grip: '#2a0d18', cord: '#e58aa8', shine: true, alive: 'sakura' },
   { id: 'ink', name: 'Ink', tier: 3, blade: ['#e9e4d8', '#14131a'], grip: '#1a1a20', cord: '#8a2a2a', shine: true, alive: 'ink' },
   { id: 'venom', name: 'Venom', tier: 3, blade: ['#10180a', '#a4ff1e'], grip: '#141a10', cord: '#5a8a1a', shine: true, alive: 'venom' },
+  { id: 'hard', name: 'Case hardened', tier: 3, blade: ['#1c4fb0', '#b98a3a', '#5a2a6a'], grip: '#3a3d46', cord: '#2a2c33', shine: true, still: 'hard', hard: true },
   { id: 'gold', name: 'Solid gold', tier: 4, blade: ['#ffe28a', '#f0a91e'], grip: '#f7c33a', cord: '#3a2a1a', shine: true, alive: 'gold' },
   { id: 'fade', name: 'Full fade', tier: 4, blade: ['#ffd24a', '#ff5a3c', '#e02cc0', '#5a3cff', '#35d2ff'], grip: '#f2dcff', cord: '#e02cc0', shine: true, alive: 'fade' },
   { id: 'storm', name: 'Thunderhead', tier: 4, blade: ['#2a3448', '#8fb4e8'], grip: '#262b38', cord: '#3b4a66', shine: true, alive: 'storm' },
@@ -89,6 +90,7 @@ const GLOVES = [
   { id: 'coal', name: 'Coal', tier: 3, glove: '#2a1a1a', trim: '#ff8a2a', sleeve: '#8a2c34', stir: 'embers' },
   { id: 'crimson', name: 'Crimson weave', tier: 3, glove: '#b3121f', trim: '#f4efe8', sleeve: '#2a1420', stir: 'thread' },
   { id: 'kiln', name: 'Kiln', tier: 3, glove: '#4a4038', trim: '#e86a2a', sleeve: '#2a2622', stir: 'embers' },
+  { id: 'hardened', name: 'Case hardened', tier: 3, glove: '#24509a', trim: '#1c1e25', sleeve: '#23262d', stir: 'hard', hard: true },
   { id: 'royal', name: 'Royal', tier: 4, glove: '#5a1230', trim: '#ffd24a', sleeve: '#fff3e2', stir: 'gleam' },
   { id: 'jade', name: 'Jade court', tier: 4, glove: '#0f4a3a', trim: '#f0cc6a', sleeve: '#e8e0c8', stir: 'gleam' },
   { id: 'midas', name: 'Midas', tier: 4, glove: '#e0a21c', trim: '#fff3c0', sleeve: '#3a1230', stir: 'melt' },
@@ -110,7 +112,7 @@ export const ITEMS = [
 export const itemOf = (id) => ITEMS.find((i) => i.id === id);
 
 /** Whether every one that drops has a pattern of its own. */
-export const patterned = (item) => !!(item.alive || item.stir);
+export const patterned = (item) => !!(item.alive || item.stir || item.hard);
 
 /** What everyone starts with. */
 export const START = ['butterfly/steel', 'plum'];

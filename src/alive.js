@@ -3,7 +3,7 @@
 // glows brighter with speed, and breathes with the bass.
 import * as THREE from 'three';
 import { MORE_BLADES } from './blades.js';
-import { PLAIN } from './plain.js';
+import { GEM, HARD, PLAIN } from './plain.js';
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -55,6 +55,8 @@ export function patternOf(seed = 0) {
   };
   return new THREE.Vector4(r(1) * 40, r(2) * 40, 0.8 + r(3) * 0.55, r(4) * 2 - 1);
 }
+/** Whether a pattern of a case hardened skin is blue all over: 11 in 1000 are. */
+export const isGem = (item) => !!item.hard && patternOf(item.seed).w > GEM;
 /** Patterns are numbered from 0 to 999. */
 export const PATTERNS = 1000;
 
@@ -127,7 +129,7 @@ const GLINT = `{float at=mod(uT*7.+uSeed.x*3.,46.)-8.;float run=exp(-pow((p.y-at
 
 /** The pieces of shader for a blade: what to put before the light is worked out, and after. */
 export function bladeCode(kind) {
-  if (PLAIN[kind]) return { common: `${NOISE}\nvarying float vKeen;uniform vec3 uA,uB,uC;`, shape: 'vec2 p=vRest.xy+vec2(0.,vRest.z*.6);', paint: `{${PLAIN[kind]}}` };
+  if (PLAIN[kind]) return { common: `${NOISE}\nvarying float vKeen;uniform vec3 uA,uB,uC;${kind === 'hard' ? HARD : ''}`, shape: 'vec2 p=vRest.xy+vec2(0.,vRest.z*.6);', paint: `{${PLAIN[kind]}}` };
   const { shape, paint, more = '' } = BLADES[kind];
   return { common: `${NOISE}\nvarying float vKeen;${more}`, shape: `vec2 p=vRest.xy+vec2(0.,vRest.z*.6);vec3 view=normalize(vViewPosition);${shape}`, paint: `{${paint}}${KINDS[kind].glint ? GLINT : ''}` };
 }
@@ -147,6 +149,8 @@ const GLOVES = {
     out3+=vec3(1.,.13,.1)*on*a*strand*(.75+.3*uHeat+.3*uBass);`,
   // Light that follows the gold.
   gleam: `float on=${like('gTrim')};float a=exp(-pow((fract((vR.y*.8+vR.z*.45+uSeed.x)/14.-uT*.12)-.5)*11.,2.));out3+=vec3(1.,.72,.3)*on*(a*(.8+.25*uBass)+.05+.08*uHeat);`,
+  // Case hardened panels.
+  hard: `float on=${like('gCloth')};vec3 h=hardened(vR.yz*vec2(.42,.42),0.);float shade=dot(out3,vec3(.33))/max(.02,dot(cloth,vec3(.33)));out3=mix(out3,h*(.35+shade*1.1),on);`,
   // Thick, melted gold.
   melt: `float on=max(${like('gCloth')},.6*${like('gTrim')});vec2 s=ripple(vR.yz*vec2(.62,.7)*uSeed.z+uSeed.xy,uT*.8);float d=.5+.22*(s.x+s.y);
     float hi=smoothstep(.72,.95,d);out3=mix(out3,out3*mix(.42,1.3,smoothstep(.2,.8,d))+vec3(1.,.62,.2)*hi*(.34+.16*uHeat+.18*uBass),on);`,
@@ -155,7 +159,7 @@ const GLOVES = {
 /** The glow of the knife on the glove that holds it, and the moving skin of the glove itself, if it has one. */
 export function gloveCode(stir) {
   return {
-    common: `${NOISE}\nuniform vec3 uCast,uCastAt,gCloth,gTrim;`,
+    common: `${NOISE}\nuniform vec3 uCast,uCastAt,gCloth,gTrim;${stir === 'hard' ? HARD : ''}`,
     light: `{vec3 cloth=diffuseColor.rgb;vec3 out3=outgoingLight;${stir ? GLOVES[stir] : ''}
       vec3 to=uCastAt+vViewPosition;float near=dot(to,to);out3+=uCast*(cloth*1.6+.035)*(.35+.65*saturate(dot(normal,normalize(to))))/(1.+near*.022);outgoingLight=out3;}`,
   };

@@ -1,5 +1,5 @@
 // One item on its own, big, turning slowly over everything else.
-import { PATTERNS } from './alive.js';
+import { PATTERNS, isGem } from './alive.js';
 import { show } from './gallery.js';
 import { TIERS, patterned } from './unlocks.js';
 
@@ -29,20 +29,27 @@ export function parade(item, { used, over = () => {}, worn = false, more = false
   pair.append(use, later);
   if (more && patterned(item)) {
     const next = make('button', 'main later', 'New pattern');
-    next.addEventListener('click', () => {
-      item = { ...item, seed: Math.floor(Math.random() * PATTERNS) };
+    const change = (fits) => {
+      do item = { ...item, seed: Math.floor(Math.random() * PATTERNS) };
+      while (!fits(item));
       use.disabled = false;
       use.textContent = 'Use it';
       hang();
-    });
+    };
+    next.addEventListener('click', () => change(() => true));
     pair.prepend(next);
+    if (item.hard) {
+      const gem = make('button', 'main later', 'Blue gem');
+      gem.addEventListener('click', () => change(isGem));
+      pair.prepend(gem);
+    }
   }
   all.append(canvas, about, pair);
   document.body.append(all);
   let stop = () => {};
   const hang = () => {
     stop();
-    line.textContent = item.name + (patterned(item) ? `, pattern ${item.seed}` : '');
+    line.textContent = item.name + (patterned(item) ? `, pattern ${item.seed}` : '') + (isGem(item) ? ', blue gem' : '');
     stop = show(canvas, item, { turning: !matchMedia('(prefers-reduced-motion: reduce)').matches, room: item.slot === 'knife' ? 1.1 : 1.3 });
   };
   hang();

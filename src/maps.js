@@ -198,7 +198,7 @@ export const MAPS = {
     tier: 1, flows: true, tries: [1.05, 1.3], about: 'Hollow trees, stumps to hop and mossy steps, by firefly light',
     acts: [
       ['Lantern post', [0, 0.02], 'P N V*1.3 N N'],
-      ['Hollow trees', [0.03, 0.08], 'V N V N V lN N'],
+      ['Hollow trees', [0.03, 0.08], 'V N V N V N N'],
       ['Stumps', [0.06, 0.12], 'N H3 N H3 N H4 N V'],
       ['Moss stairs', [0.1, 0.15], 'S S hS N S hS V'],
       ['The rabbit hole', [0.12, 0.17], 'N lN V V N'],
@@ -210,7 +210,7 @@ export const MAPS = {
   },
   // Ten short stages, each with one thing to get right. A fall costs only that stage.
   ros: {
-    tier: 1, stages: true, tries: [1.1, 2.2], about: 'Ten stages, one skill in each: needles, jumps, blocks and stairs',
+    tier: 1, stages: true, tries: [1.1, 2.2], about: 'Ten stages, one skill in each: needles, jumps, blocks and lanes',
     acts: [
       ['Hold the line', [0.02, 0.09], 'P N*1.3 N', 'Stay on the ramp. Leave it straight.'],
       ['Side to side', [0.05, 0.12], 'N lN rN V', 'Left, right, left. Turn as soon as you leave the ramp.'],
@@ -219,7 +219,7 @@ export const MAPS = {
       ['Hop, hop, hop', [0.14, 0.21], 'N H4 N', 'The blocks jump for you. All you do is aim.'],
       ['One wall', [0.18, 0.25], 'N [ ] [ N', 'Walls have one side only. Cross over in the air.'],
       ['Round the corner', [0.21, 0.28], 'V N<20 N>20 N', 'The next ramp is round the corner. Turn while you fly.'],
-      ['Up the stairs', [0.24, 0.31], 'N S hS hS N', 'Leave each step from as high as you can.'],
+      ['Two lanes', [0.24, 0.31], 'N T lT V N', 'Two ramps side by side. Pick one early and stay on it.'],
       ['Two needles', [0.27, 0.34], 'V nN nN N', 'Two gates in a row. Look at the second one early.'],
       ['The leap', [0.3, 0.37], 'N D*1.6 jN lN rN N*1.3 N', 'A bigger dive, a bigger jump, and the finish.'],
     ],
@@ -285,7 +285,7 @@ export const MAPS = {
       ['Hot springs', [0.22, 0.29], 'N S V hS N N', 'Up, over, and down the other side.'],
       ['Needle rock', [0.26, 0.33], 'N W lW rW N', 'The ridges run out. Stay near the top.'],
       ['Boulder hop', [0.29, 0.36], 'V H5 N H4 N', 'Five blocks, then four. Aim early.'],
-      ['Night shift', [0.33, 0.4], 'N lN mN rV N', 'The middle one swings. Aim ahead of it.'],
+      ['Night shift', [0.33, 0.4], 'N lN M rN N', 'The middle one swings. Aim ahead of it.'],
       ['Cliff walls', [0.36, 0.43], 'N D [ D ] N', 'Drop on to a wall. Come in flat along it.'],
       ['Two needles', [0.4, 0.47], 'N nN rN nN nN N', 'The last two come straight after each other.'],
       ['Rockslide', [0.43, 0.5], 'V M lM rM N', 'Everything slides. Aim for where it will be.'],

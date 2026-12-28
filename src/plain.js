@@ -1,7 +1,20 @@
 // Patterns that sit still: paint, wear and tape for the plainer skins. Shader code
 // for a blade, like the moving ones in alive.js, but nothing in here reads the
 // clock. uA, uB and uC are the skin's own colours.
+
+// Case hardened steel: blue in clouds, with straw, silver and a rim of purple between. How much of it
+// is blue goes by the pattern, in uSeed.w from -1 to 1, and the last few are blue all over.
+export const GEM = 0.97;
+export const HARD = `vec3 hardened(vec2 p,float keen){
+  vec2 q=p*uSeed.z+uSeed.xy;q+=.9*(vec2(af(q*1.3+5.),af(q*1.1+19.))-.5);
+  float f=af(q)*.8+af(q*2.7+31.)*.2;float s=uSeed.w*.5+.5;float d=f-(uSeed.w>${GEM.toFixed(2)}?.95:mix(.34,.56,s*s))+.03*keen;
+  float cloud=af(q*1.7+vec2(3.,41.));
+  vec3 blue=mix(vec3(.004,.02,.17),vec3(.03,.2,.62),smoothstep(.3,.62,cloud));blue=mix(blue,vec3(.16,.5,.86),.75*smoothstep(.6,.78,cloud));
+  vec3 warm=mix(vec3(.46,.2,.02),vec3(.44,.37,.24),smoothstep(.38,.62,af(q*2.2+53.)));
+  vec3 c=mix(blue,vec3(.17,.03,.27),smoothstep(-.055,-.012,d));c=mix(c,vec3(.34,.08,.05),smoothstep(-.008,.012,d));return mix(c,warm,smoothstep(.012,.045,d));}`;
+
 export const PLAIN = {
+  hard: 'body=hardened(p*vec2(.5,.34),vKeen);shine*=1.15;',
   // Steel somebody has opened tins with.
   worn: `float s=0.;for(int i=0;i<4;i++){float k=float(i);vec2 d=vec2(cos(k*1.1+.4),sin(k*1.1+.4));vec2 q=vec2(dot(p,d),dot(p,vec2(-d.y,d.x)));float r=ah(vec2(floor(q.x*4.5),k));s=max(s,step(.62,r)*smoothstep(.09,.0,abs(fract(q.x*4.5)-.5))*smoothstep(.45,.6,an(vec2(q.y*.6+r*20.,k))));}
     body=mix(uA,uB,smoothstep(.45,.75,af(p*vec2(.9,.5)+3.)));body=mix(body,vec3(.9),s*.55);shine*=.8;`,

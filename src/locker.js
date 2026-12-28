@@ -1,4 +1,5 @@
 // The locker: what the player has, what it looks like up close, and what to wear.
+import { isGem } from './alive.js';
 import { pictures, show } from './gallery.js';
 import { PRICE, dressed, found, piles, spare, whole } from './inventory.js';
 import { make, parade } from './parade.js';
@@ -89,7 +90,7 @@ export class Locker {
         picture.alt = '';
         waiting.push([picture, item]);
       }
-      const under = [item.slot === 'knife' ? item.name : TIERS[item.tier].name, !every && item.seed != null && `#${item.seed}`].filter(Boolean).join(' ');
+      const under = [item.slot === 'knife' ? item.name : TIERS[item.tier].name, !every && item.seed != null && `#${item.seed}`, !every && isGem(item) && 'Blue gem'].filter(Boolean).join(' ');
       tile.append(picture, make('span', '', item.finish), make('small', '', here ? 'In use' : under));
       if (item.count > 1) tile.append(make('i', 'many', `×${item.count}`));
       else if (item.fresh) tile.append(make('i', 'many fresh', 'New'));
@@ -170,7 +171,7 @@ export class Locker {
       const picture = make('img', '');
       picture.alt = '';
       waiting.push([picture, item]);
-      tile.append(picture, make('span', '', item.finish), make('small', '', item.seed == null ? item.name : `${item.name} #${item.seed}`));
+      tile.append(picture, make('span', '', item.finish), make('small', '', item.seed == null ? item.name : `${item.name} #${item.seed}${isGem(item) ? ' Blue gem' : ''}`));
       tile.addEventListener('click', () => {
         this.put = this.put.includes(item.key) ? this.put.filter((k) => k !== item.key) : [...this.put, item.key].slice(0, PRICE);
         mark();

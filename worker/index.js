@@ -51,7 +51,9 @@ export function judge(run) {
   const time = Number(data?.time);
   if (!(time >= floor) || Math.abs(time - run.ticks / 100) > 0.05 || Math.abs(tick - run.ticks) > 2) return null;
   const states = new Float32Array(bytesOf(run.states).buffer);
-  if (states.length !== Math.floor(run.ticks / 10) * 7 || bytesOf(run.flags).length !== run.ticks || bytesOf(run.turns).length !== run.ticks * 4) return null;
+  // A finish on the very tick of a sample comes before that sample is taken.
+  const missing = Math.floor(run.ticks / 10) - states.length / 7;
+  if (!(missing === 0 || (missing === 1 && run.ticks % 10 === 0)) || bytesOf(run.flags).length !== run.ticks || bytesOf(run.turns).length !== run.ticks * 4) return null;
   // The recorded path has to be one the recorded speeds could have made.
   let top = 0;
   let jumps = 0;

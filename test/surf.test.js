@@ -7,7 +7,7 @@ import { buildMap } from '../src/map.js';
 import { Game, HOP_SPEED } from '../src/game.js';
 import { buildHalls } from '../src/halls.js';
 import { AutoStrafe } from '../src/autostrafe.js';
-import worker from '../worker/index.js';
+import worker, { judge } from '../worker/index.js';
 import { tidyName } from '../worker/names.js';
 import { boardOf } from '../src/boards.js';
 import { squeeze } from '../src/upload.js';
@@ -321,6 +321,16 @@ test('everyone can send runs, and finished ones are ranked', async () => {
   assert.equal((await call('DELETE', '/api/player', { player: ann })).status, 204);
   assert.equal((await view('board=all&kind=top', cy)).of, 0);
   assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player = ?').get(ann).n, 0);
+});
+
+test('a run that finishes on the very tick of a sample is ranked too', () => {
+  const states = (n) => Buffer.from(new Float32Array(n * 7).buffer).toString('base64');
+  const run = (ticks, samples) => ({
+    outcome: 'finished', ticks, info: { board: 'sunset' }, events: [[ticks, 'finish', { time: ticks / 100, top: 900 }]],
+    states: states(samples), flags: Buffer.alloc(ticks).toString('base64'), turns: Buffer.alloc(ticks * 4).toString('base64'),
+  });
+  assert.ok(judge(run(2000, 199)) && judge(run(2000, 200)) && judge(run(2003, 200)));
+  assert.ok(!judge(run(2003, 199)) && !judge(run(2000, 198)));
 });
 
 test('a run through a whole map can be sent and ranked', async () => {
@@ -992,7 +1002,7 @@ test('the inventory keeps every copy, and everything from before it', () => {
   const shelf = piles('knife', have);
   assert.deepEqual(shelf.map((p) => [p.id, p.count]), [['karambit/lava', 1], ['karambit/lava', 1], ['m9/mint', 2], ['butterfly/steel', 1]].sort((a, b) => itemOf(b[0]).tier - itemOf(a[0]).tier || ITEMS.indexOf(itemOf(a[0])) - ITEMS.indexOf(itemOf(b[0]))));
   assert.equal(piles('knife', have, 'new')[0].id, 'm9/mint');
-  assert.deepEqual(found('knife', have), [3, 308]);
+  assert.deepEqual(found('knife', have), [3, ITEMS.filter((i) => i.slot === 'knife').length]);
   // Only with every skin open can something not owned be worn.
   assert.equal(dressed('knife', 'prism/gold#9', have).id, START[0]);
   assert.equal(dressed('knife', 'prism/gold#9', have, true).seed, 9);

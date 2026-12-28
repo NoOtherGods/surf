@@ -257,10 +257,13 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
   return pieces;
 }
 
+// The long burn was built around the limit: without it even a steady bot can't stay on.
+const OLD_LIMIT = ['w4-9'];
+
 export const LEVELS = WORLDS.flatMap((w, world) =>
   w.levels.map(([name, hard, recipe, tip], n) => {
     const index = WORLDS.slice(0, world).reduce((s, x) => s + x.levels.length, 0) + n;
-    return { id: name === 'Arcadia' ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard };
+    return { id: name === 'Arcadia' ? 'arcadia' : `${w.key}-${n + 1}`, name, tip, world, n: n + 1, index, theme: w.theme, recipe, hard, ...(OLD_LIMIT.includes(`${w.key}-${n + 1}`) && { capped: true }) };
   }),
 );
 
