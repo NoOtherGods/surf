@@ -353,12 +353,12 @@ export class View {
   }
 
   render(game, pos, yaw, ghostPos, dt, beat = 0) {
-    this.adapt(dt, game.state === 'running');
+    this.adapt(this.real || dt, game.state === 'running');
     if (this.stale) this.resize();
     this.time += dt;
     const { speed } = game;
     const flying = game.state === 'running' && !game.rampNormal;
-    const ticks = game.state === 'ready' ? 0 : game.ticks;
+    const ticks = game.state === 'ready' ? 0 : game.ticks - 1 + (game.part ?? 1); // as far as pos is between two ticks
     const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
     for (const { mover, mesh } of this.movers) mesh.position.fromArray(mover.shift(ticks));
     this.effects.update(game, pos, dt);

@@ -384,11 +384,11 @@ export class View {
 
   render(game, pos, yaw, ghostPos, dt) {
     // A new size wipes the canvas, so it may only change right before drawing.
-    this.adapt(dt);
+    this.adapt(this.real || dt);
     if (this.stale) this.resize();
     const speed = game.speed;
     const flying = game.state === 'running' && !game.rampNormal;
-    const ticks = game.state === 'ready' ? 0 : game.ticks;
+    const ticks = game.state === 'ready' ? 0 : game.ticks - 1 + (game.part ?? 1); // as far as pos is between two ticks
     const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
     for (const { mover, group } of this.movers) group.position.set(...mover.shift(ticks));
     this.effects.update(game, pos, dt);

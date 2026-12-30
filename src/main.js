@@ -21,6 +21,7 @@ import { View } from './scene.js';
 import { CARRIED, packProgress, unpackProgress } from './carry.js';
 import { NEWEST, boardOf, layoutOf } from './boards.js';
 import { pulse } from './alive.js';
+import { Gaze, Pace } from './pace.js';
 import { add, chances, dressed, trade, upgrade, whole } from './inventory.js';
 import { Locker } from './locker.js';
 import { readyPictures } from './gallery.js';
@@ -1365,6 +1366,8 @@ function ghostAt(time) {
 }
 
 let last = performance.now();
+const pace = new Pace();
+const gaze = new Gaze();
 let bank = 0;
 let previous = game.pos;
 let frames = 0;
@@ -1380,7 +1383,7 @@ function put(id, value) {
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.max(0, now - last);
-  const dt = Math.min(0.1, real / 1000);
+  const dt = pace.step(now) / 1000;
   last = now;
   if (hold) return;
 
@@ -1413,7 +1416,9 @@ function frame(now) {
   const pos = game.pos.map((c, i) => previous[i] + (c - previous[i]) * a);
   const beat = sound.beat();
   pulse(calm ? 0 : dt, !paused && game.state === 'running' ? game.speed : 0, beat);
-  view.render(game, pos, game.yaw + input.turn, ghostAt(game.time), dt || 0.001, view === worlds ? beat : 0);
+  game.part = a;
+  view.real = Math.min(0.1, real / 1000);
+  view.render(game, pos, gaze.follow(game.yaw + input.turn, dt, game.teleported), ghostAt(Math.max(0, game.time - (1 - a) * TICK)), dt || 0.001, view === worlds ? beat : 0);
 
   if (hintTimer > 0 && !paused && (hintTimer -= dt) <= 0) $('hint').firstChild?.classList.add('gone');
   if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';

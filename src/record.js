@@ -75,7 +75,7 @@ export class Recorder {
       // Of a long run, whole units do: it has to fit in one row of the database.
       states: toBase64(new Float32Array(long ? r.states.map((x, i) => (i % 7 === 6 ? Math.round(x * 64) / 64 : Math.round(x / 4) * 4)) : r.states)),
       thumb: long ? [] : r.thumb, events: r.events,
-      frames: { count: frames.length, median: at(0.5), p95: at(0.95), worst: at(1), each: each.slice(0, 400), late },
+      frames: { count: frames.length, median: at(0.5), p95: at(0.95), worst: at(1), skipped: r.frames.filter((ms) => ms > 25).length, uneven: Math.round(r.frames.reduce((s, ms) => s + Math.abs(ms - at(0.5)), 0) / (frames.length || 1) * 10) / 10, each: each.slice(0, 400), late },
     };
   }
 
