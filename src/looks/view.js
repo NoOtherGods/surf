@@ -18,10 +18,13 @@ import { gloveUp } from './hand.js';
 export const QUALITY = {
   // error: by how many pixels something far away may be off. hand: how fine its
   // shape is, in centimetres, with a painted glove. Max works out every pixel.
+  ultra: { ratio: 1.5, shadow: 0, error: 5, hand: 0.22 }, // and see ultra.js
   smooth: { ratio: 1.25, shadow: 0, error: 5, hand: 0.22 },
   balanced: { ratio: 2, shadow: 1536, error: 1.8, hand: 0.12 },
   max: { ratio: 3, shadow: 3072, error: 1 },
 };
+
+const light = (name) => name === 'smooth' || name === 'ultra';
 
 export class View {
   constructor(r) {
@@ -88,7 +91,7 @@ export class View {
 
   /** Pictures seen at a slant take many looks each to stay sharp, and rock and grass fill the screen: fewer on Smooth. */
   slant() {
-    const most = Math.min(this.quality === 'smooth' ? 2 : 8, this.renderer.capabilities.getMaxAnisotropy());
+    const most = Math.min(light(this.quality) ? 2 : 8, this.renderer.capabilities.getMaxAnisotropy());
     for (const t of this.assets?.all ?? []) {
       if (t.anisotropy === 1 || t.anisotropy === most) continue;
       t.anisotropy = most;
@@ -419,7 +422,7 @@ export class View {
 
     // How far off one unit of change is as big as that many pixels.
     this.scenery?.follow();
-    this.scenery?.pick(camera, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), this.quality === 'smooth' ? air.uDens.value : 0, this.sun.castShadow, this.sunAt);
+    this.scenery?.pick(camera, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), light(this.quality) ? air.uDens.value : 0, this.sun.castShadow, this.sunAt);
     this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
     // The hands go first, into the nearest slice of the depth buffer, so that
     // no work goes into the scenery behind them.

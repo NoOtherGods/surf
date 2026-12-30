@@ -35,5 +35,6 @@ const LOOKS = {
   highnoon: async () => (await import('./hours.js')).highnoon,
 };
 
-export const lookOf = (name) => LOOKS[name]();
+/** The world a look is drawn as. On Ultra Smooth most are made of blocks instead. */
+export const lookOf = async (name, quality) => (quality === 'ultra' && (await import('./ultra.js')).ultra(name)) || LOOKS[name]();
 export { View };

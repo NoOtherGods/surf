@@ -313,12 +313,12 @@ function titleOf(level) {
 const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 8; // raised when there is something new to say to everyone
+const NEWS = 9; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: no speed limit, no blind drops, and case hardened skins with blue gems. Maps start with fresh times. The first Prism is in Demo now.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Ultra Smooth. It turns every world into colorful blocks and lines. Find it in settings, under Graphics.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -967,9 +967,10 @@ function findWay() {
 }
 
 /** Some phones can't keep up with a world: from the next run on it gets simpler graphics. */
+const light = () => prefs.quality === 'smooth' || prefs.quality === 'ultra';
 function easeOff() {
   if (view !== worlds) return;
-  if (!view.struggling || prefs.quality === 'smooth' || prefs.picked) return view.again();
+  if (!view.struggling || light() || prefs.picked) return view.again();
   prefs.quality = 'smooth';
   news = 'Graphics are now on Smooth, to keep the game fast. You can change that in settings.';
   applyPrefs();
@@ -984,14 +985,21 @@ function showCourse() {
   document.body.dataset.theme = view === worlds ? 'suit' : map.theme ?? '';
 }
 
+/** Puts the same course up again in its other look. A run goes on from its last checkpoint. */
+function restyle() {
+  openPanel(false);
+  chooseCourse(map.id, isPractice() ? game.begin : undefined, true);
+}
+
 // Maps by other people, only for whoever has the private code. See CREDITS.md.
 const PORTS = { utopia: buildUtopia, kitsune: buildKitsune };
 const ports = new Map(); // those fetched so far
 let wanted = 'sunset';
 
 /** begin: which part of a map with checkpoints to start at. Left out, a run that waits there goes on. */
-async function chooseCourse(id, begin = keptRun(id)) {
+async function chooseCourse(id, begin, anew = false) {
   keepRun();
+  if (begin === undefined) begin = keptRun(id); // null: from the start
   wanted = id;
   if (PORTS[id] && !ports.has(id)) {
     $('map-status').textContent = `Loading surf_${id}…`;
@@ -1012,7 +1020,7 @@ async function chooseCourse(id, begin = keptRun(id)) {
     if (wanted !== id) return; // changed their mind while it loaded
   }
   if (PORTS[id] && !$('levels').hidden) showLevels(false);
-  if (id === map.id && view === worlds && !hold) {
+  if (id === map.id && view === worlds && !hold && !anew) {
     // It is still standing.
     restart(begin);
     splits = begin?.splits ?? [];
@@ -1054,7 +1062,7 @@ async function open(id, place, begin = null) {
   if (place) {
     hold = true;
     const looks = await import('./looks/index.js');
-    const world = await looks.lookOf(place.look);
+    const world = await looks.lookOf(place.look, prefs.quality);
     if (!worlds) {
       worlds = new looks.View(classic.renderer);
       await worlds.ready().catch(() => {});
@@ -1311,11 +1319,13 @@ $('flick').addEventListener('input', (e) => {
   prefs.flick = Number(e.target.value);
   applyPrefs();
 });
-for (const q of ['smooth', 'balanced', 'max']) {
+for (const q of ['ultra', 'smooth', 'balanced', 'max']) {
   $('quality-' + q).addEventListener('change', () => {
+    const other = (q === 'ultra') !== (prefs.quality === 'ultra');
     prefs.quality = q;
     prefs.picked = true; // their choice, so leave it
     applyPrefs();
+    if (other && view === worlds) restyle();
   });
 }
 for (const style of STYLES) {

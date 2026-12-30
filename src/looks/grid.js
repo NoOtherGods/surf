@@ -13,7 +13,7 @@ const TAU = Math.PI * 2;
 // --- One colour for each part of the course ------------------------------------------
 
 /** The colour of a piece, by the part of the map it is in. On other levels the colours go by from start to finish. */
-function hues(map, colours, halves = false) {
+export function hues(map, colours, halves = false) {
   const acts = levelOf(map.id)?.acts;
   const list = colours.map((c) => (Array.isArray(c) ? c.map(rgb) : rgb(c)));
   const count = map.pieces.length;
@@ -30,7 +30,7 @@ function hues(map, colours, halves = false) {
 }
 
 /** The same by how far along. */
-function hueAlong({ map }, colours, halves) {
+export function hueAlong({ map }, colours, halves) {
   const hue = hues(map, colours, halves);
   const { path } = map;
   return (d) => {
@@ -47,19 +47,19 @@ function hueAlong({ map }, colours, halves) {
 // --- Surfaces ----------------------------------------------------------------------------
 
 /** Ramps: glass with a grid, edges that shine, and a light that runs along them. */
-function gridRamps(look) {
+export function gridRamps(look) {
   const c = (x) => ({ value: rgb(x) });
   return dress(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
     key: 'gridramp',
     vertex: 'attribute float part;attribute vec3 hue;varying vec2 vR;varying float vP;varying vec3 vH;',
     move: 'vR=uv;vP=part;vH=hue;',
-    head: `${RAMP_HEAD}varying vec3 vH;uniform vec3 kF,kF2,kB;uniform float kFill,kGrid,kEdge;`,
-    uniforms: { kF: c(look.face), kF2: c(look.face2), kB: c(look.boost), kFill: { value: look.fill }, kGrid: { value: look.grid }, kEdge: { value: look.edge } },
+    head: `${RAMP_HEAD}varying vec3 vH;uniform vec3 kF,kF2,kB;uniform float kFill,kGrid,kEdge,kKeel;`,
+    uniforms: { kF: c(look.face), kF2: c(look.face2), kB: c(look.boost), kFill: { value: look.fill }, kGrid: { value: look.grid }, kEdge: { value: look.edge }, kKeel: { value: look.keel ?? 0.012 } },
     body: `
       float hop=step(15.,vP),q=vP-20.*hop,boost=step(5.,q);q-=10.*boost;
       vec3 H=pow(vH,vec3(2.2)),B=pow(kB,vec3(2.2)),c;
       float run=fract(vR.x/5200.-uTime*.42);run=exp(-(1.-run)*9.);
-      if(q>1.5)c=pow(kF,vec3(2.2))*.6+H*.012;
+      if(q>1.5)c=pow(kF,vec3(2.2))*.6+H*kKeel;
       else if(q>.5)c=H*kEdge*(.8+.35*uBeat);
       else{
         c=mix(pow(kF,vec3(2.2)),pow(kF2,vec3(2.2)),vR.y)+H*kFill*(.35+.9*vR.y*vR.y);
@@ -86,7 +86,7 @@ function gridRamps(look) {
 }
 
 /** The ledge, the posts and the gate: the same grid, laid through space. */
-const gridStone = (face, hue) => dress(new THREE.MeshLambertMaterial(), {
+export const gridStone = (face, hue) => dress(new THREE.MeshLambertMaterial(), {
   key: 'gridstone',
   head: `${RAMP_HEAD}uniform vec3 kF,kH;`,
   uniforms: { kF: { value: rgb(face) }, kH: { value: rgb(hue) } },
@@ -99,7 +99,7 @@ const gridStone = (face, hue) => dress(new THREE.MeshLambertMaterial(), {
  * ever, cell is how wide its grid is (0 for none), fill how much of its colour the
  * faces have, and at, how far along the course it stands, lets a light go by.
  */
-function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, grid = 0.22 }) {
+export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, grid = 0.22 }) {
   const n = list.length;
   const [dim, hue, more] = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 4)];
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
@@ -133,7 +133,7 @@ function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, g
 }
 
 /** Whether a box, on whose long side this looks at a few points, leaves the course free. */
-function free(way, { p, size, turn = 0 }, room = 480) {
+export function free(way, { p, size, turn = 0 }, room = 480) {
   const [w, h, d] = size;
   const along = Math.max(w, d);
   const thick = Math.min(w, d) / 2;
@@ -147,7 +147,7 @@ function free(way, { p, size, turn = 0 }, room = 480) {
 }
 
 /** Square frames to fly through, and at the start of each part a wall with a hole in it. */
-function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true }) {
+export function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true }) {
   const { way, map } = kit;
   const out = [];
   const put = (s, at, x, y, w, h, d, more) => {
@@ -178,11 +178,11 @@ function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true 
 }
 
 /** The floors and towers that are really there, and the light round the holes. */
-function solids({ map }, hue) {
+export function solids({ map }, hue) {
   const own = (b, more) => ({ p: v(...b.p), size: b.size, turn: b.yaw, hue: hue(map.nearest(b.p).at), at: map.nearest(b.p).at, ...more });
   return [
-    ...map.boxes.map((b) => (b.size[1] > 1000 ? own({ ...b, p: b.p }, { cell: 512, fill: 0.05 }) : own(b, { cell: 128, fill: 0.1 }))),
-    ...rims(map.holes).map((b) => own(b, { fill: 0.9 })),
+    ...(map.boxes ?? []).map((b) => (b.size[1] > 1000 ? own({ ...b, p: b.p }, { cell: 512, fill: 0.05 }) : own(b, { cell: 128, fill: 0.1 }))),
+    ...rims(map.holes ?? []).map((b) => own(b, { fill: 0.9 })),
   ];
 }
 
@@ -199,7 +199,7 @@ function beside(way, tries, seed, [near, far], make) {
   return out;
 }
 
-const skyOf = (uniforms, body) => new THREE.ShaderMaterial({
+export const skyOf = (uniforms, body) => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, uniforms: { ...air, ...uniforms },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
   fragmentShader: `${AIR}uniform vec3 s0,s1,s2;varying vec3 d;float ln(float x,float t){float p=fwidth(x);return 1.-smoothstep(t,t+p,abs(x));}
