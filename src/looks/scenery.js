@@ -6,6 +6,8 @@ import { STEPS } from './lod.js';
 const m = new THREE.Matrix4();
 const frustum = new THREE.Frustum();
 const at = new THREE.Vector3();
+const FALL = 24000; // as far as a shadow reaches: the depth of the light's own view
+const SOFT = 80; // and how far beside the thing itself, with its soft edge
 const FIELDS = 10; // place, turn and size
 
 /** Says of a mesh that nothing will ever move it by itself. */
@@ -135,7 +137,7 @@ export class Scenery {
    * Picks what to draw in this frame, and how finely. reach: how many units away one unit of
    * change may be shown. dens: how thick the air is. What the mist has half hidden may be simpler still.
    */
-  pick(camera, reach, dens, shadows) {
+  pick(camera, reach, dens, shadows, sun) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const { planes } = frustum;
@@ -147,6 +149,19 @@ export class Scenery {
       // Whatever throws a shadow may matter from out of view, and whatever moves is not where it was: three.js looks after those.
       const mine = l.ours && !moved && !(shadows && o.castShadow);
       if (l.ours) o.frustumCulled = !mine;
+      if (l.ours && !moved && !mine) {
+        // Nor does it matter if both it and all of its shadow are to one side of the view.
+        let k = 0;
+        for (; k < 6; k++) {
+          const { normal: n, constant } = planes[k];
+          const here = n.x * l.x + n.y * l.y + n.z * l.z + constant;
+          if (here < -l.r - SOFT && here - FALL * (n.x * sun.x + n.y * sun.y + n.z * sun.z) < -l.r - SOFT) break;
+        }
+        if (k < 6) {
+          if (l.mask) o.layers.mask = l.mask = 0;
+          continue;
+        }
+      }
       if (mine) {
         let k = 0;
         while (k < 6 && planes[k].normal.x * l.x + planes[k].normal.y * l.y + planes[k].normal.z * l.z + planes[k].constant >= -l.r - 1) k++;

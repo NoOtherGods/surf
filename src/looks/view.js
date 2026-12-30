@@ -47,7 +47,13 @@ export class View {
     this.sky.renderOrder = 2;
     this.sky.frustumCulled = false;
     this.effects = new Effects(this.calm);
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.world, this.sky, this.effects.lines);
+    // Shadows are drawn on a picture of their own. If the hands were on screen by then, the phone would
+    // have to put away the whole screen and fetch it back, so they wait for the first thing after the shadows.
+    this.first = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    this.first.frustumCulled = false;
+    this.first.renderOrder = -1e9;
+    this.first.onBeforeRender = () => this.begin?.();
+    this.scene.add(this.first, this.hemi, this.sun, this.sun.target, this.world, this.sky, this.effects.lines);
     this.marks = new Markers(this.scene, '#ffffff', 1600);
     this.hands = new Hands(this.calm);
     this.hands.scene.children.filter((o) => o.isLight).forEach((o) => this.hands.scene.remove(o));
@@ -74,7 +80,8 @@ export class View {
     this.sun.castShadow = !!q.shadow;
     if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
     this.sun.shadow.map?.dispose();
-    this.sun.shadow.map = null;
+    this.sun.shadow.map = q.shadow ? shadowMap(q.shadow) : null;
+    this.sun.shadow.camera.updateProjectionMatrix(); // three.js does so only when it makes the map itself
     this.stale = true;
     this.slant();
   }
@@ -213,6 +220,7 @@ export class View {
       o.layers.mask = 1;
       o.geometry.setDrawRange(0, 3); // a triangle of each is enough
     }
+    if (this.sun.castShadow) r.initRenderTarget(this.sun.shadow.map);
     const shadows = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
     r.setScissorTest(true);
@@ -411,21 +419,28 @@ export class View {
 
     // How far off one unit of change is as big as that many pixels.
     this.scenery?.follow();
-    this.scenery?.pick(camera, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), this.quality === 'smooth' ? air.uDens.value : 0, this.sun.castShadow);
+    this.scenery?.pick(camera, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), this.quality === 'smooth' ? air.uDens.value : 0, this.sun.castShadow, this.sunAt);
     this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
     // The hands go first, into the nearest slice of the depth buffer, so that
     // no work goes into the scenery behind them.
     const { renderer: r } = this;
-    r.clear();
-    if (this.showHands && game.state === 'running') {
+    const holding = this.showHands && game.state === 'running';
+    if (holding) {
       const { hand } = QUALITY[this.quality];
       this.hands.ready?.(r, !!hand, hand);
       this.hands.update(game, yaw, dt);
+    }
+    const begin = () => {
+      this.begin = null;
+      r.clear();
+      if (!holding) return;
       const gl = r.getContext();
       gl.depthRange(0, HANDS);
       r.render(this.hands.scene, this.hands.camera);
       gl.depthRange(0, 1);
-    }
+    };
+    if (this.sun.castShadow) this.begin = begin;
+    else begin();
     r.render(this.scene, camera);
   }
 
@@ -459,6 +474,17 @@ export class View {
   get struggling() {
     return this.slow >= 6;
   }
+}
+
+/** As three.js makes it, but with next to no room for the colours, which nobody looks at. */
+function shadowMap(size) {
+  const map = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const depth = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  depth.format = THREE.DepthFormat;
+  depth.compareFunction = THREE.LessEqualCompare;
+  depth.minFilter = depth.magFilter = THREE.LinearFilter;
+  map.depthTexture = depth;
+  return map;
 }
 
 function paintSky(world) {

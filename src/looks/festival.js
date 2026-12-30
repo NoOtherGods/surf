@@ -37,7 +37,6 @@ function roof() {
 }
 
 const river = () => new THREE.ShaderMaterial({
-  transparent: true,
   uniforms: { ...air, tB: { value: strokes() }, kD: { value: rgb('#141b46') }, kW: { value: rgb('#ffb457') }, kC: { value: rgb('#5f7fd0') } },
   vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader: `${AIR}${BRUSH}uniform vec3 kD,kW,kC;varying vec2 u;varying vec3 w;void main(){
@@ -176,7 +175,7 @@ export const festival = {
       }
     }
     group.add(banners(way, soup, G.unit, { colours: ['#ff5a3c', '#ffc05a', '#7a5ac8'], pole: '#7a2f34', every: 2400, wide: 420, tall: 300, glow: 0.35, seed: 15 }));
-    const material = brushed({ size: 700, amount: 0.4, rim: 0.4 });
+    const material = brushed({ size: 700, amount: 0.4, rim: 0.4, leaves: false });
     soup.build(material, group);
     group.add(crowd(people, { size: 130, coats: ['#ff6a42', '#ffd27a', '#5fb0c0', '#f7f0e0'], lit: 0.25 }));
 

@@ -63,18 +63,30 @@ vec3 brushAt(vec3 w,vec3 n,float s){vec3 m=pow(abs(n),vec3(4.));m/=m.x+m.y+m.z;v
 vec3 laid(vec3 c,vec3 b,float k){ // warm paint in the light strokes, cool in the dark ones
   float l=(b.r-.5)*2.,h=(b.g-.5)*2.;c*=1.+l*k;c=mix(c,c*vec3(1.16,1.,.80),clamp(h*k*1.6,0.,1.));return mix(c,c*vec3(.80,.94,1.24),clamp(-h*k*1.6,0.,1.));}`;
 
-/** Paint over a colour per vertex. tint.a as in kit.js: above 0.9 it shines; 0.2 is masonry. */
-export function brushed({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, head = '', more = '', ...rest } = {}) {
+/**
+ * Paint over a colour per vertex. tint.a as in kit.js: above 0.9 it shines; 0.2 is masonry; 0.42 is leaves.
+ * A phone cannot skip what lies hidden behind a surface that may have holes, so whatever
+ * has no leaves is painted by a twin that never leaves a pixel out (`solid`).
+ */
+export function brushed({ leaves = true, ...look } = {}) {
+  const solid = brush(look, false);
+  if (!leaves) return solid;
+  const m = brush(look, true);
+  m.solid = solid;
+  return m;
+}
+
+function brush({ size = 900, amount = 0.42, key = 'brushed', rim = 0.5, head = '', more = '', ...rest }, leaves) {
   return dress(new THREE.MeshLambertMaterial(rest), {
-    key: `${key}${size}${amount}${rim}`,
+    key: `${key}${size}${amount}${rim}${leaves ? '' : 'solid'}`,
     vertex: 'attribute vec4 tint;varying vec4 vT;',
     move: 'vT=tint;',
     head: `varying vec4 vT;${BRUSH}${head}vec3 bs;`,
     uniforms: { tB: { value: strokes() } },
     body: `vec3 bn=normalize(vWN);bs=brushAt(vW,bn,${size.toFixed(1)});
-      float leafy=step(.35,vT.a)*step(vT.a,.5);if(leafy>.5){ // leaves: dabs of paint, thinning out at the edge
+      ${leaves ? `float leafy=step(.35,vT.a)*step(vT.a,.5);if(leafy>.5){ // leaves: dabs of paint, thinning out at the edge
         bs=mix(bs,brushAt(vW*1.7,bn,${(size * 0.62).toFixed(1)}),.65);float turned=abs(dot(bn,normalize(vW-cameraPosition)));
-        if(turned<.62*smoothstep(.36,.68,bs.r*.55+bs.b*.45)+.05)discard;}vec3 big=brushAt(vW+300.,bn,${(size * 4.3).toFixed(1)});
+        if(turned<.62*smoothstep(.36,.68,bs.r*.55+bs.b*.45)+.05)discard;}` : 'const float leafy=0.;'}vec3 big=brushAt(vW+300.,bn,${(size * 4.3).toFixed(1)});
       vec3 c=pow(vT.rgb,vec3(2.2));float shine=step(.9,vT.a);
       if(vT.a>.1&&vT.a<.3&&abs(bn.y)<.6){ // carved blocks, their joints drawn by hand
         vec2 q=vec2(dot(vW.xz,normalize(vec2(-bn.z,bn.x)+1e-4)),vW.y)/vec2(270.,135.)+(bs.rg-.5)*.10;q.x+=.5*mod(floor(q.y),2.);

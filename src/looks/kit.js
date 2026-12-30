@@ -151,60 +151,79 @@ export class Soup {
   }
 
   build(material, group) {
-    for (const list of this.cells.values()) {
-      const verts = list.reduce((s, { geo }) => s + geo.attributes.position.count, 0);
-      // What goes about in one piece is always seen whole; the rest gets simpler with distance.
-      const steps = list.map(({ geo, s }) => (this.size < 1e8 ? stepsOf(geo, s) : [geo.index ? geo.index.array : Uint32Array.from({ length: geo.attributes.position.count }, (_, i) => i)]));
-      const ranges = [];
-      let faces = 0;
-      for (let k = 0; k < steps[0].length; k++) {
-        if (k && steps.every((l) => l[k] === l[k - 1])) {
-          ranges.push(ranges[k - 1]); // nothing changes here
-          continue;
-        }
-        const count = steps.reduce((sum, l) => sum + l[k].length, 0);
-        ranges.push([faces, count]);
-        faces += count;
+    const solid = material?.solid; // some take only the shape
+    for (const all of this.cells.values()) {
+      // Leaves have holes. What has none is drawn by itself, which is much less work for a phone.
+      const some = solid ? all.filter(({ kind }) => kind >= 0.35 && kind <= 0.5) : [];
+      const parts = !solid ? [[all, material]] : [[some.length ? all.filter((x) => !some.includes(x)) : all, solid], [some, material]].filter(([l]) => l.length);
+      const made = parts.map(([list, m]) => this.one(list, m, group));
+      const places = made.map(({ geometry }) => geometry.attributes.position);
+      // Both get simpler at the same distance, as if they were one.
+      if (made.length > 1) {
+        const box = new THREE.Box3();
+        for (const p of places) box.union(new THREE.Box3().setFromBufferAttribute(p));
+        const ball = new THREE.Sphere(box.getCenter(v(0, 0, 0)), 0);
+        const at = v(0, 0, 0);
+        for (const p of places) for (let i = 0; i < p.count; i++) ball.radius = Math.max(ball.radius, at.fromBufferAttribute(p, i).distanceTo(ball.center));
+        for (const { geometry } of made) geometry.boundingSphere = ball.clone();
       }
-      const [p, n, t, idx] = [new Float32Array(verts * 3), new Int8Array(verts * 4), new Uint8Array(verts * 4), listOf(faces, verts)];
-      const [a, b] = [v(0, 0, 0), v(0, 0, 0)];
-      const seen = new Map();
-      const bytes = (hex) => seen.get(hex) ?? (seen.set(hex, rgb(hex).toArray().map((x) => Math.round(x * 255))), seen.get(hex));
-      let o = 0;
-      const firsts = [];
-      for (const { geo, m, nm, colour, kind } of list) {
-        const { position, normal } = geo.attributes;
-        for (let i = 0; i < position.count; i++) {
-          a.fromBufferAttribute(position, i);
-          b.fromBufferAttribute(normal, i);
-          const c = bytes(typeof colour === 'function' ? colour(a.x, a.y, a.z, b.x, b.y, b.z) : colour);
-          t.set([...c, Math.round(kind * 255)], (o + i) * 4);
-          a.applyMatrix4(m).toArray(p, (o + i) * 3);
-          b.applyMatrix3(nm).normalize();
-          n.set([b.x * 127, b.y * 127, b.z * 127, 0], (o + i) * 4);
-        }
-        firsts.push(o);
-        o += position.count;
-      }
-      let k = 0;
-      for (let step = 0; step < ranges.length; step++) if (ranges[step] !== ranges[step - 1]) steps.forEach((l, item) => {
-        for (const i of l[step]) idx[k++] = firsts[item] + i;
-      });
-      const out = new THREE.BufferGeometry();
-      out.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      out.setAttribute('normal', new THREE.BufferAttribute(n, 4, true));
-      out.setAttribute('tint', new THREE.BufferAttribute(t, 4, true));
-      out.setIndex(new THREE.BufferAttribute(idx, 1));
-      out.computeBoundingSphere();
-      // Shapes in one piece are small, and others are made from them.
-      if (this.size < 1e8) [...Object.values(out.attributes), out.index].forEach(handOff);
-      const mesh = new THREE.Mesh(out, material);
-      if (ranges.length > 1) setRanges(mesh, ranges);
-      if (this.size < 1e8) still(mesh);
-      mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh);
     }
     this.cells.clear();
+  }
+
+  one(list, material, group) {
+    const verts = list.reduce((s, { geo }) => s + geo.attributes.position.count, 0);
+    // What goes about in one piece is always seen whole; the rest gets simpler with distance.
+    const steps = list.map(({ geo, s }) => (this.size < 1e8 ? stepsOf(geo, s) : [geo.index ? geo.index.array : Uint32Array.from({ length: geo.attributes.position.count }, (_, i) => i)]));
+    const ranges = [];
+    let faces = 0;
+    for (let k = 0; k < steps[0].length; k++) {
+      if (k && steps.every((l) => l[k] === l[k - 1])) {
+        ranges.push(ranges[k - 1]); // nothing changes here
+        continue;
+      }
+      const count = steps.reduce((sum, l) => sum + l[k].length, 0);
+      ranges.push([faces, count]);
+      faces += count;
+    }
+    const [p, n, t, idx] = [new Float32Array(verts * 3), new Int8Array(verts * 4), new Uint8Array(verts * 4), listOf(faces, verts)];
+    const [a, b] = [v(0, 0, 0), v(0, 0, 0)];
+    const seen = new Map();
+    const bytes = (hex) => seen.get(hex) ?? (seen.set(hex, rgb(hex).toArray().map((x) => Math.round(x * 255))), seen.get(hex));
+    let o = 0;
+    const firsts = [];
+    for (const { geo, m, nm, colour, kind } of list) {
+      const { position, normal } = geo.attributes;
+      for (let i = 0; i < position.count; i++) {
+        a.fromBufferAttribute(position, i);
+        b.fromBufferAttribute(normal, i);
+        const c = bytes(typeof colour === 'function' ? colour(a.x, a.y, a.z, b.x, b.y, b.z) : colour);
+        t.set([...c, Math.round(kind * 255)], (o + i) * 4);
+        a.applyMatrix4(m).toArray(p, (o + i) * 3);
+        b.applyMatrix3(nm).normalize();
+        n.set([b.x * 127, b.y * 127, b.z * 127, 0], (o + i) * 4);
+      }
+      firsts.push(o);
+      o += position.count;
+    }
+    let k = 0;
+    for (let step = 0; step < ranges.length; step++) if (ranges[step] !== ranges[step - 1]) steps.forEach((l, item) => {
+      for (const i of l[step]) idx[k++] = firsts[item] + i;
+    });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(n, 4, true));
+    out.setAttribute('tint', new THREE.BufferAttribute(t, 4, true));
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.computeBoundingSphere();
+    // Shapes in one piece are small, and others are made from them.
+    if (this.size < 1e8) [...Object.values(out.attributes), out.index].forEach(handOff);
+    const mesh = new THREE.Mesh(out, material);
+    if (ranges.length > 1) setRanges(mesh, ranges);
+    if (this.size < 1e8) still(mesh);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
   }
 }
 
