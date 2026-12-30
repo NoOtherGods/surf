@@ -2,6 +2,7 @@
 // stand right beside the course, so that every view has a near, a middle and a far.
 import * as THREE from 'three';
 import { AIR, air, dice, dress, mix, rgb, v } from './kit.js';
+import { inCells } from './scenery.js';
 
 const PROFILE = {
   peaks: (k) => `float a=0.,s=.55;vec2 q=p*${k};for(int i=0;i<5;i++){float r=1.-abs(2.*vnoise(q)-1.);a+=s*r*r;q=q*2.1+9.;s*=.48;}return a;`,
@@ -88,8 +89,7 @@ export function cloth(spots, colours, { wide = 620, tall = 190, tail = 0.55, glo
     dye.set(rgb(colours[i % colours.length]).toArray(), i * 3);
   });
   g.setAttribute('dye', new THREE.InstancedBufferAttribute(dye, 3));
-  mesh.frustumCulled = false;
-  return mesh;
+  return inCells(mesh, 20000, (i) => Math.max(spots[i].wide ?? wide, spots[i].tall ?? tall));
 }
 
 /** Tall poles with streamers, close by: the nearest layer of worlds that have little else there. */

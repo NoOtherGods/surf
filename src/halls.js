@@ -348,7 +348,11 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     const look = (s) => {
       for (const q of s.part) {
         const d = (q.p[0] - x) ** 2 + (q.p[1] - y) ** 2 + (q.p[2] - z) ** 2;
-        if (d < gap || (d === gap && q.at < best.at)) [best, gap, stretch] = [q, d, s];
+        if (d < gap || (d === gap && q.at < best.at)) {
+          best = q;
+          gap = d;
+          stretch = s;
+        }
       }
     };
     look(last.stretch);

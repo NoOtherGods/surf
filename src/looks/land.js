@@ -2,6 +2,7 @@
 // a crest on both sides, in fine squares near the course and coarse ones far off.
 import * as THREE from 'three';
 import { fbm, mix, smooth, clamp } from './kit.js';
+import { still } from './scenery.js';
 
 /**
  * low: how far under the course the ground stays. wide: half the valley floor.
@@ -14,6 +15,7 @@ export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 
   // Points far away never matter here, and a point every few steps is plenty.
   const pts = way.path.filter((s, i) => i % Math.max(1, Math.round(420 / (way.length / way.path.length))) === 0).map((s) => s.p);
   const near = new Map();
+  let built = false;
   const around = (x, z) => {
     const [i, j] = [Math.round(x / 7200), Math.round(z / 7200)];
     const id = `${i} ${j}`;
@@ -33,26 +35,29 @@ export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 
     let cap = Infinity;
     let best = Infinity;
     let y = 0;
-    let side = [0, 0];
+    let [sx, sz] = [0, 0];
     const turn = fbm(x / 2400 + seed, z / 2400, 3);
     const lean = steep * mix(0.55, 1.6, turn);
     for (const p of around(x, z)) {
-      const d = Math.hypot(p[0] - x, p[2] - z);
+      const d = Math.sqrt((p[0] - x) ** 2 + (p[2] - z) ** 2);
       cap = Math.min(cap, p[1] + low + Math.max(0, d - wide) * lean);
       if (d < best) {
-        [best, y] = [d, p[1]];
-        side = [x - p[0], z - p[2]];
+        best = d;
+        y = p[1];
+        sx = x - p[0];
+        sz = z - p[2];
       }
     }
     const top = y + crest * mix(0.35, 1.25, fbm(x / 9000 + seed * 3, z / 9000, 3)) + rough * (fbm(x / 3000, z / 3000 + seed, 4) - 0.5) * 2 - Math.max(0, best - 9000) * 0.12;
     let h = Math.min(cap, top) + smooth(wide * 0.6, wide * 2, best) * 220 * (fbm(x / 700 + seed, z / 700, 3) - 0.5);
-    if (shape) h = Math.min(cap, shape(x, z, h, { d: best, y, side }));
+    if (shape) h = Math.min(cap, shape(x, z, h, { d: best, y, side: [sx, sz] }));
     if (step) {
       const k = h / step + 0.6 * fbm(x / 5000, z / 5000, 2);
       const f = k - Math.floor(k);
       h = Math.min(cap + 60, h + (smooth(0.62, 0.98, f) - f) * step * 0.9);
     }
-    cache.set(id, h);
+    // While riding it would only grow, and every so often a frame would wait for that.
+    if (!built) cache.set(id, h);
     return h;
   };
   const group = new THREE.Group();
@@ -63,10 +68,14 @@ export function terrain(way, { seed = 1, low, wide, steep, crest, rough, step = 
       const { d } = way.near(...c);
       if (d > reach) continue;
       const n = d < close ? fine : Math.round(d < close * 1.9 ? fine / 3 : fine / 6);
-      group.add(patch(i * tile, j * tile, tile, n, height, material, uv));
+      group.add(still(patch(i * tile, j * tile, tile, n, height, material, uv)));
     }
   }
-  return { group, height };
+  const settle = () => {
+    built = true;
+    cache.clear();
+  };
+  return { group, height, settle };
 }
 
 function patch(x0, z0, size, n, height, material) {

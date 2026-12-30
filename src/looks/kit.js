@@ -2,6 +2,7 @@
 // painted material, ramps swept from a course's shapes, and a mesh collector.
 import * as THREE from 'three';
 import { handOff, listOf, setRanges, stepsOf } from './lod.js';
+import { still } from './scenery.js';
 import { mergeGeometries } from './merge.js';
 
 export const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -199,6 +200,7 @@ export class Soup {
       if (this.size < 1e8) [...Object.values(out.attributes), out.index].forEach(handOff);
       const mesh = new THREE.Mesh(out, material);
       if (ranges.length > 1) setRanges(mesh, ranges);
+      if (this.size < 1e8) still(mesh);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -392,7 +394,7 @@ export function layRamps(map, material, group, shape, hue) {
   for (const list of near.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(list), material);
     mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+    group.add(still(mesh));
   }
   return [...movers].flatMap(([mover, meshes]) => meshes.map((mesh) => ({ mover, mesh })));
 }

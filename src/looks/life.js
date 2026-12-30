@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { besides, cloth } from './depth.js';
 import { AIR, air, clamp, dice, mix, rgb, smooth, v } from './kit.js';
+import { still } from './scenery.js';
 
 const TAU = Math.PI * 2;
 const quad = () => {
@@ -67,7 +68,7 @@ export function crowd(places, { size = 105, coats, skin = '#d9a27c', lit = 0 }) 
     const mesh = new THREE.InstancedMesh(g, m, list.length);
     list.forEach((q, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(q.p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), q.yaw ?? 0), v(size, size * (0.85 + 0.3 * ((i * 0.618) % 1)), size))));
     mesh.computeBoundingSphere();
-    out.add(mesh);
+    out.add(still(mesh));
   }
   return out;
 }
@@ -88,7 +89,7 @@ export function ribbon(way, { width, down, material, step = 260 }) {
   });
   const [xs, ys, zs] = [even((s) => s.p.x, 6), even((s) => s.p.y, 9), even((s) => s.p.z, 6)];
   const m = 9;
-  const [p, uv, idx] = [[], [], []];
+  const [p, uv, parts] = [[], [], []];
   const bed = [];
   spots.forEach((s, i) => {
     const [a, b] = [Math.max(0, i - 1), Math.min(spots.length - 1, i + 1)];
@@ -105,6 +106,7 @@ export function ribbon(way, { width, down, material, step = 260 }) {
     const crossed = way.around(xs[i], zs[i], width / 2 + 900).some((q) => Math.abs(q.at - s.d) > width + 2500 && Math.hypot(q.p[0] - xs[i], q.p[2] - zs[i]) < width / 2 + 900 && q.p[1] < y + 1300 && q.p[1] > y - 9000);
     bed[i].dry = crossed;
     if (crossed) return;
+    const idx = (parts[Math.floor(i / 40)] ??= []);
     for (let j = 0; j < m - 1; j++) {
       const k = i * m + j;
       idx.push(k - m, k - m + 1, k, k, k - m + 1, k + 1);
@@ -113,10 +115,23 @@ export function ribbon(way, { width, down, material, step = 260 }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
+  g.setIndex(parts.flat());
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, material);
-  mesh.frustumCulled = false;
+  // In stretches, drawn in the order they flow, and only those in view.
+  const mesh = new THREE.Group();
+  const corner = v(0, 0, 0);
+  parts.forEach((idx, i) => {
+    const part = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
+    part.setIndex(idx);
+    const box = new THREE.Box3();
+    for (const k of idx) box.expandByPoint(corner.fromArray(p, k * 3));
+    part.boundingBox = box;
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const one = new THREE.Mesh(part, material);
+    one.renderOrder = i * 1e-6;
+    mesh.add(still(one));
+  });
   return { mesh, bed };
 }
 

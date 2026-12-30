@@ -131,7 +131,7 @@ export function own(geo) {
 export function lighten(world) {
   const found = [];
   world.traverse((o) => {
-    if (o.isInstancedMesh && !o.userData.ranges && o.geometry.attributes.normal) found.push(o);
+    if (o.isInstancedMesh && !o.userData.ranges && !o.userData.whole && o.geometry.attributes.normal) found.push(o);
   });
   const m = new THREE.Matrix4();
   const s = new THREE.Vector3();
@@ -166,33 +166,5 @@ export function lighten(world) {
     mesh.geometry = own;
     if (!mesh.boundingSphere) mesh.computeBoundingSphere();
     setRanges(mesh, ranges);
-  }
-}
-
-/** Everything in a world that has steps. */
-export function steppedIn(world) {
-  const list = [];
-  world.traverse((o) => {
-    if (o.userData.ranges) list.push({ mesh: o, ball: o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere, step: -1 });
-  });
-  return list;
-}
-
-const at = new THREE.Vector3();
-/**
- * Picks every step for this frame. reach: how many units away one unit of change may be shown.
- * dens: how thick the air is. What the mist has half hidden may be simpler still.
- */
-export function pickSteps(list, eye, reach, dens = 0) {
-  for (const l of list) {
-    let d = Math.max(0, at.copy(l.ball.center).applyMatrix4(l.mesh.matrixWorld).distanceTo(eye) - l.ball.radius);
-    d /= Math.max(0.2, Math.exp(-((d * dens) ** 1.25))); // as inAir in kit.js
-    let k = 0;
-    while (k < STEPS.length && STEPS[k] * reach * (k < l.step ? 0.92 : 1) < d) k++;
-    if (k === l.step) continue;
-    l.step = k;
-    const [from, count] = l.mesh.userData.ranges[k];
-    l.mesh.geometry.setDrawRange(from, count);
-    l.mesh.layers.mask = count ? 1 : 0; // nothing left of it from here
   }
 }

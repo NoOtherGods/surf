@@ -8,6 +8,7 @@ export class BrushTree {
   constructor(brushes) {
     this.brushes = brushes;
     this.found = [];
+    this.stack = [];
     this.root = this.build(brushes.map((_, i) => i));
   }
 
@@ -29,22 +30,26 @@ export class BrushTree {
   }
 
   near(p, q) {
-    this.found.length = 0;
-    const lo = [0, 1, 2].map((a) => Math.min(p[a], q[a]) - REACH);
-    const hi = [0, 1, 2].map((a) => Math.max(p[a], q[a]) + REACH);
-    const stack = [this.root];
+    const { found, stack } = this;
+    found.length = 0;
+    const [x0, y0, z0] = [Math.min(p[0], q[0]) - REACH, Math.min(p[1], q[1]) - REACH, Math.min(p[2], q[2]) - REACH];
+    const [x1, y1, z1] = [Math.max(p[0], q[0]) + REACH, Math.max(p[1], q[1]) + REACH, Math.max(p[2], q[2]) + REACH];
+    stack.push(this.root);
     while (stack.length) {
       const n = stack.pop();
-      if (n.lo[0] > hi[0] || n.hi[0] < lo[0] || n.lo[1] > hi[1] || n.hi[1] < lo[1] || n.lo[2] > hi[2] || n.hi[2] < lo[2]) continue;
-      if (n.ids) for (const i of n.ids) this.found.push(this.brushes[i]);
+      if (n.lo[0] > x1 || n.hi[0] < x0 || n.lo[1] > y1 || n.hi[1] < y0 || n.lo[2] > z1 || n.hi[2] < z0) continue;
+      if (n.ids) for (const i of n.ids) found.push(this.brushes[i]);
       else stack.push(n.a, n.b);
     }
-    return this.found;
+    return found;
   }
 }
 
 /** Is the player's hull at p touching this volume? */
-export const inside = (volume, p) => volume.planes.every(({ n, d }) => dot(p, n) <= d);
+export function inside({ planes }, p) {
+  for (let i = 0; i < planes.length; i++) if (!(dot(p, planes[i].n) <= planes[i].d)) return false;
+  return true;
+}
 
 /** Maps are stored as gzip in base64. */
 export async function unpackMap(text) {

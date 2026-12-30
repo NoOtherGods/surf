@@ -1417,8 +1417,11 @@ function frame(now) {
 
   if (hintTimer > 0 && !paused && (hintTimer -= dt) <= 0) $('hint').firstChild?.classList.add('gone');
   if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';
-  $('padA').classList.toggle('on', input.keys === -1);
-  $('padD').classList.toggle('on', input.keys === 1);
+  if (input.keys !== shown.keys) {
+    shown.keys = input.keys;
+    $('padA').classList.toggle('on', input.keys === -1);
+    $('padD').classList.toggle('on', input.keys === 1);
+  }
   if (++frames % 4) return; // the rest is readable at 15 Hz
   sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running', game.wind ? Math.min(1, Math.hypot(...game.wind) / 600) : 0);
   if (game.wind && !paused) windy(game.wind);

@@ -8,7 +8,8 @@ import { AutoPitch } from '../camera.js';
 import { HANDS, Markers, landingFor } from '../markers.js';
 import { rims, signs } from './rims.js';
 import { AIR, Way, air, dye, layRamps, paintedRamps, rgb, v } from './kit.js';
-import { lighten, pickSteps, steppedIn } from './lod.js';
+import { lighten } from './lod.js';
+import { Scenery, still, twins } from './scenery.js';
 import { streaks } from './wind.js';
 import { specks } from './worlds.js';
 import { horizon } from './depth.js';
@@ -117,7 +118,7 @@ export class View {
     this.ground = null;
     this.ticks = [];
     this.movers = [];
-    this.stepped = [];
+    this.scenery = null;
   }
 
   /** Puts up a world's scenery round a course. */
@@ -163,10 +164,12 @@ export class View {
     if (world.horizon) this.world.add(horizon(this.way, world.horizon));
     if (world.specks && !this.calm) this.world.add(specks(world.specks));
 
-    lighten(this.world);
-    this.stepped = steppedIn(this.world);
     const wind = streaks(map, this.way, world.wind);
     if (wind) this.world.add(wind);
+    lighten(this.world);
+    twins(this.world);
+    this.scenery = new Scenery(this.world);
+    land?.settle?.();
 
     // Light for the hands, taken from the same sky.
     const dome = new THREE.Scene();
@@ -214,7 +217,11 @@ export class View {
     r.shadowMap.autoUpdate = false;
     r.setScissorTest(true);
     r.setScissor(0, 0, 1, 1);
+    // What only shows up once riding: the next frame hides it again.
+    const later = [this.effects.lines, this.marks.landing, this.marks.danger].filter((o) => !o.visible);
+    for (const o of later) o.visible = true;
     r.render(this.scene, this.camera);
+    for (const o of later) o.visible = false;
     this.handsOver();
     r.shadowMap.autoUpdate = shadows;
     // Backwards, because some of them share a shape.
@@ -353,7 +360,7 @@ export class View {
     const flying = game.state === 'running' && !game.rampNormal;
     const ticks = game.state === 'ready' ? 0 : game.ticks;
     const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
-    for (const { mover, mesh } of this.movers) mesh.position.set(...mover.shift(ticks));
+    for (const { mover, mesh } of this.movers) mesh.position.fromArray(mover.shift(ticks));
     this.effects.update(game, pos, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
     air.uTime.value = this.time;
@@ -403,7 +410,8 @@ export class View {
     } else this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunAt, 1000);
 
     // How far off one unit of change is as big as that many pixels.
-    pickSteps(this.stepped, camera.position, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), this.quality === 'smooth' ? air.uDens.value : 0);
+    this.scenery?.follow();
+    this.scenery?.pick(camera, (this.canvas.height || 1) / (2 * Math.tan((camera.fov * Math.PI) / 360) * QUALITY[this.quality].error), this.quality === 'smooth' ? air.uDens.value : 0, this.sun.castShadow);
     this.marks.update(pos, land, ghostPos, !!this.showGuide && !touring);
     // The hands go first, into the nearest slice of the depth buffer, so that
     // no work goes into the scenery behind them.

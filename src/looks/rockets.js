@@ -56,7 +56,6 @@ function flame() {
   const g = new THREE.CylinderGeometry(0.045, 0.012, 0.75, 20, 8, true).translate(0, -0.36, 0);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...FLAME, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...air } }));
   m.renderOrder = 5;
-  m.frustumCulled = false;
   return m;
 }
 
@@ -158,11 +157,11 @@ export const rockets = {
       const cloud = smoke(puffs, { lean, pull, hold, low: 0.02 });
       body.castShadow = true;
       for (const m of [body, fire]) { m.scale.setScalar(tall); m.position.copy(p); }
-      body.frustumCulled = false;
       cloud.mesh.scale.setScalar(tall);
       cloud.mesh.position.copy(p);
       into.add(body, fire, cloud.mesh);
       let T = -1;
+      let resting = false;
       cloud.uLand.value = land ? 1 : 0;
       const down = 11;
       ticks.push((t, dt, y, pos, at) => {
@@ -170,6 +169,8 @@ export const rockets = {
         if (T < 0 && ahead < lead && ahead > -lead * 0.35) T = 0;
         if (T >= 0) T = Math.min(seconds + 1, T + dt);
         if (Math.abs(ahead) > lead * 2.2) T = -1;
+        if (T < 0 && resting) return;
+        resting = T < 0;
         const f = land ? Math.max(0, down - Math.max(0, T)) : Math.max(0, T - hold);
         const h = 0.5 * (land ? pull * 0.55 : pull) * f * f;
         const [x, z] = lean.map((c) => c * h * h * 0.02);
@@ -319,7 +320,6 @@ export const rockets = {
     for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(jg.children[0].geometry, jm);
       m.scale.setScalar(620);
-      m.frustumCulled = false;
       m.castShadow = true;
       group.add(m);
       let far = null;

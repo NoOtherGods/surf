@@ -277,9 +277,12 @@ function lowNear(map, pos) {
     return all.set(id, Math.min(all.get(id) ?? Infinity, p[1]));
   }, new Map());
   const [i, j] = [Math.floor(pos[0] / 3500), Math.floor(pos[2] / 3500)];
+  if (map.lowIn?.i === i && map.lowIn.j === j) return map.lowIn.low;
   let low = Infinity;
   for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) low = Math.min(low, map.squares.get(`${i + a} ${j + b}`) ?? Infinity);
-  return low < Infinity ? low : map.nearest(pos).p[1];
+  if (low === Infinity) return map.nearest(pos).p[1];
+  map.lowIn = { i, j, low };
+  return low;
 }
 
 const markAt = ([x, y, z, a, b, c, yaw], stage) => ({ pos: [x, y, z], vel: [a, b, c], yaw, stage });

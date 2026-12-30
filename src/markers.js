@@ -12,7 +12,9 @@ const over = (material) => Object.assign(material, {
   onBeforeCompile: (s) => (s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position.z=${(2 * HANDS - 0.998).toFixed(4)}*gl_Position.w;`)),
 });
 const FACE = new THREE.Vector3(0, 0, 1);
-const apart = (a, b) => Math.hypot(...add(a, b, -1));
+const N = new THREE.Vector3();
+const DART = new THREE.Object3D();
+const apart = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 
 /** Where a flight ends, counting a moving ramp as staying where it is now. */
 export function landingFor(map, pos, vel, ticks) {
@@ -38,14 +40,14 @@ export class Markers {
     );
     this.landing = new THREE.Mesh(
       new THREE.RingGeometry(26, 36, 32),
-      over(new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })),
+      over(new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.85, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })),
     );
     const dart = new THREE.ConeGeometry(30, 110, 4).rotateY(Math.PI / 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2);
     this.darts = new THREE.InstancedMesh(dart, new THREE.MeshBasicMaterial({ color: GUIDE }), 14);
     this.darts.frustumCulled = false;
     const cross = new THREE.Shape();
     [[1, 0], [6, 5], [5, 6], [0, 1], [-5, 6], [-6, 5], [-1, 0], [-6, -5], [-5, -6], [0, -1], [5, -6], [6, -5]].forEach(([x, y], i) => cross[i ? 'lineTo' : 'moveTo'](x * 9, y * 9));
-    this.danger = new THREE.Mesh(new THREE.ShapeGeometry(cross), over(new THREE.MeshBasicMaterial({ color: '#ff2036', side: THREE.DoubleSide, transparent: true, depthWrite: false })));
+    this.danger = new THREE.Mesh(new THREE.ShapeGeometry(cross), over(new THREE.MeshBasicMaterial({ color: '#ff2036', side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false })));
     // Over everything, or the course covers them.
     this.landing.renderOrder = this.danger.renderOrder = 7;
     this.all = [this.ghost, this.landing, this.darts, this.danger];
@@ -59,11 +61,12 @@ export class Markers {
     const crash = far > 120 && guide && land.lost > 0.35;
     landing.visible = far > 120 && !crash;
     danger.visible = crash;
-    landing.material.color.set(guide ? GUIDE : this.ring);
+    const colour = guide ? GUIDE : this.ring;
+    if (colour !== this.colour) landing.material.color.set((this.colour = colour));
     if (far > 120) {
-      const n = new THREE.Vector3(...land.normal);
+      const n = N.fromArray(land.normal);
       const mark = crash ? danger : landing;
-      mark.position.set(...land.point).addScaledVector(n, 2 - HULL_HALF);
+      mark.position.fromArray(land.point).addScaledVector(n, 2 - HULL_HALF);
       mark.quaternion.setFromUnitVectors(FACE, n);
       mark.scale.setScalar(Math.max(1, far / (crash ? 700 : this.grow)));
     }
@@ -73,7 +76,7 @@ export class Markers {
     darts.visible = guide && !!this.route;
     if (!darts.visible) return;
     const line = this.route.ahead(pos, darts.count);
-    const m = new THREE.Object3D();
+    const m = DART;
     for (let i = 0; i < darts.count; i++) {
       const p = line[i];
       const next = line[i + 1];

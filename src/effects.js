@@ -1,6 +1,6 @@
 // Speed streaks in the air around the player, and sparks off the ramps.
 import * as THREE from 'three';
-import { add, cross, normalize, EYE, HULL_HALF } from './physics.js';
+import { EYE, HULL_HALF } from './physics.js';
 
 const STREAKS = 46;
 const SPARKS = 36;
@@ -8,7 +8,7 @@ const SPARKS = 36;
 export class Effects {
   constructor(calm) {
     this.calm = calm;
-    this.points = Array.from({ length: STREAKS }, () => null);
+    this.points = Array.from({ length: STREAKS }, () => [0, 0, 0]);
     this.sparks = Array.from({ length: SPARKS }, () => ({ life: 0, p: [0, 0, 0], v: [0, 0, 0] }));
     const n = STREAKS + SPARKS;
     this.position = new THREE.BufferAttribute(new Float32Array(n * 12), 3).setUsage(THREE.DynamicDrawUsage);
@@ -17,10 +17,12 @@ export class Effects {
     geometry.setAttribute('position', this.position);
     geometry.setAttribute('color', this.colour);
     geometry.setIndex(Array.from({ length: n }, (_, i) => [0, 1, 2, 2, 1, 3].map((k) => i * 4 + k)).flat());
-    this.lines = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    this.lines = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }));
     this.lines.frustumCulled = false;
     this.lines.renderOrder = 6;
     this.turn = 0;
+    this.shown = 0; // how many there are to draw
+    this.spread = false; // whether the streaks are about the player yet
     this.setColours(['#ffffff']);
   }
 
@@ -28,59 +30,100 @@ export class Effects {
     this.colours = list.map((c) => new THREE.Color(c));
   }
 
-  /** A ribbon from a to b that faces the eye, fading out towards b. */
-  line(i, a, b, width, colour, alpha) {
+  /** The next ribbon: from a on along `way`, facing the eye and fading out towards its end. */
+  line(ax, ay, az, wx, wy, wz, width, colour, alpha) {
     // Relative to the player, so far from the start the lines stay steady.
-    const side = normalize(cross(add(b, a, -1), add(a, [0, EYE, 0], -1)));
-    [a, b].forEach((p, k) => {
-      for (const s of [-1, 1]) {
-        const v = i * 4 + k * 2 + (s > 0 ? 1 : 0);
-        this.position.setXYZ(v, ...add(p, side, s * width));
-        this.colour.setXYZW(v, colour.r, colour.g, colour.b, k ? 0 : alpha);
+    const [ex, ey, ez] = [ax, ay - EYE, az];
+    let [sx, sy, sz] = [wy * ez - wz * ey, wz * ex - wx * ez, wx * ey - wy * ex];
+    const l = Math.sqrt(sx * sx + sy * sy + sz * sz) / width || 1;
+    sx /= l;
+    sy /= l;
+    sz /= l;
+    const { array: p } = this.position;
+    const { array: c } = this.colour;
+    let k = this.shown * 12;
+    let j = this.shown * 16;
+    this.shown++;
+    for (let end = 0; end < 2; end++) {
+      const [x, y, z] = [ax + wx * end, ay + wy * end, az + wz * end];
+      for (let s = -1; s < 2; s += 2) {
+        p[k++] = x + sx * s;
+        p[k++] = y + sy * s;
+        p[k++] = z + sz * s;
+        c[j++] = colour.r;
+        c[j++] = colour.g;
+        c[j++] = colour.b;
+        c[j++] = end ? 0 : alpha;
       }
-    });
+    }
   }
 
   update(game, pos, dt) {
-    this.lines.position.set(...pos);
     const { vel } = game;
-    const speed = Math.hypot(...vel);
+    const { points, sparks, colours, lines } = this;
+    lines.position.set(pos[0], pos[1], pos[2]);
+    this.shown = 0;
+    const speed = Math.hypot(vel[0], vel[1], vel[2]);
     const strength = this.calm || game.state !== 'running' ? 0 : Math.max(0, Math.min(1, (speed - 1300) / 1200));
-    const dir = vel.map((c) => c / Math.max(1, speed));
+    const by = Math.max(1, speed);
+    const [dx, dy, dz] = [vel[0] / by, vel[1] / by, vel[2] / by];
     // Two directions across the way we fly.
-    const flat = Math.hypot(dir[0], dir[2]) || 1;
-    const right = [-dir[2] / flat, 0, dir[0] / flat];
-    const up = [-dir[0] * dir[1] / flat, flat, (-dir[2] * dir[1]) / flat];
-    for (let i = 0; i < STREAKS; i++) {
-      let p = this.points[i];
-      const gone = p && add(p, pos, -1).reduce((s, c, k) => s + c * dir[k], 0);
-      if (!p || gone < -100 || gone > 2600 || game.teleported) {
-        const turn = Math.random() * Math.PI * 2;
-        const wide = 130 + Math.random() * 420;
-        const ahead = p && !game.teleported ? 1500 + Math.random() * 900 : Math.random() * 2400;
-        p = [0, 1, 2].map((k) => pos[k] + dir[k] * ahead + (right[k] * Math.cos(turn) + up[k] * Math.sin(turn)) * wide);
-        this.points[i] = p;
+    const flat = Math.hypot(dx, dz) || 1;
+    const [rx, rz] = [-dz / flat, dx / flat];
+    const [ux, uy, uz] = [(-dx * dy) / flat, flat, (-dz * dy) / flat];
+    // Too slow to see any: they are spread out anew once there is something to see.
+    if (!strength) this.spread = false;
+    else {
+      const fresh = !this.spread || game.teleported;
+      this.spread = true;
+      const long = 60 + 260 * strength;
+      for (let i = 0; i < STREAKS; i++) {
+        const p = points[i];
+        const gone = (p[0] - pos[0]) * dx + (p[1] - pos[1]) * dy + (p[2] - pos[2]) * dz;
+        if (fresh || gone < -100 || gone > 2600) {
+          const turn = Math.random() * Math.PI * 2;
+          const wide = 130 + Math.random() * 420;
+          const ahead = fresh ? Math.random() * 2400 : 1500 + Math.random() * 900;
+          const [c, s] = [Math.cos(turn) * wide, Math.sin(turn) * wide];
+          p[0] = pos[0] + dx * ahead + rx * c + ux * s;
+          p[1] = pos[1] + dy * ahead + uy * s;
+          p[2] = pos[2] + dz * ahead + rz * c + uz * s;
+        }
+        this.line(p[0] - pos[0], p[1] - pos[1], p[2] - pos[2], dx * long, dy * long, dz * long, 1.6, colours[i % colours.length], strength * 0.55);
       }
-      const a = add(p, pos, -1);
-      this.line(i, a, add(a, dir, 60 + 260 * strength), 1.6, this.colours[i % this.colours.length], strength * 0.55);
     }
-    const riding = !this.calm && game.state === 'running' && game.rampNormal && speed > 700;
-    this.turn += riding ? dt * 55 : 0;
-    this.sparks.forEach((s, i) => {
-      if (s.life <= 0 && this.turn >= 1) {
+    const n = !this.calm && game.state === 'running' && speed > 700 ? game.rampNormal : null;
+    this.turn += n ? dt * 55 : 0;
+    for (let i = 0; i < SPARKS; i++) {
+      const s = sparks[i];
+      const { p, v } = s;
+      if (s.life <= 0) {
+        if (this.turn < 1 || !n) continue;
         this.turn -= 1;
         s.life = 0.35 + Math.random() * 0.3;
         // Thrown up just ahead of the feet, where they can be seen.
-        s.p = add(add(add(pos, dir, 170 + Math.random() * 160), game.rampNormal, 4 - HULL_HALF), right, (Math.random() - 0.5) * 60);
-        s.v = [0, 1, 2].map((k) => vel[k] * 0.72 + game.rampNormal[k] * (90 + Math.random() * 190) + (Math.random() - 0.5) * 160);
+        const ahead = 170 + Math.random() * 160;
+        const side = (Math.random() - 0.5) * 60;
+        p[0] = pos[0] + dx * ahead + n[0] * (4 - HULL_HALF) + rx * side;
+        p[1] = pos[1] + dy * ahead + n[1] * (4 - HULL_HALF);
+        p[2] = pos[2] + dz * ahead + n[2] * (4 - HULL_HALF) + rz * side;
+        for (let k = 0; k < 3; k++) v[k] = vel[k] * 0.72 + n[k] * (90 + Math.random() * 190) + (Math.random() - 0.5) * 160;
       }
       s.life -= dt;
-      s.v[1] -= 600 * dt;
-      s.p = add(s.p, s.v, dt);
-      const a = add(s.p, pos, -1);
-      this.line(STREAKS + i, a, add(a, s.v, -0.018), 1.3, this.colours[i % this.colours.length], s.life > 0 ? Math.min(1, s.life * 4) : 0);
-    });
+      v[1] -= 600 * dt;
+      for (let k = 0; k < 3; k++) p[k] += v[k] * dt;
+      if (s.life > 0) this.line(p[0] - pos[0], p[1] - pos[1], p[2] - pos[2], v[0] * -0.018, v[1] * -0.018, v[2] * -0.018, 1.3, colours[i % colours.length], Math.min(1, s.life * 4));
+    }
     if (this.turn > 3) this.turn = 0;
-    this.position.needsUpdate = this.colour.needsUpdate = true;
+    // Only what is to be seen goes to the graphics card.
+    const { shown } = this;
+    lines.visible = shown > 0;
+    lines.geometry.setDrawRange(0, shown * 6);
+    if (!shown) return;
+    for (const [a, size] of [[this.position, 12], [this.colour, 16]]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, shown * size);
+      a.needsUpdate = true;
+    }
   }
 }

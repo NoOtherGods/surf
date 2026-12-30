@@ -4,6 +4,7 @@
 // can be drawn crisp from any distance, and thousands of them cost one draw.
 import * as THREE from 'three';
 import { AIR, RAMP_HEAD, Soup, air, clamp, dice, dress, mix, painted, rgb, v } from './kit.js';
+import { inCells } from './scenery.js';
 import { levelOf } from '../levels.js';
 import { rims } from './rims.js';
 
@@ -128,8 +129,7 @@ function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, g
   mesh.geometry.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3));
   mesh.geometry.setAttribute('hue', new THREE.InstancedBufferAttribute(hue, 3));
   mesh.geometry.setAttribute('more', new THREE.InstancedBufferAttribute(more, 4));
-  mesh.frustumCulled = false;
-  return mesh;
+  return inCells(mesh, 20000, (i) => Math.hypot(...list[i].size) / 2);
 }
 
 /** Whether a box, on whose long side this looks at a few points, leaves the course free. */

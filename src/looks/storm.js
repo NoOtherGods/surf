@@ -345,10 +345,25 @@ export const storm = {
       m.scale.setScalar(98);
       group.add(m);
       let far = null;
+      // The road is worked out once, a stretch at a time.
+      const EACH = 110;
+      const road = new Float32Array(Math.ceil(way.length / EACH) + 2).fill(NaN);
+      const beside = (d) => way.beside(d, 1500 + Math.sin(d / 5200 + i) * 160 + (i % 2) * 330).p;
+      const high = (k) => {
+        if (Number.isNaN(road[k])) {
+          const p = beside(Math.min(k * EACH, way.length));
+          road[k] = land.height(p.x, p.z);
+        }
+        return road[k];
+      };
+      const spot = (want) => {
+        const d = clamp(want, 0, way.length);
+        const k = Math.floor(d / EACH);
+        return beside(d).setY(mix(high(k), high(k + 1), d / EACH - k));
+      };
       ticks.push((t, dt, y, pos, at) => {
         const want = at + 2600 + i * 1500 + Math.sin(t * 0.3 + i * 2) * 900;
         far = far === null || Math.abs(want - far) > 14000 ? want : far + (want - far) * (1 - Math.exp(-dt * 0.9));
-        const spot = (d) => { const s = way.beside(clamp(d, 0, way.length), 1500 + Math.sin(d / 5200 + i) * 160 + (i % 2) * 330); return v(s.p.x, land.height(s.p.x, s.p.z), s.p.z); };
         const [a, b] = [spot(far - 220), spot(far + 220)];
         m.visible = far < way.length - 300 && Math.abs(b.y - a.y) < 420;
         m.position.copy(a).lerp(b, 0.5).add(v(0, 6 + Math.abs(Math.sin(t * 9 + i)) * 7, 0));
@@ -433,7 +448,7 @@ export const storm = {
       const mesh = new THREE.InstancedMesh(board, material, parts.length);
       mesh.position.copy(p);
       mesh.rotation.y = s.yaw;
-      mesh.frustumCulled = false;
+      mesh.userData.free = mesh.userData.whole = true;
       mesh.castShadow = true;
       group.add(mesh);
       const [e, q4] = [new THREE.Euler(), new THREE.Quaternion()];
@@ -445,12 +460,13 @@ export const storm = {
         mesh.setMatrixAt(k, m4.compose(v(b.q.x + Math.cos(turn) * go * 0.45 + s.side * go * 1.1, b.q.y + f * f * (120 + 260 * b.c), b.q.z + Math.sin(turn) * go * 0.7), q4, b.size));
       });
       lay(0);
+      mesh.computeBoundingSphere();
       let T = 0;
       ticks.push((t, dt, y, pos, at) => {
         const gone = s.d - at;
-        if (gone > 9000) { if (T) { T = 0; lay(0); mesh.instanceMatrix.needsUpdate = true; mesh.visible = true; } return; }
+        if (gone > 9000) { if (T) { T = 0; lay(0); mesh.instanceMatrix.needsUpdate = true; mesh.visible = mesh.frustumCulled = true; } return; }
         if (T > 9 || gone < -9000) { mesh.visible = T < 9 && mesh.visible; return; }
-        if (gone < 5600) { T += dt; lay(T); mesh.instanceMatrix.needsUpdate = true; }
+        if (gone < 5600) { T += dt; lay(T); mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false; }
       });
     }
     // Lightning, and the light that goes as the storm comes over.

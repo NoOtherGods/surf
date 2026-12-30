@@ -364,7 +364,6 @@ export const volcano = {
     for (let i = 0; i < 2; i++) {
       const h = helicopter(material);
       h.g.scale.setScalar(470);
-      h.g.traverse((o) => (o.frustumCulled = false));
       group.add(h.g);
       let far = null;
       const last = v(0, 0, 0);
@@ -398,6 +397,6 @@ export const volcano = {
       view.hemi.intensity = glow * (0.8 + 0.45 * heat.uHeat.value + 0.7 * heat.uFlash.value);
     });
     group.add(specks({ count: 150, size: 9, colour: '#8a8088', wind: [70, -130, 60], alpha: 0.7 }));
-    return { height: (x, z) => land.height(x, z) };
+    return land;
   },
 };
