@@ -1,7 +1,7 @@
 // The drawing kit for the new looks: one shared air (haze, mist and sun), a
 // painted material, ramps swept from a course's shapes, and a mesh collector.
 import * as THREE from 'three';
-import { stepsOf, setRanges } from './lod.js';
+import { handOff, listOf, setRanges, stepsOf } from './lod.js';
 import { mergeGeometries } from './merge.js';
 
 export const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -157,11 +157,15 @@ export class Soup {
       const ranges = [];
       let faces = 0;
       for (let k = 0; k < steps[0].length; k++) {
+        if (k && steps.every((l) => l[k] === l[k - 1])) {
+          ranges.push(ranges[k - 1]); // nothing changes here
+          continue;
+        }
         const count = steps.reduce((sum, l) => sum + l[k].length, 0);
         ranges.push([faces, count]);
         faces += count;
       }
-      const [p, n, t, idx] = [new Float32Array(verts * 3), new Int8Array(verts * 4), new Uint8Array(verts * 4), new Uint32Array(faces)];
+      const [p, n, t, idx] = [new Float32Array(verts * 3), new Int8Array(verts * 4), new Uint8Array(verts * 4), listOf(faces, verts)];
       const [a, b] = [v(0, 0, 0), v(0, 0, 0)];
       const seen = new Map();
       const bytes = (hex) => seen.get(hex) ?? (seen.set(hex, rgb(hex).toArray().map((x) => Math.round(x * 255))), seen.get(hex));
@@ -182,7 +186,7 @@ export class Soup {
         o += position.count;
       }
       let k = 0;
-      for (let step = 0; step < ranges.length; step++) steps.forEach((l, item) => {
+      for (let step = 0; step < ranges.length; step++) if (ranges[step] !== ranges[step - 1]) steps.forEach((l, item) => {
         for (const i of l[step]) idx[k++] = firsts[item] + i;
       });
       const out = new THREE.BufferGeometry();
@@ -191,6 +195,8 @@ export class Soup {
       out.setAttribute('tint', new THREE.BufferAttribute(t, 4, true));
       out.setIndex(new THREE.BufferAttribute(idx, 1));
       out.computeBoundingSphere();
+      // Shapes in one piece are small, and others are made from them.
+      if (this.size < 1e8) [...Object.values(out.attributes), out.index].forEach(handOff);
       const mesh = new THREE.Mesh(out, material);
       if (ranges.length > 1) setRanges(mesh, ranges);
       mesh.castShadow = mesh.receiveShadow = true;

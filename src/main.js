@@ -92,11 +92,11 @@ delete prefs.sound;
 prefs.course ??= prefs.learned ? 'sunset' : 'tutorial';
 /** A course that ships with the game. */
 const course = (id) => (id === 'sunset' || id === 'tutorial' ? buildMap(id) : buildLevel(id));
-// The page went down while it was putting up a world, which takes a lot from an
-// older phone. Start somewhere light, with simpler graphics.
+// The page went down while it was on the screen, most likely for want of memory. Start
+// somewhere light, with simpler graphics: a second crash would make an iPhone give up on it.
 const crashed = load('opening', null);
+if (!document.hidden) save('opening', 'start');
 if (crashed) {
-  forget('opening');
   Object.assign(prefs, { quality: 'smooth', course: 'sunset' });
 }
 // Sunset needs nothing from the network and little from the phone, drawn plainly.
@@ -1052,7 +1052,6 @@ async function open(id, place, begin = null) {
   const next = course(id) ?? ports.get(id);
   if (place) {
     hold = true;
-    save('opening', id);
     const looks = await import('./looks/index.js');
     const world = await looks.lookOf(place.look);
     if (!worlds) {
@@ -1068,7 +1067,6 @@ async function open(id, place, begin = null) {
     const { ground } = view;
     if (ground) next.underground = (pos) => underground(pos) || pos[1] < ground(pos[0], pos[2]);
     if (wanted !== id) return;
-    setTimeout(forget, 4000, 'opening'); // it stood for a while, so this phone can take it
   } else {
     if (view === worlds) worlds.leave();
     view = classic;
@@ -1091,8 +1089,12 @@ async function open(id, place, begin = null) {
   news = '';
   showState();
 }
-// Closing the page is not a crash.
+// Closing the page is not a crash, nor is the phone clearing it away while nobody looks.
 addEventListener('pagehide', () => forget('opening'));
+addEventListener('pageshow', () => save('opening', 'start'));
+document.addEventListener('visibilitychange', () => (document.hidden ? forget('opening') : save('opening', 'start')));
+// The phone took the graphics away and gave them back empty. The course has to be put up anew.
+$('view').addEventListener('webglcontextrestored', () => location.reload());
 
 function showSharing(message) {
   uploader.share = canRecord && prefs.share;

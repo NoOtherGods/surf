@@ -8,6 +8,17 @@ import { mergeGeometries } from './merge.js';
 export const STEPS = [10, 22, 48, 100, 210, 440, 900]; // units
 const known = new WeakMap();
 
+/** A list of triangles for so many corners, in half the memory where they can be counted in two bytes. */
+export const listOf = (length, corners) => (corners <= 65535 ? new Uint16Array(length) : new Uint32Array(length));
+
+/**
+ * Lets go of the page's own copy once the graphics card has it: a big map would otherwise lie in
+ * memory twice, and an iPhone closes a page that takes too much. Only for what is drawn as it is.
+ */
+export const handOff = (attribute) => attribute.onUpload(function () {
+  this.array = null;
+});
+
 /** Triangles of a geometry with everything inside a cube of `cell` pulled together. */
 export function coarse(geo, cell, soft = false) {
   const { position, normal } = geo.attributes;
@@ -137,7 +148,7 @@ export function lighten(world) {
     }
     const steps = stepsOf(geo, most);
     const total = steps.reduce((sum, l, i) => sum + (i && l === steps[i - 1] ? 0 : l.length), 0);
-    const index = new Uint32Array(total);
+    const index = listOf(total, geo.attributes.position.count);
     const ranges = [];
     let o = 0;
     steps.forEach((l, i) => {
@@ -149,7 +160,7 @@ export function lighten(world) {
     // The same buffers, with its own list of triangles.
     const own = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(geo.attributes)) own.setAttribute(name, a);
-    own.setIndex(new THREE.BufferAttribute(index, 1));
+    own.setIndex(handOff(new THREE.BufferAttribute(index, 1)));
     own.boundingSphere = geo.boundingSphere;
     own.boundingBox = geo.boundingBox;
     mesh.geometry = own;
