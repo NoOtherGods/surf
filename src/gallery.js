@@ -13,16 +13,19 @@ const made = new Map(); // item and pattern to image address
 // Every item is also in one ready picture, made by scripts/stills.mjs, as drawing
 // many different moving skins at once would hold a phone up.
 export const SHEET = { w: W, h: H, across: 12 };
+// Phones keep the picture for a week, so its address says which one it is and in what
+// order the items are. scripts/stills.mjs writes this line.
+export const STILLS = '5d1e67b0b6f1';
 let sheet = null;
 /** Fetches the ready pictures. Until they are here, or without them, pictures are drawn. */
 export function readyPictures() {
   if (sheet) return;
   sheet = new Image();
-  sheet.src = new URL('./looks/stills.webp', import.meta.url).href;
+  sheet.src = new URL(`./looks/stills.webp?v=${STILLS}`, import.meta.url).href;
 }
 function cut(item) {
   const at = item.seed ? -1 : ITEMS.findIndex((i) => i.id === item.id);
-  if (at < 0 || !sheet?.complete || sheet.naturalWidth !== W * SHEET.across) return false;
+  if (at < 0 || !sheet?.complete || sheet.naturalWidth !== W * SHEET.across || sheet.naturalHeight !== H * Math.ceil(ITEMS.length / SHEET.across)) return false;
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   canvas.getContext('2d').drawImage(sheet, -(at % SHEET.across) * W, -Math.floor(at / SHEET.across) * H);
   made.set(nameOf(item), canvas.toDataURL());

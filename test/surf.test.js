@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
@@ -1258,4 +1259,7 @@ test('there is a ready picture of every item', () => {
   const file = readFileSync(new URL('../src/looks/stills.webp', import.meta.url));
   const [w, h] = [24, 27].map((at) => 1 + file.readUIntLE(at, 3));
   assert.deepEqual([w, h], [240 * 12, 150 * Math.ceil(ITEMS.length / 12)]);
+  // A phone that kept an older picture must not take it for this one. If this fails, run scripts/stills.mjs.
+  const mark = createHash('sha256').update(file).update(ITEMS.map((i) => i.id).join()).digest('hex').slice(0, 12);
+  assert.match(readFileSync(new URL('../src/gallery.js', import.meta.url), 'utf8'), new RegExp(`STILLS = '${mark}'`));
 });

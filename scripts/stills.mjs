@@ -1,4 +1,5 @@
 // Draws every item a case can hold into src/looks/stills.webp. Needs Playwright.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -69,6 +70,10 @@ const data = await page.evaluate(async (list) => {
   }
   return canvas.toDataURL('image/webp', 0.86);
 }, strips);
-writeFileSync(new URL('src/looks/stills.webp', root), Buffer.from(data.split(',')[1], 'base64'));
+const file = Buffer.from(data.split(',')[1], 'base64');
+writeFileSync(new URL('src/looks/stills.webp', root), file);
+const mark = createHash('sha256').update(file).update(ITEMS.map((i) => i.id).join()).digest('hex').slice(0, 12);
+const code = new URL('src/gallery.js', root);
+writeFileSync(code, readFileSync(code, 'utf8').replace(/STILLS = '\w*'/, `STILLS = '${mark}'`));
 await browser.close();
 server.close();
