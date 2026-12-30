@@ -25,6 +25,7 @@ import { Gaze, Pace } from './pace.js';
 import { add, chances, dressed, trade, upgrade, whole } from './inventory.js';
 import { Locker } from './locker.js';
 import { readyPictures } from './gallery.js';
+import { covered } from './parade.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.v1.';
@@ -1428,7 +1429,7 @@ function frame(now) {
   pulse(calm ? 0 : dt, !paused && game.state === 'running' ? game.speed : 0, beat);
   game.part = a;
   view.real = Math.min(0.1, real / 1000);
-  view.render(game, pos, gaze.follow(game.yaw + input.turn, dt, game.teleported), ghostAt(Math.max(0, game.time - (1 - a) * TICK)), dt || 0.001, view === worlds ? beat : 0);
+  if (!covered()) view.render(game, pos, gaze.follow(game.yaw + input.turn, dt, game.teleported), ghostAt(Math.max(0, game.time - (1 - a) * TICK)), dt || 0.001, view === worlds ? beat : 0);
 
   if (hintTimer > 0 && !paused && (hintTimer -= dt) <= 0) $('hint').firstChild?.classList.add('gone');
   if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';

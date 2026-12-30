@@ -164,6 +164,8 @@ fieldset .tabs+p{min-height:20px}
 .parade{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;color:#fff;padding:calc(var(--t) + 16px) var(--r) calc(var(--b) + 20px) var(--l);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--tier) 62%,#1d1024),color-mix(in srgb,var(--tier) 20%,#120a18) 58%,#0d0712);animation:lit .5s ease-out}
 .parade.unreal{background:radial-gradient(circle at 50% 42%,#4b4796,#14143a 55%,#06060f)}
 .parade canvas{flex:1;width:calc(100% + var(--l) + var(--r));margin:0 calc(-1*var(--r)) 0 calc(-1*var(--l));min-height:0;-webkit-mask-image:linear-gradient(#000 84%,#0000);mask-image:linear-gradient(#000 84%,#0000);animation:won .7s cubic-bezier(.2,1.4,.4,1)}
+.parade .hint{align-self:center;margin:-30px 0 8px;opacity:.75;font-size:15px;pointer-events:none;transition:opacity .3s}
+.parade.turned .hint{opacity:0}
 .parade .about{text-align:center;padding:8px 0 18px}
 .parade em{display:inline-block;padding:3px 12px;border-radius:99px;background:#0d0712;font-style:normal;font-weight:700;font-size:16px}
 .parade h2{font-size:44px;font-style:italic;font-weight:800;line-height:1.05;margin:10px 0 2px}

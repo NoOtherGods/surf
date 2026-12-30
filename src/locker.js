@@ -1,6 +1,6 @@
 // The locker: what the player has, what it looks like up close, and what to wear.
 import { isGem } from './alive.js';
-import { pictures, show } from './gallery.js';
+import { keepReady, pictures, show } from './gallery.js';
 import { PRICE, dressed, found, piles, spare, whole } from './inventory.js';
 import { make, parade } from './parade.js';
 import { ITEMS, TIERS, TRAILS, nextTrail, patterned, trailOf } from './unlocks.js';
@@ -32,6 +32,7 @@ export class Locker {
   }
 
   close() {
+    keepReady(false);
     this.still();
     this.end();
     this.end = () => {};
@@ -54,6 +55,7 @@ export class Locker {
   }
 
   fill() {
+    keepReady(true);
     this.still();
     const { has, shelf } = this;
     const parts = [this.choice(SHELVES, shelf, (id) => (this.shelf = id), 'What to look at')];
@@ -75,39 +77,63 @@ export class Locker {
 
   tiles(list, every) {
     const { has, shelf } = this;
-    const now = dressed(shelf, has.wear()[shelf], has.have(), has.open());
     const grid = make('div', 'grid');
     const waiting = [];
-    for (const item of list) {
-      const here = every ? String(now.key).startsWith(`${item.id}#`) : (item.keys.includes(now.key));
-      const shown = here ? { ...item, seed: now.seed } : item;
-      const alive = here && patterned(item);
-      const tile = make('button', `item${here ? ' here' : ''}`);
-      tile.style.setProperty('--tier', TIERS[item.tier].colour);
-      const picture = make(alive ? 'canvas' : 'img', '');
-      if (alive) this.stops.push(show(picture, shown));
-      else {
-        picture.alt = '';
-        waiting.push([picture, item]);
-      }
-      const under = [item.slot === 'knife' ? item.name : TIERS[item.tier].name, !every && item.seed != null && `#${item.seed}`, !every && isGem(item) && 'Blue gem'].filter(Boolean).join(' ');
-      tile.append(picture, make('span', '', item.finish), make('small', '', here ? 'In use' : under));
-      if (item.count > 1) tile.append(make('i', 'many', `×${item.count}`));
-      else if (item.fresh) tile.append(make('i', 'many fresh', 'New'));
-      tile.addEventListener('click', () => {
-        if (item.fresh) has.seen(item.keys);
-        this.still(); // only the big one moves
-        this.end = parade(shown, {
-          worn: here,
-          more: every,
-          used: (it) => has.choose(shelf, every ? `${it.id}#${it.seed ?? 0}` : item.keys[0]),
-          over: () => this.fill(),
-        });
+    let now;
+    const look = () => (now = dressed(shelf, has.wear()[shelf], has.have(), has.open()));
+    const isHere = (item) => (every ? String(now.key).startsWith(`${item.id}#`) : item.keys.includes(now.key));
+    const tiles = new Map();
+    /** Only what has changed is made again: a phone feels it when hundreds are. */
+    const put = (item) => {
+      const tile = this.tile(item, isHere(item) ? { ...item, seed: now.seed } : item, isHere(item), every, waiting, (used) => {
+        const old = list.filter(isHere);
+        look();
+        for (const i of new Set([item, ...(used ? [...old, ...list.filter(isHere)] : old)])) put(i);
+        tiles.get(item).focus({ preventScroll: true });
+        this.draw(waiting);
       });
-      grid.append(tile);
-    }
+      tiles.get(item)?.replaceWith(tile);
+      tiles.set(item, tile);
+      return tile;
+    };
+    look();
+    grid.append(...list.map(put));
     this.draw(waiting);
     return grid;
+  }
+
+  /** One item. here: it is in use, and moves if it can. changed(used) is for after a closer look at it. */
+  tile(item, shown, here, every, waiting, changed) {
+    const { has, shelf } = this;
+    const alive = here && patterned(item);
+    const tile = make('button', `item${here ? ' here' : ''}`);
+    tile.style.setProperty('--tier', TIERS[item.tier].colour);
+    const picture = make(alive ? 'canvas' : 'img', '');
+    if (alive) this.stops.push(show(picture, shown));
+    else {
+      picture.alt = '';
+      waiting.push([picture, item]);
+    }
+    const under = [item.slot === 'knife' ? item.name : TIERS[item.tier].name, !every && item.seed != null && `#${item.seed}`, !every && isGem(item) && 'Blue gem'].filter(Boolean).join(' ');
+    tile.append(picture, make('span', '', item.finish), make('small', '', here ? 'In use' : under));
+    if (item.count > 1) tile.append(make('i', 'many', `×${item.count}`));
+    else if (item.fresh) tile.append(make('i', 'many fresh', 'New'));
+    tile.addEventListener('click', () => {
+      if (item.fresh) has.seen(item.keys);
+      item.fresh = false;
+      this.still(); // only the big one moves
+      let used = false;
+      this.end = parade(shown, {
+        worn: here,
+        more: every,
+        used: (it) => {
+          used = true;
+          has.choose(shelf, every ? `${it.id}#${it.seed ?? 0}` : item.keys[0]);
+        },
+        over: () => changed(used),
+      });
+    });
+    return tile;
   }
 
   /** Draws the pictures a few at a time. */

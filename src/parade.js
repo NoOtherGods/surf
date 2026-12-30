@@ -1,9 +1,13 @@
 // One item on its own, big, turning slowly over everything else.
 import { PATTERNS, isGem } from './alive.js';
-import { show } from './gallery.js';
+import { Grip, show } from './gallery.js';
 import { TIERS, patterned } from './unlocks.js';
 
 export const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+
+let up = 0;
+/** Whether something covers the whole screen, so that nothing behind it needs drawing. */
+export const covered = () => up > 0;
 
 /**
  * Shows an item until a button is pressed. used(item) is for "Use it", over() for
@@ -44,16 +48,21 @@ export function parade(item, { used, over = () => {}, worn = false, more = false
       pair.prepend(gem);
     }
   }
-  all.append(canvas, about, pair);
+  const grip = new Grip(canvas);
+  all.append(canvas, make('small', 'hint', 'Drag to turn it'), about, pair);
+  canvas.addEventListener('pointermove', () => grip.used && all.classList.add('turned'));
   document.body.append(all);
+  up++;
   let stop = () => {};
   const hang = () => {
     stop();
     line.textContent = item.name + (patterned(item) ? `, pattern ${item.seed}` : '') + (isGem(item) ? ', blue gem' : '');
-    stop = show(canvas, item, { turning: !matchMedia('(prefers-reduced-motion: reduce)').matches, room: item.slot === 'knife' ? 1.1 : 1.3 });
+    stop = show(canvas, item, { turning: !matchMedia('(prefers-reduced-motion: reduce)').matches, room: item.slot === 'knife' ? 1.1 : 1.3, grip });
   };
   hang();
   const end = () => {
+    if (!all.isConnected) return;
+    up--;
     stop();
     stop = () => {};
     all.remove();
