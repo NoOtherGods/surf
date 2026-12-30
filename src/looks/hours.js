@@ -319,7 +319,7 @@ export const ambercoast = {
   gate: '#ffcf80', streaks: ['#ffe2b0'],
   specks: { count: 140, size: 3, colour: '#ffdf9e', wind: [60, 10, 50], glow: 1, alpha: 0.5 },
   load: ({ renderer }) => load(['cliff', 'crag', 'grass', 'concrete'], 'dusk', renderer),
-  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#fbe6cf', gain: 1.75, edge: '#f0803c', stripe: '#8a3b5a', scale: 900, slab: 640, colour: 0.25, rough: 0.6 }),
+  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#fbe6cf', gain: 1.75, edge: '#f0803c', stripe: '#8a3b5a', scale: 900, slab: 640, colour: 0.25, rough: 0.6, shade: 2.6 }),
   extra(kit, land) {
     fleet(kit, land.height, ['#fff0d8', '#ffb46a', '#e8604a', '#fbe0b0', '#f7f2ea']);
   },
@@ -476,7 +476,7 @@ export const highnoon = {
     { far: 170000, high: 78000, up: -13000, kind: 'peaks', size: 0.65, colour: '#a0b4c8', haze: 0.66 },
   ],
   load: ({ renderer }) => load(['crag', 'grass', 'blocks', 'cliff'], 'day', renderer),
-  rampMaterial: (kit) => rampMaterial(kit, 'blocks', { face: '#fff8ec', gain: 1.75, edge: '#b8342a', stripe: '#c8963c', scale: 760, slab: 760, colour: 0.3, rough: 0.8 }),
+  rampMaterial: (kit) => rampMaterial(kit, 'blocks', { face: '#fff8ec', gain: 1.75, edge: '#b8342a', stripe: '#c8963c', scale: 760, slab: 760, colour: 0.3, rough: 0.8, shade: 1.9 }),
   dye: shades({ named: { '#efe2c8': '#ffffff', '#cdbd9f': '#f6ead6' } }),
   extra({ way, group }) {
     const soup = new Soup();

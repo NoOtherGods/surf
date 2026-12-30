@@ -106,7 +106,7 @@ export function ribbon(way, { width, down, material, step = 260 }) {
     const crossed = way.around(xs[i], zs[i], width / 2 + 900).some((q) => Math.abs(q.at - s.d) > width + 2500 && Math.hypot(q.p[0] - xs[i], q.p[2] - zs[i]) < width / 2 + 900 && q.p[1] < y + 1300 && q.p[1] > y - 9000);
     bed[i].dry = crossed;
     if (crossed) return;
-    const idx = (parts[Math.floor(i / 40)] ??= []);
+    const idx = (parts[Math.floor(i / 120)] ??= []);
     for (let j = 0; j < m - 1; j++) {
       const k = i * m + j;
       idx.push(k - m, k - m + 1, k, k, k - m + 1, k + 1);

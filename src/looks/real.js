@@ -95,7 +95,7 @@ export const stoneMaterial = ({ assets: a }, name, { scale = 620, moss = 0, gain
 export const rampMaterial = ({ assets: a }, name, look) => {
   const c = (x) => ({ value: new THREE.Color(x) });
   return dress(new THREE.MeshStandardMaterial({ roughness: look.rough ?? 0.75, side: THREE.DoubleSide }), {
-    key: `realramp${name}${look.fire ?? 0}${look.slab}`,
+    key: `realramp${name}${look.fire ?? 0}${look.slab}${look.shade ?? 1}`,
     vertex: 'attribute float part;varying vec2 vR;varying float vP;',
     move: 'vR=uv;vP=part;',
     head: `${RAMP_HEAD}${TRI}uniform sampler2D tR,nR;uniform vec3 kF,kE,kS,kB;vec3 bend;float paint;`,
@@ -124,6 +124,8 @@ export const rampMaterial = ({ assets: a }, name, look) => {
         if(hop>.5)band=step(.5,fract(vR.x/340.))*step(.1,vR.y)*step(vR.y,.9);
         paint=max(rail,band*wear);c=mix(c,kS*(.7+.6*fine),band*wear*.9);c=mix(c,kE*(.65+.7*fine),rail*.95);
       }
+      // The side the sun never reaches still has to show the way: light from the sky and off the ground lifts it.
+      c*=1.+${((look.shade ?? 1) - 1).toFixed(2)}*(1.-smoothstep(.0,.5,dot(n,uSun)));
       diffuseColor.rgb=c;`,
     rough: 'roughnessFactor=mix(roughnessFactor*(.85+.3*fine),.42,paint);',
     normal: BEND,
@@ -279,7 +281,7 @@ export const saltwind = {
   load: ({ renderer }) => load(['cliff', 'crag', 'grass', 'concrete'], 'day', renderer),
   skyMaterial(kit) { return skyMaterial(this)(kit); },
   envMaterial(kit) { return skyMaterial(this, 0.8)(kit); },
-  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#ffffff', gain: 1.7, edge: '#e4562e', stripe: '#1f6f96', scale: 900, slab: 640, colour: 0.25, rough: 0.7 }),
+  rampMaterial: (kit) => rampMaterial(kit, 'concrete', { face: '#ffffff', gain: 1.7, edge: '#e4562e', stripe: '#1f6f96', scale: 900, slab: 640, colour: 0.25, rough: 0.7, shade: 2.3 }),
   stoneMaterial: (kit) => stoneMaterial(kit, 'concrete', { scale: 900, gain: 2.6, colour: 0.2 }),
   build(kit) {
     const { way, group, map } = kit;
@@ -359,7 +361,7 @@ export const ruins = {
   load: ({ renderer }) => load(['crag', 'grass', 'blocks', 'cliff'], 'dusk', renderer),
   skyMaterial(kit) { return skyMaterial(this)(kit); },
   envMaterial(kit) { return skyMaterial(this, 0.7)(kit); },
-  rampMaterial: (kit) => rampMaterial(kit, 'blocks', { face: '#f6ead2', edge: '#d9a24a', stripe: '#8a3b2a', scale: 760, slab: 760, colour: 0.75, rough: 0.8 }),
+  rampMaterial: (kit) => rampMaterial(kit, 'blocks', { face: '#f6ead2', edge: '#d9a24a', stripe: '#8a3b2a', scale: 760, slab: 760, colour: 0.75, rough: 0.8, shade: 2.8 }),
   stoneMaterial: (kit) => stoneMaterial(kit, 'blocks', { scale: 760, moss: 0.75 }),
   build(kit) {
     const { way, group } = kit;
