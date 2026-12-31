@@ -49,10 +49,11 @@ export function hueAlong({ map }, colours, halves) {
 // --- Surfaces ----------------------------------------------------------------------------
 
 /** Ramps: glass with a grid, edges that shine, and a light that runs along them. */
+/** more: GLSL for the sides, which has their colour c, their hue H, the square q2 it is in and how far off that is. */
 export function gridRamps(look) {
   const c = (x) => ({ value: rgb(x) });
   return dress(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
-    key: 'gridramp',
+    key: look.more ? `gridramp-${look.name}` : 'gridramp',
     vertex: 'attribute float part;attribute vec3 hue;varying vec2 vR;varying float vP;varying vec3 vH;',
     move: 'vR=uv;vP=part;vH=hue;',
     head: `${RAMP_HEAD}varying vec3 vH;uniform vec3 kF,kF2,kB;uniform float kFill,kGrid,kEdge,kKeel;`,
@@ -72,6 +73,7 @@ export function gridRamps(look) {
         // Far away the lines are thinner than a pixel: their light stays, spread out.
         float px=fwidth(vR.x)/w;g=mix(g,.10,smoothstep(.15,.6,px));
         c+=H*kGrid*g;
+        ${look.more ? `vec2 q2=floor(vec2(vR.x/w+.5,vR.y*rows+.5));float off=smoothstep(.15,.6,px);${look.more}` : ''}
         float e=min(vR.y,1.-vR.y),p=fwidth(vR.y);
         float rail=1.-smoothstep(.026,.026+p,e);
         c+=H*(.30*exp(-e*22.)+.55*run*exp(-e*9.));
@@ -100,9 +102,10 @@ export const gridStone = (face, hue) => dress(new THREE.MeshLambertMaterial(), {
  * Boxes. Each: { p, size, hue, turn, tip, spin, arm, face, cell, fill, at }. spin turns it for
  * ever, arm is how far out it goes round with that ([x, z]),
  * face, that it goes round standing up, from that angle, cell is how wide its grid is (0 for none), fill how much of its colour the
- * faces have, and at, how far along the course it stands, lets a light go by.
+ * faces have, and at, how far along the course it stands, lets a light go by. more: GLSL that may
+ * change the colour c of a point, u being where on its face that is, and tools: what it calls.
  */
-export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, grid = 0.22 }) {
+export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, grid = 0.22, tools = '', more: extra = '' }) {
   const n = list.length;
   const [dim, hue, more, arm] = [3, 3, 4, 2].map((k) => new Float32Array(n * k));
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
@@ -110,7 +113,7 @@ export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 
     vertexShader: `attribute vec3 dim,hue;attribute vec4 more;attribute vec2 arm;uniform float uTime;varying vec3 l,nn,h,w,hd,wn;varying vec4 k;void main(){
       l=position*dim;nn=normal;hd=dim*.5;h=hue;k=more;float a=more.x*uTime;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
       vec3 q=l+vec3(arm.x,0.,arm.y),m=normal;q.xz=r*q.xz;m.xz=r*m.xz;w=(instanceMatrix*vec4(q,1.)).xyz;wn=mat3(instanceMatrix)*m;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: `${AIR}uniform vec3 kF;varying vec3 l,nn,h,w,hd,wn;varying vec4 k;
+    fragmentShader: `${AIR}${tools}uniform vec3 kF;varying vec3 l,nn,h,w,hd,wn;varying vec4 k;
       float ln(float x,float t){float p=fwidth(x);return (1.-smoothstep(t,t+p,abs(x)))*clamp(t*2.5/p,0.,1.);}
       void main(){vec3 a=abs(nn);vec2 u=a.x>.5?l.zy:a.y>.5?l.xz:l.xy,s=a.x>.5?hd.zy:a.y>.5?hd.xz:hd.xy;vec2 e=s-abs(u);
         float edge=max(ln(e.x,${edge.toFixed(1)}),ln(e.y,${edge.toFixed(1)}));
@@ -118,7 +121,7 @@ export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 
         float go=exp(-(1.-fract(k.w/12000.-uTime*.22))*7.);
         vec3 c=kF+h*k.z*(1.-${sunny.toFixed(2)}+${sunny.toFixed(2)}*max(0.,dot(normalize(wn),uSun))*1.6);
         c+=h*(${grid.toFixed(2)}*g+edge*(${base.toFixed(2)}+${wave.toFixed(2)}*go+.2*uBeat));
-        gl_FragColor=vec4(inAir(c,w),1.);}`,
+        ${extra}gl_FragColor=vec4(inAir(c,w),1.);}`,
   }), n);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -206,10 +209,10 @@ function beside(way, tries, seed, [near, far], make) {
   return out;
 }
 
-export const skyOf = (uniforms, body) => new THREE.ShaderMaterial({
+export const skyOf = (uniforms, body, tools = '') => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, uniforms: { ...air, ...uniforms },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
-  fragmentShader: `${AIR}uniform vec3 s0,s1,s2;varying vec3 d;float ln(float x,float t){float p=fwidth(x);return 1.-smoothstep(t,t+p,abs(x));}
+  fragmentShader: `${AIR}${tools}uniform vec3 s0,s1,s2;varying vec3 d;float ln(float x,float t){float p=fwidth(x);return 1.-smoothstep(t,t+p,abs(x));}
     void main(){vec3 n=normalize(d);float h=n.y;vec3 c;${body}gl_FragColor=vec4(c+(hash1(gl_FragCoord.xy)-.5)/255.,1.);}`,
 });
 

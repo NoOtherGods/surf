@@ -54,12 +54,13 @@ export const air = {
   uFloor: { value: new THREE.Vector4(0, 0, 1500, 1) }, // mist height here, far away, how thick its edge is, and how much of it there is
   uTime: { value: 0 },
   uBeat: { value: 0 },
+  uCount: { value: 0 }, // beats gone by, for what keeps to them exactly
   uRush: { value: 0 }, // 0 to 1 with speed
   uLine: { value: 0 }, // 1 where a line is painted along the ramps, to aim for
 };
 
 export const AIR = `
-uniform vec3 uSun,uNear,uFar,uMist;uniform float uDens,uTime,uBeat,uRush,uLine;uniform vec4 uFloor;
+uniform vec3 uSun,uNear,uFar,uMist;uniform float uDens,uTime,uBeat,uCount,uRush,uLine;uniform vec4 uFloor;
 vec3 airAt(vec3 d){float s=max(0.,dot(d,uSun));return mix(uFar,uNear,.85*pow(s,5.)+.15*s);}
 vec3 inAir(vec3 c,vec3 w){
   vec3 d=w-cameraPosition;float l=length(d);d/=l;

@@ -52,6 +52,11 @@ export class Sound {
     return clamp((now - this.low) * 5);
   }
 
+  /** How many beats of the music have gone by, or null when there is none to hear. */
+  get count() {
+    return this.loud > 0 ? (this.tune?.count ?? null) : null;
+  }
+
   /** Sets both volumes. Squared, so the sliders feel even. */
   mix() {
     if (!this.ctx) return;

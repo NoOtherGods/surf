@@ -26,6 +26,7 @@ import { add, chances, dressed, trade, upgrade, whole } from './inventory.js';
 import { Locker } from './locker.js';
 import { readyPictures } from './gallery.js';
 import { covered } from './parade.js';
+import { Beat, hit } from './beat.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.v1.';
@@ -88,6 +89,7 @@ if (prefs.sound === false) prefs.sfx = 0;
 if (prefs.guide === false) prefs.way = false;
 delete prefs.guide;
 if (!STYLES.includes(prefs.style)) prefs.style = 'mix';
+const song = new Beat(prefs.style === 'off' ? prefs.bpm : 0); // theirs, from another app
 delete prefs.rescue; // was on for everyone; now nothing but the ground resets a run
 delete prefs.music;
 delete prefs.sound;
@@ -295,6 +297,7 @@ function showState() {
   const best = getBest();
   const level = levelOf(map.id);
   $('level-name').textContent = level ? titleOf(level) : '';
+  tapped();
   $('prompt').textContent = 'loading' in document.body.dataset ? (document.body.dataset.loading ? 'Building the world…' : 'Loading…') : matchMedia('(pointer: coarse)').matches ? 'Tap to jump in' : 'Click to jump in, move the mouse to steer';
   if (game.begin) {
     $('level-name').textContent = `${map.acts[game.mark].name}, ${partText(game.mark).toLowerCase()}`;
@@ -314,12 +317,12 @@ function titleOf(level) {
 const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 10; // raised when there is something new to say to everyone
+const NEWS = 11; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: eight maps made of colorful blocks. Find them under Levels.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Mirrorball, a disco that keeps to the beat. Your own song works too: tap along.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -1332,8 +1335,35 @@ for (const q of ['ultra', 'smooth', 'balanced', 'max']) {
 for (const style of STYLES) {
   $('style-' + style).addEventListener('change', () => {
     prefs.style = style;
+    // The game's own music brings its own beat.
+    if (style !== 'off') song.forget();
+    prefs.bpm = song.bpm;
     applyPrefs();
     sound.unlock();
+    tapped();
+  });
+}
+
+// Tapping along to a song from another app, in the settings or before a run in Mirrorball.
+let more = 0; // taps still needed
+function tapped() {
+  const say = more ? (song.taps.length > 1 ? `Keep going… ${more}` : 'Keep tapping') : song.bpm ? `${song.bpm} BPM. Tap to line it up` : 'Playing your own song? Tap its beat';
+  for (const id of ['tap', 'tap-here']) $(id).textContent = say;
+  $('tap-here').hidden = sceneOf(map.id)?.look !== 'disco';
+}
+for (const id of ['tap', 'tap-here']) {
+  // When the finger lands, not when it leaves.
+  $(id).addEventListener('pointerdown', () => {
+    more = song.tap(Date.now());
+    if (!more) {
+      prefs.bpm = song.bpm;
+      prefs.style = 'off'; // two songs at once are none
+      applyPrefs();
+    }
+    $(id).classList.remove('hit');
+    void $(id).offsetWidth;
+    $(id).classList.add('hit');
+    tapped();
   });
 }
 $('size').addEventListener('input', (e) => {
@@ -1425,11 +1455,13 @@ function frame(now) {
   if (game.teleported) previous = game.pos;
   const a = bank / TICK;
   const pos = game.pos.map((c, i) => previous[i] + (c - previous[i]) * a);
-  const beat = sound.beat();
+  // Their own song goes first: whoever taps along has the game's music off.
+  const count = song.count(Date.now()) ?? sound.count;
+  const beat = song.bpm ? hit(count) : sound.beat();
   pulse(calm ? 0 : dt, !paused && game.state === 'running' ? game.speed : 0, beat);
   game.part = a;
   view.real = Math.min(0.1, real / 1000);
-  if (!covered()) view.render(game, pos, gaze.follow(game.yaw + input.turn, dt, game.teleported), ghostAt(Math.max(0, game.time - (1 - a) * TICK)), dt || 0.001, view === worlds ? beat : 0);
+  if (!covered()) view.render(game, pos, gaze.follow(game.yaw + input.turn, dt, game.teleported), ghostAt(Math.max(0, game.time - (1 - a) * TICK)), dt || 0.001, view === worlds ? beat : 0, count);
 
   if (hintTimer > 0 && !paused && (hintTimer -= dt) <= 0) $('hint').firstChild?.classList.add('gone');
   if (splitTimer > 0 && (splitTimer -= dt) <= 0) $('split').textContent = '';
@@ -1441,7 +1473,7 @@ function frame(now) {
   if (++frames % 4) return; // the rest is readable at 15 Hz
   sound.update(paused || game.state !== 'running' ? 0 : game.speed, !!game.rampNormal, !paused && game.state === 'running', game.wind ? Math.min(1, Math.hypot(...game.wind) / 600) : 0);
   if (game.wind && !paused) windy(game.wind);
-  if (!$('panel').hidden) put('music-status', prefs.style === 'off' || !prefs.loud ? 'No music.' : !sound.tune || sound.tune.loading ? 'Loading the music…' : `Playing: ${sound.tune.title}`);
+  if (!$('panel').hidden) put('music-status', prefs.style === 'off' || !prefs.loud ? (song.bpm ? `The lights keep to your song: ${song.bpm} beats a minute.` : 'No music.') : !sound.tune || sound.tune.loading ? 'Loading the music…' : `Playing: ${sound.tune.title}`);
   put('time', clock(game.time));
   put('speed', Math.round(game.speed));
   $('speedo').classList.toggle('gain', game.state === 'running' && game.gain > 15);

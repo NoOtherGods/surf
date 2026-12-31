@@ -331,7 +331,76 @@ const heronBlade = () => [...blade(0, 1.2), ...sprite(['  ##', '  # ', ' ## ', '
 const deadCity = (r) => { const out = [...ground(34, 22, '#8a84a0', '#4a4460')]; for (let i = 0; i < 5; i++) { const [x, z, h, w] = [(i - 2) * 6.4, (r() - 0.5) * 9, mix(6, 19, r()), mix(4, 5.6, r())]; out.push(box(x, 0, z, w, h, w, '#b8b0d0', 0.28, { cell: 2 }), ...(r() < 0.5 ? steps(3, x, h, z, w * 1.1, 3.4, w * 1.1, '#d0c8e8', { end: 0.3 }) : [[x + 1, h + 0.6, z, w * 0.6, 2.4, w * 0.5, { colour: '#b8b0d0', fill: 0.3, tip: [0.2, 0.4] }]]), box(x, h * 0.5, z + w / 2, 1, 1.8, 0.3, BLACK, 0)); } return [...out, box(-1, 0, 9, 1.6, 3.4, 1.4, '#1a1428', 0.1), box(-1, 3.4, 9, 1.2, 1, 1.2, '#1a1428', 0.1), box(-1, 3.7, 9.7, 0.9, 0.25, 0.2, RED, 1)]; };
 const ferry = () => [box(0, 0, 0, 22, 1.4, 11, '#a8703a', 0.42, { cell: 2 }), ...[-1, 1].map((s) => box(0, 1.4, s * 5, 22, 1.6, 0.6, '#8a5a2c', 0.45)), box(-6, 1.4, 0, 0.8, 11, 0.8, '#8a5a2c', 0.5), box(-6, 10, 0, 1.8, 2.2, 1.8, '#ffd27a', 1), ...move(horse('#2a2a34', '#5a5480', '#8a5a2c'), 3, 1.4, 0, 0.7), box(0, -1.2, 0, 34, 1, 20, '#2f6ad0', 0.45, { cell: 2 })];
 
+// --- The disco --------------------------------------------------------------------------------
+// Two kinds of face that the shader of that world draws by itself, by how bright they are.
+export const TILES = 3; // a floor whose squares change colour on the beat
+export const MIRRORS = 4; // little mirrors that catch the light one after the other
+const PINK = '#ff4ad0';
+const CYAN = '#3fe8ff';
+const VIOLET = '#9a5aff';
+/** A ball of mirrors. r: how big, many: how many plates go round its middle. */
+export const mirrorBall = (r, many, y = 0, cell = r / 7) => {
+  const rows = Math.round(many / 2);
+  const out = [];
+  for (let j = 0; j < rows; j++) {
+    const up = ((j + 0.5) / rows - 0.5) * Math.PI;
+    const n = Math.max(4, Math.round(many * Math.cos(up)));
+    const wide = 2 * r * Math.cos(up) * Math.tan(Math.PI / n) + r * 0.03;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + (j % 2) / 2) / n) * TAU;
+      const f = Math.cos(up) * r;
+      out.push([Math.sin(a) * f, y + Math.sin(up) * r, Math.cos(a) * f, wide, (r * Math.PI) / rows, r * 0.1, { colour: WHITE, fill: MIRRORS, cell, turn: a, tip: [-up, 0] }]);
+    }
+  }
+  return out;
+};
+const ball8 = () => [box(0, 17, 0, 0.3, 14, 0.3, '#c8c8e0', 0.5), ...mirrorBall(6, 14, 11), box(0, 16.8, 0, 1.8, 1, 1.8, '#c8c8e0', 0.5)];
+const danceFloor = (r) => {
+  const w = mix(26, 36, r());
+  return [box(0, -1.4, 0, w, 1.4, w, WHITE, TILES, { cell: 4 }), box(0, -2.4, 0, w + 2, 1, w + 2, VIOLET, 0.4), box(0, -10, 0, w * 0.4, 7.6, w * 0.4, '#3a1a6a', 0.3),
+    ...[0, 1, 2].flatMap((i) => move(dancer(r), (i - 1) * w * 0.28, 0, (r() - 0.5) * w * 0.5, 0.9))];
+};
+const dancer = (r) => {
+  const c = [PINK, CYAN, YELLOW, '#5aff8a', '#ff8a2a'][Math.floor(r() * 5)];
+  const s = r() < 0.5 ? 1 : -1;
+  return [box(-1, 0, 0, 1.3, 4, 1.4, WHITE, 0.4), box(1, 0, 0, 1.3, 4, 1.4, WHITE, 0.4), box(0, 4, 0, 3.6, 4, 2, c, 0.55), box(0, 8.3, 0, 2.2, 2.2, 2.2, '#e0a080', 0.5), box(0, 9.8, -0.2, 3.4, 1.8, 3.2, '#4a2a1a', 0.4),
+    // One arm up, one down: everybody knows this one.
+    [s * 3.2, 9.4, 0, 1, 5, 1, { colour: c, fill: 0.55, tip: [0, -s * 0.7] }], [-s * 2.9, 4.8, 0, 1, 4, 1, { colour: c, fill: 0.55, tip: [0, -s * 0.6] }]];
+};
+const speakers = (r) => [...ground(16, 10, '#5a3a9a', '#2a1a5a'), ...[0, 1, 2].flatMap((i) => {
+  const y = i * 9;
+  const c = [PINK, CYAN, YELLOW][(i + Math.floor(r() * 3)) % 3];
+  return [box(0, y, 0, 11, 8.7, 8, '#2a1a4a', 0.55), ...ring(12, 2.9, 0.7, 0.8, [c], { y: y + 3.6, z: 4.3, fill: 0.9 }), box(0, y + 2.6, 4, 2, 2, 0.8, c, 0.8), box(0, y + 7, 4, 2.6, 1, 0.8, WHITE, 0.6)];
+})];
+const jukebox = () => [...ground(16, 12, '#7a4ac8', '#2a1a5a'), box(0, 0, 0, 11, 11, 7, '#c83a5a', 0.5), ...steps(4, 0, 11, 0, 11, 5, 7, '#ff8a2a', { end: 0.45 }), box(0, 7.5, 3.4, 8, 5.6, 0.8, '#fff0b0', 0.8, { cell: 1.6 }),
+  ...[-1, 1].flatMap((s) => [box(s * 5, 0.6, 3.6, 0.9, 12, 0.9, CYAN, 0.95), box(s * 3.9, 0.6, 3.7, 0.6, 6, 0.6, PINK, 0.95)]), ...[0, 1, 2, 3].map((i) => box(0, 1 + i * 1.5, 3.6, 6, 0.7, 0.6, i % 2 ? YELLOW : WHITE, 0.7)), box(0, 5.9, 4.4, 7, 0.6, 1.6, WHITE, 0.6)];
+const record = (r) => {
+  const c = [PINK, CYAN, YELLOW, '#ff5a3a'][Math.floor(r() * 4)];
+  return [...ring(20, 9, 1.6, 0.8, ['#3a2a5a', '#4a386e'], { y: 11, spin: 0.9 }), ...ring(18, 7, 1.7, 0.8, ['#2c2048', '#3a2a5a'], { y: 11, spin: 0.9 }), ...ring(14, 5, 1.8, 0.8, ['#3a2a5a', '#54407c'], { y: 11, spin: 0.9 }), ...ring(10, 2.9, 2, 1, [c, c, c, WHITE, c], { y: 11, spin: 0.9, fill: 0.8 }), box(0, 10.4, 0, 1.2, 1.2, 1.4, WHITE, 0.9)];
+};
+const skate = (r) => {
+  const c = [WHITE, PINK, CYAN][Math.floor(r() * 3)];
+  return [box(0, 2.4, 0, 4.4, 3, 11, c, 0.5), box(0, 5.4, -3, 4.4, 6, 5, c, 0.5), box(0, 1.6, 0, 4.8, 0.8, 12, '#ff5a3a', 0.6), box(0, 11, -3, 5, 0.9, 5.6, YELLOW, 0.7),
+    ...[0, 1, 2].map((i) => box(0, 5.5 + i * 1.6, -0.4, 4.8, 0.5, 0.5, YELLOW, 0.8)), ...[-1, 1].flatMap((s) => [-3.8, 3.8].map((z) => box(s * 2, -0.6, z, 1.4, 2.4, 2.4, '#ffb03a', 0.7))), box(0, 0.4, 6.2, 2, 1.8, 1.4, '#ff5a3a', 0.6)];
+};
+const platformShoe = (r) => {
+  const c = [PINK, YELLOW, VIOLET][Math.floor(r() * 3)];
+  return [0, 1, 2, 3].map((i) => box(0, i * 1.3, 2.5, 5.4, 1.2, 9, [PINK, YELLOW, CYAN, '#ff8a2a'][i], 0.65)).concat([box(0, 0, -5, 4.6, 7.6, 3.4, '#ff8a2a', 0.6), box(0, 5.2, 4, 5, 3, 6.4, c, 0.55), [0, 7.4, -1.6, 4.8, 2.2, 8, { colour: c, fill: 0.55, tip: [0.35, 0] }], box(0, 8, -5, 4.8, 5, 3, c, 0.55), [0, 9.8, 7.3, 2.4, 2.4, 0.4, { colour: WHITE, fill: 0.9, tip: [0, 0.785] }]]);
+};
+const rope = (r) => [...ground(24, 8, '#c81a3a', '#4a1a3a'), ...[-1, 0, 1].flatMap((i) => [box(i * 9, 0, 0, 0.8, 6, 0.8, YELLOW, 0.7), box(i * 9, 6, 0, 1.4, 1.4, 1.4, YELLOW, 0.8), box(i * 9, 0, 0, 2.6, 0.5, 2.6, YELLOW, 0.6)]),
+  ...[-0.5, 0.5].flatMap((i) => [-1, 0, 1].map((k) => [i * 9 + k * 2.7, 4.6 - (k ? 0 : 0.9), 0, 3, 0.8, 0.8, { colour: '#ff3a5a', fill: 0.7, tip: [0, k * 0.32] }])), ...[0, 1].flatMap((i) => move(dancer(r), i * 8 - 4, 0, -2.6, 0.8))];
+const coats = (r) => [...ground(20, 8, '#7a4ac8', '#2a1a5a'), ...[-1, 1].map((s) => box(s * 8.5, 0, 0, 0.6, 12, 0.6, WHITE, 0.6)), box(0, 11.6, 0, 18, 0.6, 0.6, WHITE, 0.6),
+  ...[0, 1, 2, 3, 4].map((i) => [PINK, CYAN, YELLOW, '#ff8a2a', '#5aff8a'][(i + Math.floor(r() * 5)) % 5]).flatMap((c, i) => [box(i * 3.2 - 6.4, 3.4, 0, 2.5, 7.6, 3.4, c, 0.5), box(i * 3.2 - 6.4, 11, 0, 0.3, 1, 0.3, WHITE, 0.7)])];
+const lasers = (r) => [box(0, -2, 0, 5, 3, 5, '#2a1a4a', 0.5), ...[-2, -1, 0, 1, 2].map((i) => {
+  const a = i * 0.3 + (r() - 0.5) * 0.1;
+  return [Math.sin(-a) * 27, 1 + Math.cos(a) * 27, 0, 0.45, 54, 0.45, { colour: [PINK, CYAN, '#5aff8a', YELLOW, '#ff5a3a'][i + 2], fill: 1, tip: [0, a] }];
+})];
+const neon = (text, c) => () => { const w = words(text, c, { deep: 0.7, fill: 1 }); const wide = Math.max(...w.map(([x, , , q]) => x + q / 2)) * 2 + 3; return [...w.map((b) => [b[0], b[1] + 9, 0.8, ...b.slice(3)]), box(0, 7.6, 0, wide, 7.8, 0.6, '#1a0c34', 0.3), ...[-1, 1].flatMap((s) => [box(s * wide * 0.35, -8, -0.4, 0.9, 16, 0.9, VIOLET, 0.5), box(s * wide * 0.5, 7.4, 0.3, 0.5, 8.2, 0.7, CYAN, 0.9)]), ...[7.2, 15.4].map((y) => box(0, y, 0.3, wide, 0.5, 0.7, CYAN, 0.9))]; };
+const star = (r) => { const c = [YELLOW, PINK, CYAN][Math.floor(r() * 3)]; return [0, 0.785].map((a) => [0, 6, 0, 7, 7, 1.4, { colour: c, fill: 0.75, tip: [0, a], turn: 0 }]).concat([[0, 6, 0.6, 3.4, 3.4, 1.4, { colour: WHITE, fill: 0.95, tip: [0, 0.4] }]]); };
+const glass = (r) => [...ground(8, 8, '#c81a8a', '#4a1a6a'), box(0, 0, 0, 5, 0.6, 5, '#e8f4ff', 0.6), box(0, 0.6, 0, 0.7, 6, 0.7, '#e8f4ff', 0.7), ...[1.6, 3.4, 5.2, 7].map((w, i) => box(0, 6.6 + i * 1.1, 0, w, 1.1, w, r() < 0.5 ? PINK : '#ff8a2a', 0.6)), [1, 11, 0, 0.4, 7, 0.4, { colour: YELLOW, fill: 0.9, tip: [0, -0.45] }], box(-2, 11, 0, 1.6, 1.6, 1.6, RED, 0.8)];
+
 export const BRICKS = {
+  ball8, danceFloor, dancer, speakers, jukebox, record, skate, platformShoe, rope, coats, lasers, star, glass, discoSign: neon('Disco', PINK), nightSign: neon('All night', YELLOW), hitSign: neon('Boogie', CYAN), bigBall: () => mirrorBall(10, 30, 10), farBall: () => mirrorBall(10, 14, 10, 1.2),
   basin: basin(WATER, '#e8f4ff', RED), duck: duckOf('#ffd93a', '#ff8a1f'), umbrella, slide: slide('#2f8aff', '#ffd93a'), slideRed: slide(RED, WHITE), diving: tower, guard, float, ball, cone, lolly, lockers: lockersOf(['#ff6a5a', '#ffd93a', '#2fc0d8', '#5ae08a']), kiosk, waves, flamingo, goggles,
   poolSign: signOf('POOL', '#ffffff', '#1f7ac8'), noRunning: signOf('NO RUNNING', RED, WHITE), openSign: signOf('OPEN', INNO, '#1a4a68'),
   palm, sandHouse, crates, barrels, sandArch: arch(SAND), doors, mosque, car, siteA: site('A'), siteB: site('B'), stall, tunnel, goose, timer: timer('0:40'), aSign: signOf('A', RED, SAND), bSign: signOf('B', RED, SAND),

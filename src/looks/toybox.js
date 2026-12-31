@@ -3,7 +3,7 @@
 // set pieces (bricks.js) and its name over the door.
 import { clamp, dice, mix, rgb, v } from './kit.js';
 import { blocks, frames, free, gridRamps, gridStone, hueAlong, hues, skyOf, solids } from './grid.js';
-import { BRICKS, words } from './bricks.js';
+import { BRICKS, MIRRORS, TILES, mirrorBall, words } from './bricks.js';
 import { levelOf } from '../levels.js';
 
 const UNIT = 100; // how long one unit of bricks.js is
@@ -13,7 +13,41 @@ const UNIT = 100; // how long one unit of bricks.js is
 // the moon. words: the colour of the names over the doors. extra: more for the sky, in GLSL.
 const CLOUDS = 'vec2 q=vec2(atan(n.x,-n.z)*9.,h*26.),id=floor(q);float cl=vnoise(vec2(id.x*.35+floor(uTime*.6)*.02,id.y*.7+3.));c=mix(c,vec3(1.),step(.66,cl)*step(2.,id.y)*step(id.y,13.)*(.55+.3*step(.74,cl)));';
 const CAVE = 'float ca=atan(n.x,-n.z)/6.2831853;for(int i=0;i<2;i++){float k=i==0?38.:70.,u=ca*k,hg=(i==0?.5:.36)-.3*hash1(vec2(floor(u),float(i)+9.));vec3 rock=mix(uMist,s1,i==0?.10:.2);rock+=s2*.16*max(ln(h-hg,fwidth(h)),step(hg,h)*step(.94,abs(fract(u)-.5)*2.));c=mix(c,rock,step(hg,h));}';
+// Lamps that sweep the dark, and the spots a mirror ball throws, a square each.
+const NIGHT = `float az=atan(n.x,-n.z),pu=exp(-fract(uCount)*3.);
+  for(int i=0;i<7;i++){float k=float(i),x=az-(k-3.)*.62-h*1.1*sin(uTime*.35+k*1.9);c+=hueOf(k*.19+.05)*exp(-x*x*260.)*smoothstep(.95,.05,h)*step(0.,h)*(.2+.16*pu);}
+  vec2 q=vec2(az*9.+uTime*.22,h*15.),id=floor(q),f=abs(fract(q)-.5);float on=step(.74,hash1(id+5.));c+=hueOf(hash1(id+11.))*on*step(max(f.x,f.y),.17)*(.3+.4*pu)*smoothstep(.02,.12,h)*smoothstep(.98,.75,h);`;
+const HUE = 'vec3 hueOf(float x){return pow(.5+.5*cos(6.2832*(x+vec3(0.,.67,.33))),vec3(1.3));}';
+// Squares light up in turn, a new lot on every beat, and fade into the next: never a flash of everything at once.
+const LIGHTS = `float at=floor(uCount),fr=fract(uCount),pu=exp(-fr*3.5);
+  if(k.z>${MIRRORS - 0.5}){vec2 id=floor(u/k.y),f=abs(fract(u/k.y)-.5);float px=max(fwidth(u.x),fwidth(u.y))/k.y,far=smoothstep(.12,.5,px);vec3 wn1=normalize(wn);
+    float q=hash1(id+floor(wn1.xz*40.)+floor(wn1.y*40.)*3.),lit=pow(.5+.5*sin(6.2832*(q+uTime*.11)+wn1.x*4.),14.);
+    vec3 g=mix(vec3(.09,.07,.2),vec3(.62,.64,.86),q*q*.8+.2*max(0.,wn1.y))+hueOf(q*3.+wn1.x*.3)*.22+lit*(vec3(.7)+hueOf(q*5.))*(.7+.6*pu);
+    g*=1.-.8*smoothstep(.43-px*.5,.46+px*.5,max(f.x,f.y));c=mix(g,vec3(.3,.28,.46)+hueOf(wn1.x*.5+uTime*.03)*.12,far);}
+  else if(k.z>${TILES - 0.5}){vec2 id=floor(u/k.y),f=abs(fract(u/k.y)-.5);float a=hash1(id+mod(at,61.)*7.),b=hash1(id+mod(at-1.,61.)*7.),px=max(fwidth(u.x),fwidth(u.y))/k.y;
+    float m=smoothstep(0.,.22,fr);vec3 on=mix(hueOf(b)*(.3+.7*step(.4,b)),hueOf(a)*(.3+.7*step(.4,a))*(1.+.35*pu),m);
+    c=mix(on*(1.-.85*smoothstep(.42,.45+px,max(f.x,f.y))),vec3(.4,.22,.5),smoothstep(.25,.8,px));}
+  else c+=h*(edge*.45+k.z*.16)*pu;`;
+const STEPS = 'if(boost<.5){float at=floor(uCount),fr=fract(uCount);vec2 id=q2+mod(at,61.)*3.,was=q2+mod(at-1.,61.)*3.;float on=mix(step(.62,hash1(was)),step(.62,hash1(id)),smoothstep(0.,.2,fr));c+=H*mix(on*(.3+.35*exp(-fr*3.)),.17,off);}';
 export const WORLDS = {
+  disco: {
+    name: 'Mirrorball', about: 'A night out that keeps to the beat', far: ['farBall', 'speakers'], end: ['bigBall', 5.5],
+    dark: '#160a30', sky: ['#08041a', '#3a1466'], orb: '#ffffff', words: '#ffe04a', sunless: true, extra: NIGHT, tools: HUE, lights: LIGHTS, steps: STEPS, inside: 9,
+    rooms: [
+      ['#ffd23f', ['discoSign', 'rope'], ['rope', 'star', 'glass']],
+      ['#ff5a8a', ['coats', 'ball8'], ['coats', 'star', 'dancer']],
+      ['#3fe8ff', ['danceFloor', 'danceFloor'], ['danceFloor', 'ball8', 'dancer']],
+      ['#ff8a2a', ['jukebox', 'jukebox'], ['jukebox', 'record', 'star']],
+      ['#5affa0', ['skate', 'danceFloor'], ['skate', 'ball8', 'skate']],
+      ['#b06aff', ['speakers', 'speakers'], ['speakers', 'dancer', 'speakers']],
+      ['#ff4ad0', ['platformShoe', 'platformShoe'], ['platformShoe', 'star', 'glass']],
+      ['#ffe04a', ['record', 'record'], ['record', 'speakers', 'record']],
+      ['#ff3a5a', ['lasers', 'lasers'], ['lasers', 'speakers', 'ball8']],
+      ['#e8e8ff', ['ball8', 'ball8'], ['ball8', 'star', 'ball8']],
+      ['#4a9aff', ['nightSign', 'danceFloor'], ['dancer', 'glass', 'dancer', 'star']],
+      ['#ff5ae0', ['danceFloor', 'hitSign'], ['danceFloor', 'ball8', 'record', 'lasers']],
+    ],
+  },
   pool: {
     name: 'Community Pool', about: 'The first day of summer', far: ['slide', 'diving'], end: ['slideRed', 5],
     dark: '#0f6a9a', sky: ['#1f8ae0', '#8ae0f4'], orb: '#fff6b0', words: '#ffffff', extra: CLOUDS,
@@ -169,7 +203,7 @@ function put(way, boxes, p, yaw, scale, hue, at, room = 560) {
   const out = [];
   for (const [x, y, z, w, h, d, { turn = 0, colour, cell, arm, ...more }] of boxes) {
     const b = { p: v(p.x + (x * c + z * s) * k, p.y + y * k, p.z + (z * c - x * s) * k), size: [w * k, h * k, d * k], turn: yaw + turn, hue: colour ? rgb(colour) : hue, at, cell: cell ? cell * k : 0, ...more };
-    b.fill = Math.min(1.15, b.fill * 1.75);
+    if (b.fill < TILES) b.fill = Math.min(1.15, b.fill * 1.75);
     // What goes round needs room for all of its circle.
     const reach = arm ? 2 * Math.hypot(...arm) * k : 0;
     if (arm) b.arm = arm.map((q) => q * k);
@@ -181,7 +215,7 @@ function put(way, boxes, p, yaw, scale, hue, at, room = 560) {
 
 /** A world, by the name of its look. */
 function world(own) {
-  const { name, about, rooms, far, end, dark, sky, orb, words: ink, stars = 0, extra = '', face = 0.3, sunless } = own;
+  const { name, about, rooms, far, end, dark, sky, orb, words: ink, stars = 0, extra = '', face = 0.3, sunless, tools = '', lights, steps, inside } = own;
   const colours = rooms.map(([c]) => c);
   // Colours stay clean on something close to black.
   const deep = (k) => `#${dark.match(/\w\w/g).map((x) => Math.round(parseInt(x, 16) * k).toString(16).padStart(2, '0')).join('')}`;
@@ -192,7 +226,7 @@ function world(own) {
     gate: ink, theme: 'nightline', streaks: [colours[0], ink],
     ownBoxes: true, // drawn with the rest, by solids()
     hue: (map) => hues(map, colours),
-    rampMaterial: () => gridRamps({ face: deep(face), face2: deep(face * 1.5), boost: '#ffffff', fill: 0.5, grid: 0.5, edge: 1, keel: 0.16 }),
+    rampMaterial: () => gridRamps({ face: deep(face), face2: deep(face * 1.5), boost: '#ffffff', fill: 0.5, grid: 0.5, edge: 1, keel: 0.16, name, more: steps }),
     stoneMaterial: () => gridStone(dark, ink),
     skyMaterial: () => skyOf({ s0: { value: rgb(sky[0]) }, s1: { value: rgb(sky[1]) }, s2: { value: rgb(orb) } }, `
       float st=floor(max(h,0.)*22.)/22.;c=mix(s1,s0,smoothstep(0.,.62,st));
@@ -203,7 +237,7 @@ function world(own) {
       float a=atan(n.x,-n.z)/6.2831853;
       for(int i=0;i<2;i++){float k=i==0?46.:90.,u=a*k,at=floor(u),top=(i==0?.045:.012)+.075*hash1(vec2(at,float(i)+2.));float px=fwidth(h);
         float in1=1.-smoothstep(top,top+px,h);vec3 away=mix(s1,s0,i==0?.35:.62);away+=s2*.28*max(ln(h-top,px),step(h,top)*step(.93,abs(fract(u)-.5)*2.));c=mix(c,away,in1);}
-      c=mix(c,uMist,smoothstep(.0,-.16,h));`),
+      c=mix(c,uMist,smoothstep(.0,-.16,h));`, tools),
     build(kit) {
       const { way, group, map } = kit;
       const hue = hueAlong(kit, colours);
@@ -245,10 +279,19 @@ function world(own) {
         // And a few that are only to be seen from afar.
         far.forEach((thing, i) => stand(thing, mix(from, to, 0.2 + i * 0.5), (a + i) % 2 ? -1 : 1, mix(12000, 17000, r()), -3200, 4.6));
       });
+      if (inside) {
+        // The course goes in at one side of a ball as big as a hill and out at the other: it has no mirrors where riders pass.
+        const [from, to] = [parts[inside], parts[inside + 1]];
+        const c = way.at(mix(from, to, 0.5));
+        const r = clamp((to - from) * 0.24, 3600, 6000);
+        const near = list.filter((b) => Math.abs(b.p.distanceTo(c.p) - r) > r * 0.2 || b.at < from + 400 || b.at > to - 400);
+        list.splice(0, list.length, ...near);
+        for (const b of mirrorBall(r / UNIT, 34)) list.push(...(put(way, [b], c.p, c.yaw, 1, hue(from), from, 420) ?? []));
+      }
       const s = way.at(way.length);
       const p = way.landmark(s, 17000, 0, 0, 6500, -9000, 12000);
       list.push(...put(way, BRICKS[end[0]](dice(5)), p.add(v(0, -3800, 0)), s.yaw, end[1], hue(way.length), way.length, 0));
-      group.add(blocks(list, { face: deep(0.28), edge: 14, base: 0.55, wave: 0.6, grid: 0.2, sunny: 0.3 }));
+      group.add(blocks(list, { face: deep(0.28), edge: 14, base: 0.55, wave: 0.6, grid: 0.2, sunny: 0.3, tools, more: lights }));
     },
   };
 }

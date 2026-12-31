@@ -117,6 +117,8 @@ pools, a sandy town, a school for wizards, a castle in the vineyards, Camelot, a
 and a wheel that turns. Each part of a map has a room there: its colour, its big set pieces and
 what stands about, all of them made of boxes in `src/looks/bricks.js`. They are homages with
 names and shapes of our own; nothing in them comes from the games and books they tip a hat to.
+The ninth, Mirrorball, is a disco whose lights keep to the beat (`src/beat.js`): that of the game's
+own music, whose tempo is known, or of a song from another app, to which the player taps along.
 
 How a world looks is in `src/looks/`, one part per world, and is only fetched when somebody
 goes there. `src/looks/index.js` names them all. In some worlds a fall ends on the ground, which

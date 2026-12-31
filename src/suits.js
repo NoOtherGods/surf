@@ -37,6 +37,7 @@ export const SUITS = [
     { key: 'poo', tier: 1, name: 'Community Pool', look: 'pool', css: ['#1fa8d8', '#ffe04a'] },
     { key: 'dus', tier: 2, name: 'Dust Road', look: 'dusty', css: ['#3a9ad8', '#e8b860'] },
     { key: 'owl', tier: 2, name: 'Owl Castle', look: 'owlcastle', css: ['#231a5c', '#ffc23f'] },
+    { key: 'dis', tier: 2, name: 'Mirrorball', look: 'disco', css: ['#1a0a3a', '#ff4ad0'] },
     { key: 'cob', tier: 3, name: 'Cobble Keep', look: 'cobble', css: ['#4a78a8', '#9ad04a'] },
     { key: 'cam', tier: 3, name: 'Camelot', look: 'camelot', css: ['#2a4ac8', '#ffd24a'] },
     { key: 'ttp', tier: 3, name: 'Pool After Dark', look: 'poolnight', css: ['#04141c', '#ff3a4a'] },

@@ -86,6 +86,15 @@ export class Music {
     return this.now ? trackOf(this.now.id).name : '';
   }
 
+  /** How many beats have been heard, or null when nothing plays. */
+  get count() {
+    const { now, ctx } = this;
+    if (!now || ctx.state !== 'running') return null;
+    const { bpm, seconds } = trackOf(now.id);
+    const t = ctx.currentTime - (ctx.outputLatency || 0) - now.start; // over headphones it is heard later
+    return t < 0 ? null : ((now.index * seconds + t) * bpm) / 60;
+  }
+
   /** The part to play next. */
   following() {
     const { now, places } = this;

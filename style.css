@@ -67,6 +67,11 @@ details a{color:var(--sea);-webkit-user-select:auto;user-select:auto}
 :is([data-map=utopia],[data-map=kitsune]) #dots i{box-shadow:0 0 0 1px #fff3e0}
 :is([data-map=utopia],[data-map=kitsune]) #dots i.on{background:#fff3e0}
 #hint b{margin-right:6px}
+.tap{display:block;width:min(350px,100%);min-height:48px;margin:10px auto 0;padding:0 10px;border:2px solid currentColor;border-radius:12px;background:none;color:inherit;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tap[hidden]{display:none}
+.tap.hit{animation:tapped .28s ease-out}
+@keyframes tapped{from{transform:scale(1.05);background:var(--hot);color:#fff}}
+#tap-here{pointer-events:auto;border-color:var(--paper);background:var(--ink);color:var(--paper)}
 #menu{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
 #menu button{pointer-events:auto;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;font-size:19px;font-weight:700;cursor:pointer}
 .plain{min-height:44px;margin-top:6px;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
@@ -252,3 +257,4 @@ fieldset .tabs+p{min-height:20px}
 #naming .main{margin-top:14px}
 #naming .plain{display:block;width:100%}
 body:has(#naming:not([hidden])) #hud{visibility:hidden}
+@media(max-height:480px){#intro #notice{max-width:none;font-size:15px;padding:6px 14px}}

@@ -363,7 +363,7 @@ export class View {
     this.hands.resize(this.camera.aspect);
   }
 
-  render(game, pos, yaw, ghostPos, dt, beat = 0) {
+  render(game, pos, yaw, ghostPos, dt, beat = 0, count = null) {
     this.adapt(this.real || dt, game.state === 'running');
     if (this.stale) this.resize();
     this.time += dt;
@@ -376,6 +376,7 @@ export class View {
     const ease = (rate) => 1 - Math.exp(-rate * dt);
     air.uTime.value = this.time;
     air.uBeat.value += (beat - air.uBeat.value) * ease(beat > air.uBeat.value ? 40 : 7);
+    air.uCount.value = (count ?? this.time * 2) % 240; // without music, as if there were some
     air.uRush.value += (Math.min(1, Math.max(0, (speed - 900) / 1600)) - air.uRush.value) * ease(2);
 
     // The mist sinks along with the course.

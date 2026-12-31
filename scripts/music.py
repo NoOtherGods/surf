@@ -201,7 +201,7 @@ def cut(work, id, p, x):
         # As long as all its frames, for browsers that leave the silence in.
         whole.append(1152 * int(subprocess.run(['ffprobe', '-v', 'error', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file], capture_output=True, text=True).stdout))
     assert len(set(whole[:-1])) == 1
-    return dict(id=id, name=p['name'], version=version, parts=parts, seconds=size, whole=whole[0], wholeLast=whole[-1])
+    return dict(id=id, name=p['name'], bpm=p['bpm'], version=version, parts=parts, seconds=size, whole=whole[0], wholeLast=whole[-1])
 
 
 def write(made):

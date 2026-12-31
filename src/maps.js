@@ -609,6 +609,24 @@ export const MAPS = {
       ['The last spell', [0.4, 0.48], 'N nN lM rN D*2 jN N*1.3 N', 'Say it loud.'],
     ],
   },
+  // A night out, from the queue to the last dance. Everything in it keeps to the beat (src/beat.js).
+  dis: {
+    tier: 2, steep: true, stages: true, tries: [1.3, 4], about: 'A night out where every light keeps to the beat, and you fly through the mirror ball',
+    acts: [
+      ['The queue', [0.1, 0.16], 'P N*1.3 lN N', 'You are on the list. Walk right in.'],
+      ['Cloakroom', [0.13, 0.2], 'N rN V N', 'Leave your coat on the right.'],
+      ['The dance floor', [0.16, 0.22], 'N H4 lN N', 'Tile to tile, on the beat.'],
+      ['The jukebox', [0.18, 0.25], 'N V nN N', 'Pick a side. Both are good.'],
+      ['Roller rink', [0.21, 0.28], 'V D V rN N', 'Roll down, and roll back up.'],
+      ['Speaker stacks', [0.24, 0.31], 'N ] [ N', 'Bounce from wall to wall.'],
+      ['Platform shoes', [0.27, 0.34], 'N hS lS S N', 'One big step at a time.'],
+      ['Seven inches', [0.29, 0.36], 'B N jN V N', 'Stripes make you faster. Jump the record.'],
+      ['Laser hall', [0.31, 0.38], 'N nN rN nN N', 'Between the beams.'],
+      ['The mirror ball', [0.33, 0.4], 'N V N jN N', 'There is a hole in it. Go through.'],
+      ['Conga line', [0.36, 0.43], 'N M lM N', 'It moves. Join in.'],
+      ['Last dance', [0.4, 0.48], 'N lN H4 nN D*2 jN N*1.3 N', 'They are playing your song.'],
+    ],
+  },
   // A castle in the French hills, all stone and vines.
   cob: {
     tier: 3, stages: true, tries: [2.5, 10], about: 'A castle in the vineyards: a long drop, a small chapel and a very old dragon',

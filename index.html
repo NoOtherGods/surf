@@ -37,6 +37,7 @@
   <p id="best"></p>
   <p class="by" id="by-utopia">surf_utopia by Panzerhandschuh</p><p class="by" id="by-kitsune">surf_kitsune by Arblarg</p>
   <div id="menu"><button id="open-levels">Levels</button><button id="open-locker">Locker</button><button id="open-board">Leaderboard</button></div>
+  <button id="tap-here" class="tap" type="button" hidden>Playing your own song? Tap its beat</button>
   <p id="notice"></p>
 </section>
 
@@ -139,7 +140,9 @@
     <label><input type="radio" name="style" id="style-lowtide" value="lowtide"><span>Low tide</span></label>
     <label><input type="radio" name="style" id="style-orbit" value="orbit"><span>Slow orbit</span></label>
     <label><input type="radio" name="style" id="style-off" value="off"><span>Off</span></label>
-  </div><p id="music-status" aria-live="polite"></p></fieldset>
+  </div><p id="music-status" aria-live="polite"></p>
+  <button id="tap" class="tap" type="button">Playing your own song? Tap its beat</button>
+  <p class="fine">Other apps do not tell this page what they play. Tap along four times or more, and the lights keep to it.</p></fieldset>
   <label class="row" for="loud"><span>Music volume</span><output id="loud-out"></output></label>
   <input type="range" id="loud" min="0" max="100" step="5">
   <label class="row" for="sfx"><span>Sound effects volume</span><output id="sfx-out"></output></label>

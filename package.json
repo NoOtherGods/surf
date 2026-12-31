@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Counter-Strike style surfing with one thumb",
   "scripts": {
-    "test": "node --test test/surf.test.js test/suits.test.js",
+    "test": "node --test test/surf.test.js test/suits.test.js test/beat.test.js",
     "start": "npx --yes http-server -c-1 ."
   },
   "repository": {
