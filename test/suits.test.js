@@ -10,6 +10,7 @@ import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js'
 import { IDEAS, planOf } from '../src/ideas.js';
 import { BRICKS } from '../src/looks/bricks.js';
 import { WORLDS } from '../src/looks/toybox.js';
+import { timeAt } from '../scripts/marks.mjs';
 import { LINES, playHalls, ride } from '../src/bot.js';
 import { Game } from '../src/game.js';
 import { Recorder, replay } from '../src/record.js';
@@ -272,9 +273,9 @@ test('on maps with checkpoints a fall costs the part, and runs go on from where 
   assert.deepEqual([game.state, game.mark, game.ticks, game.falls], ['ready', 2, 0, 0]);
   game.launch();
   assert.deepEqual(game.vel, map.marks[2].vel);
-  // Touching the first ramp of the next part reaches it.
+  // Touching the first ramp of the next part reaches it, after dropping in.
   Object.assign(game, { pos: [...map.marks[3].pos], vel: [...map.marks[3].vel], yaw: map.marks[3].yaw });
-  for (let i = 0; i < 40 && game.mark < 3; i++) game.tick({ touching: true });
+  for (let i = 0; i < 160 && game.mark < 3; i++) game.tick({ touching: true });
   assert.equal(game.mark, 3);
   assert.ok(seen.some(([e, d]) => e === 'mark' && d === 3));
   for (let i = 0; i < 50; i++) game.tick();
@@ -348,5 +349,12 @@ test('with everything open, any level can be picked and the next one follows it'
     assert.equal(nextLevel('moon-s5', none).id, 'moon-s6');
   } finally {
     rules.allOpen = false;
+  }
+});
+
+test('a fall puts riders back with time to line up the next jump', () => {
+  for (const l of ALL) {
+    const map = buildLevel(l.id);
+    map.marks?.forEach((_, a) => assert.ok(timeAt(map, a, l.acts[a].from) > 0.65, `${l.id} ${l.acts[a].name} ${timeAt(map, a, l.acts[a].from)}`));
   }
 });

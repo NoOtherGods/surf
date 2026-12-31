@@ -70,7 +70,8 @@ After changing one:
 
     node scripts/maps.mjs sky     # sizes it, proves it can be ridden cleanly, counts a person's falls
 
-From tier 3 on every act is a part with a checkpoint: a fall goes back to the start of the
+From tier 3 on every act is a part with a checkpoint (`scripts/marks.mjs` finds the best way to drop
+back in, with time to line up the next jump): a fall goes back to the start of the
 part, the part reached is kept when the game is closed, and any part reached can be
 practiced. Practice, and runs that were closed on the way, are not ranked. For these maps
 the script works part by part: `tries` in `src/maps.js` says how many a person should need

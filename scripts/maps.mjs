@@ -14,6 +14,7 @@ import { MAPS, mapOf } from '../src/maps.js';
 import { mapsMade } from '../src/mapsmade.js';
 import { PLACES } from '../src/suits.js';
 import { overlaps, tuneLevel } from './bake.mjs';
+import { betterMarks } from './marks.mjs';
 
 const LIMIT = 500; // seconds
 const PEOPLE = 12;
@@ -254,11 +255,13 @@ function makeStaged(level, onlyLook) {
   addLevels([own]);
   const map = buildLevel(own.id);
   if (overlaps(map)) return { text: 'RUNS INTO ITSELF' };
+  // How riders came is not how a fall should put them back.
+  const back = betterMarks(own).marks;
   const all = tries(own, map);
   const ease = Math.round((all.reduce((s, a) => s + a.tries - 1, 0) / all.reduce((s, a) => s + a.all, 0)) * 6000) / 100;
   return {
     text: `par ${par.toFixed(1)}s, top ${Math.round(top)}, falls a minute ${ease}\n    ${notes}\n${describe(all)}`,
-    made: { tune, hards, par: Math.round(par * 100) / 100, top: Math.round(top), ease, marks },
+    made: { tune, hards, par: Math.round(par * 100) / 100, top: Math.round(top), ease, marks: back },
   };
 }
 

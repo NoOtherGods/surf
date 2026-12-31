@@ -55,7 +55,7 @@ const RIDES = ['ridge', 'lanes', 'valley', 'slab', 'curve', 'hops'];
 const SLOPE = Math.tan((52 * Math.PI) / 180);
 
 /** The lines there are along a ramp: how far to the right of the path, and which way its face rises. */
-function linesOf(piece) {
+export function linesOf(piece) {
   const off = piece.off ?? 0;
   const half = (t, k) => ((piece.face ?? 0) * (piece.slim === k ? 0.6 : 1) * (1 - (1 - (piece.taper ?? 1)) * t)) / SLOPE;
   if (piece.type === 'curve') return [{ x: () => 0, rises: Math.sign(piece.turn) }];
