@@ -3,6 +3,14 @@
 import { View } from './view.js';
 
 const LOOKS = {
+  pool: async () => (await import('./toybox.js')).toybox.pool,
+  dusty: async () => (await import('./toybox.js')).toybox.dusty,
+  owlcastle: async () => (await import('./toybox.js')).toybox.owlcastle,
+  cobble: async () => (await import('./toybox.js')).toybox.cobble,
+  camelot: async () => (await import('./toybox.js')).toybox.camelot,
+  poolnight: async () => (await import('./toybox.js')).toybox.poolnight,
+  deepdelve: async () => (await import('./toybox.js')).toybox.deepdelve,
+  wheel: async () => (await import('./toybox.js')).toybox.wheel,
   arcadia: async () => (await import('./worlds.js')).minimal.arcadia,
   nightline: async () => (await import('./worlds.js')).minimal.nightline,
   ember: async () => (await import('./worlds.js')).minimal.ember,

@@ -8,6 +8,8 @@ import { boardOf, boards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
 import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
+import { BRICKS } from '../src/looks/bricks.js';
+import { WORLDS } from '../src/looks/toybox.js';
 import { LINES, playHalls, ride } from '../src/bot.js';
 import { Game } from '../src/game.js';
 import { Recorder, replay } from '../src/record.js';
@@ -20,7 +22,7 @@ const waiting = PLACES.filter((p) => !MAPS[p.key]); // for their maps, or the ca
 rules.allOpen = false; // these tests are about the order
 
 test('every world has a map, or short levels and marathons', () => {
-  assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'prism', 'painterly', 'realistic']);
+  assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'prism', 'toybox', 'painterly', 'realistic']);
   assert.deepEqual(PLACES.filter((p) => p.campaign).map((p) => p.key), ['moon']);
   for (const p of PLACES) {
     const all = levelsOf(p);
@@ -36,7 +38,7 @@ test('every world has a map, or short levels and marathons', () => {
 
 test('maps are as long and as hard as their tier says', () => {
   const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
-  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [9, 9, 4, 3, 3]);
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [10, 11, 7, 5, 3]);
   for (const l of one) assert.ok(l.par > 85 && l.par < 180 && l.ease < 2.1 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
   for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
   for (const l of four) assert.ok(l.par > 200 && l.ease > 3.2 && l.acts.length === 14 && l.marks.length === 14, l.id);
@@ -52,7 +54,7 @@ test('maps are as long and as hard as their tier says', () => {
 
 test('maps of stages say what to do in each, and new maps have no long curves', () => {
   const staged = BIG.filter((l) => l.stages);
-  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [3, 4]);
+  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [4, 6]);
   for (const l of staged) {
     const map = buildLevel(l.id);
     assert.ok(l.acts.length >= 10 && l.acts.length <= 20 && l.acts.every((a) => a.say), l.id);
@@ -227,7 +229,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 23 + 14 + 28 + 36);
+  assert.equal(ALL.length, 7 + 23 + 14 + 28 + 44);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');
@@ -245,6 +247,19 @@ test('every world has a look', () => {
   for (const p of PLACES) {
     assert.ok(looks.includes(`  ${p.look}: async`), p.look);
     assert.equal(p.css.length, 2);
+  }
+});
+
+test('the Toybox has a room for every part of its maps, and knows everything that stands there', () => {
+  for (const { key, look } of SUITS.find((s) => s.key === 'toybox').places) {
+    const { rooms, far, end } = WORLDS[look];
+    assert.equal(rooms.length, MAPS[key].acts.length, key);
+    for (const name of [...rooms.flatMap(([, big, small]) => [...big, ...small]), ...far, end[0]]) assert.ok(BRICKS[name], `${key} ${name}`);
+  }
+  for (const [name, make] of Object.entries(BRICKS)) {
+    let seed = 7;
+    const boxes = make(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+    assert.ok(boxes.length && boxes.every((b) => b.length === 7 && b.slice(0, 6).every(Number.isFinite) && /^#[0-9a-f]{6}$/.test(b[6].colour ?? '#000000')), name);
   }
 });
 

@@ -9,6 +9,8 @@ import { levelOf } from '../levels.js';
 import { rims } from './rims.js';
 
 const TAU = Math.PI * 2;
+const UP = v(0, 1, 0);
+const own = new THREE.Quaternion();
 
 // --- One colour for each part of the course ------------------------------------------
 
@@ -95,18 +97,19 @@ export const gridStone = (face, hue) => dress(new THREE.MeshLambertMaterial(), {
 });
 
 /**
- * Boxes. Each: { p, size, hue, turn, tip, spin, cell, fill, at }. spin turns it for
- * ever, cell is how wide its grid is (0 for none), fill how much of its colour the
+ * Boxes. Each: { p, size, hue, turn, tip, spin, arm, face, cell, fill, at }. spin turns it for
+ * ever, arm is how far out it goes round with that ([x, z]),
+ * face, that it goes round standing up, from that angle, cell is how wide its grid is (0 for none), fill how much of its colour the
  * faces have, and at, how far along the course it stands, lets a light go by.
  */
 export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 0.55, grid = 0.22 }) {
   const n = list.length;
-  const [dim, hue, more] = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 4)];
+  const [dim, hue, more, arm] = [3, 3, 4, 2].map((k) => new Float32Array(n * k));
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({
     uniforms: { ...air, kF: { value: rgb(face) } },
-    vertexShader: `attribute vec3 dim,hue;attribute vec4 more;uniform float uTime;varying vec3 l,nn,h,w,hd,wn;varying vec4 k;void main(){
+    vertexShader: `attribute vec3 dim,hue;attribute vec4 more;attribute vec2 arm;uniform float uTime;varying vec3 l,nn,h,w,hd,wn;varying vec4 k;void main(){
       l=position*dim;nn=normal;hd=dim*.5;h=hue;k=more;float a=more.x*uTime;mat2 r=mat2(cos(a),-sin(a),sin(a),cos(a));
-      vec3 q=l,m=normal;q.xz=r*q.xz;m.xz=r*m.xz;w=(instanceMatrix*vec4(q,1.)).xyz;wn=mat3(instanceMatrix)*m;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      vec3 q=l+vec3(arm.x,0.,arm.y),m=normal;q.xz=r*q.xz;m.xz=r*m.xz;w=(instanceMatrix*vec4(q,1.)).xyz;wn=mat3(instanceMatrix)*m;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `${AIR}uniform vec3 kF;varying vec3 l,nn,h,w,hd,wn;varying vec4 k;
       float ln(float x,float t){float p=fwidth(x);return (1.-smoothstep(t,t+p,abs(x)))*clamp(t*2.5/p,0.,1.);}
       void main(){vec3 a=abs(nn);vec2 u=a.x>.5?l.zy:a.y>.5?l.xz:l.xy,s=a.x>.5?hd.zy:a.y>.5?hd.xz:hd.xy;vec2 e=s-abs(u);
@@ -123,13 +126,17 @@ export function blocks(list, { face, edge = 15, sunny = 0.5, wave = 0.8, base = 
   list.forEach((b, i) => {
     dim.set(b.size, i * 3);
     hue.set(b.hue.toArray(), i * 3);
+    if (b.arm) arm.set(b.arm, i * 2);
     more.set([b.spin ?? 0, b.cell ?? 0, b.fill ?? 0.06, b.at ?? 0], i * 4);
-    mesh.setMatrixAt(i, m.compose(b.p, q.setFromEuler(new THREE.Euler(b.tip?.[0] ?? 0, b.turn ?? 0, b.tip?.[1] ?? 0, 'YXZ')), one));
+    q.setFromEuler(new THREE.Euler(b.face == null ? b.tip?.[0] ?? 0 : Math.PI / 2, b.turn ?? 0, b.tip?.[1] ?? 0, 'YXZ'));
+    if (b.face != null) q.multiply(own.setFromAxisAngle(UP, b.face));
+    mesh.setMatrixAt(i, m.compose(b.p, q, one));
   });
   mesh.geometry.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3));
   mesh.geometry.setAttribute('hue', new THREE.InstancedBufferAttribute(hue, 3));
+  mesh.geometry.setAttribute('arm', new THREE.InstancedBufferAttribute(arm, 2));
   mesh.geometry.setAttribute('more', new THREE.InstancedBufferAttribute(more, 4));
-  return inCells(mesh, 20000, (i) => Math.hypot(...list[i].size) / 2);
+  return inCells(mesh, 20000, (i) => Math.hypot(...list[i].size) / 2 + Math.hypot(...(list[i].arm ?? [0])));
 }
 
 /** Whether a box, on whose long side this looks at a few points, leaves the course free. */
@@ -147,7 +154,7 @@ export function free(way, { p, size, turn = 0 }, room = 480) {
 }
 
 /** Square frames to fly through, and at the start of each part a wall with a hole in it. */
-export function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true }) {
+export function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls = true, wing = 3400 }) {
   const { way, map } = kit;
   const out = [];
   const put = (s, at, x, y, w, h, d, more) => {
@@ -170,7 +177,7 @@ export function frames(kit, hue, { every = 2600, half = 1900, thick = 46, walls 
   for (const d of doors) {
     const s = way.at(d);
     const more = { cell: 256, fill: 0.05 };
-    for (const side of [-1, 1]) put(s, d, side * 3300, mid, 3400, 6400, 120, more);
+    for (const side of [-1, 1]) put(s, d, side * (1600 + wing / 2), mid, wing, 6400, 120, more);
     put(s, d, 0, 3550, 3200, 2800, 120, more);
     put(s, d, 0, -2700, 3200, 2400, 120, more);
   }

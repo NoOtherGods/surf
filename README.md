@@ -63,7 +63,7 @@ and kept the same way:
 
 ## The worlds
 
-`src/suits.js` lists the suits (Minimal, Prism, Painterly, Realistic) and their worlds. Each
+`src/suits.js` lists the suits (Minimal, Prism, Toybox, Painterly, Realistic) and their worlds. Each
 world is a tier, from 1 (beaten with twenty minutes of learning to surf) to 5 (a project
 of several days), and one long map, written by hand in `src/maps.js` as a list of acts.
 After changing one:
@@ -111,6 +111,12 @@ Seven are made of lines (`src/looks/grid.js`): Blueprint, Afterglow and the Pris
 its own suit. Maps marked `demo` sit in the Demo tab and count for nothing. Their idea, one
 thought and one colour at a time in the dark, comes from surf_kitsune; the maps are our own.
 Nearly all of their scenery is one draw of boxes, so they are the lightest worlds on a phone.
+
+The Toybox (`src/looks/toybox.js`) is eight places that people know, in coloured blocks: two
+pools, a sandy town, a school for wizards, a castle in the vineyards, Camelot, a dwarves' fort
+and a wheel that turns. Each part of a map has a room there: its colour, its big set pieces and
+what stands about, all of them made of boxes in `src/looks/bricks.js`. They are homages with
+names and shapes of our own; nothing in them comes from the games and books they tip a hat to.
 
 How a world looks is in `src/looks/`, one part per world, and is only fetched when somebody
 goes there. `src/looks/index.js` names them all. In some worlds a fall ends on the ground, which

@@ -33,6 +33,16 @@ export const SUITS = [
     { key: 'pr5', tier: 5, name: 'Prism Black', look: 'prism5', css: ['#000000', '#e8e8f0'] },
     { key: 'pri', demo: true, name: 'Prism Classic', look: 'prism', css: ['#0b0b12', '#ff3b5c'] },
   ] },
+  { key: 'toybox', name: 'Toybox', about: 'Places you know, made of colored blocks', places: [
+    { key: 'poo', tier: 1, name: 'Community Pool', look: 'pool', css: ['#1fa8d8', '#ffe04a'] },
+    { key: 'dus', tier: 2, name: 'Dust Road', look: 'dusty', css: ['#3a9ad8', '#e8b860'] },
+    { key: 'owl', tier: 2, name: 'Owl Castle', look: 'owlcastle', css: ['#231a5c', '#ffc23f'] },
+    { key: 'cob', tier: 3, name: 'Cobble Keep', look: 'cobble', css: ['#4a78a8', '#9ad04a'] },
+    { key: 'cam', tier: 3, name: 'Camelot', look: 'camelot', css: ['#2a4ac8', '#ffd24a'] },
+    { key: 'ttp', tier: 3, name: 'Pool After Dark', look: 'poolnight', css: ['#04141c', '#ff3a4a'] },
+    { key: 'dwa', tier: 4, name: 'Deepdelve', look: 'deepdelve', css: ['#140a10', '#ff7a1f'] },
+    { key: 'whe', tier: 4, name: 'The Turning Wheel', look: 'wheel', css: ['#1c1238', '#e8e8f8'] },
+  ] },
   { key: 'painterly', name: 'Painterly', about: 'Brushwork, warm light, thick clouds', places: [
     { key: 'sky', tier: 1, name: 'Golden Isles', look: 'isles', css: ['#5b86c9', '#ffb765'] },
     { key: 'moon', campaign: true, name: 'Moonwood', look: 'moonwood', css: ['#1e3a63', '#ffc46b'], hard: [0.1, 0.9],
