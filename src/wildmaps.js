@@ -306,11 +306,11 @@ export const WILD = {
   },
   // Three rides, each as long as four parts elsewhere, with a big jump in the middle of it all.
   air: {
-    tier: 3, stages: true, tries: [5, 9], giant: true, style: 'Full speed', about: 'Three enormous rides down a ski hill. Every jump tips you up at the end, so leave high and hold on',
+    tier: 3, stages: true, tries: [6, 10], giant: true, style: 'Full speed', about: 'Three enormous rides down a ski hill. Every jump tips you up at the end, so leave high and hold on',
     acts: [
-      ['The normal hill', [0.28, 0.4], 'P N A N N A V N K A N lN rN A N N N', 'Ride to the very tip, and fly.'],
-      ['The large hill', [0.36, 0.47], 'N A N R A N [ ] A N V N nN A N N N', 'Further, this time.'],
-      ['The flying hill', [0.42, 0.54], 'N A N Z A N A N B jN nN A N V A N*1.3 N', 'The crowd goes quiet.'],
+      ['The normal hill', [0.28, 0.4], 'P N A N nN A V N K A N N lN rN A nN N N N', 'Ride to the very tip, and fly.'],
+      ['The large hill', [0.36, 0.47], 'N A nN R A N [ ] A nN V N nN A N rN N', 'Further, this time.'],
+      ['The flying hill', [0.42, 0.54], 'N A nN Z A N N A nN B jN nN A N V N A N*1.3 N', 'The crowd goes quiet.'],
     ],
   },
   // Wheels that turn in the gaps, and weather that goes from storm to calm.

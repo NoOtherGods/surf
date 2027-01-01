@@ -154,9 +154,10 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
         const last = loft(...run[i - 1]);
         // The rideable faces: steep, and leaning up.
         const faces = last.planes.filter(({ n }) => n[1] > 0.3 && n[1] < 0.95);
-        const hidden = back.slice(0, 3).every((v) => faces.every(({ n, d }) => dot(v, n) - d - hullOffset(n) < (run[i][2] ? 0.001 : 0.05)));
-        // A front edge level with the ramp before it stops whoever is pressed against that one dead.
-        const under = (c) => (run[i][2] ? c.map(([x, y, z]) => [x, y - 0.08, z]) : c);
+        const out = Math.max(...back.slice(0, 3).flatMap((v) => faces.map(({ n, d }) => dot(v, n) - d - hullOffset(n))));
+        const hidden = out < (run[i][2] ? 0.001 : 0.05);
+        // A front edge that sticks out of the ramp before it, or is level with it, stops whoever is pressed against that one dead.
+        const under = (c) => (run[i][2] || (hidden && out > 0.001) ? c.map(([x, y, z]) => [x, y - 0.08, z]) : c);
         if (hidden) ends[i][0] = under(back);
         else {
           ends[i - 1][1] = stretch(run[i - 1][1], run[i - 1][0], reach);
