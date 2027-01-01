@@ -328,7 +328,7 @@ export const WILD = {
       ['The hour hand', [0.5, 0.57], 'N sN W sN [ N', 'Slow, but very large.'],
       ['Counterweights', [0.48, 0.55], 'D N R D N N', 'Down, and down again.'],
       ['One minute to', [0.52, 0.6], 'N sN sN nN sN N', 'All at once.'],
-      ['Twelve', [0.54, 0.64], 'N sN V jN sN N*1.3 N', 'Twelve strokes. Be gone by the last.'],
+      ['Twelve', [0.54, 0.64], 'N sN V N sN N*1.3 N', 'Twelve strokes. Be gone by the last.'],
     ],
   },
   // Over the grass, and under it.
