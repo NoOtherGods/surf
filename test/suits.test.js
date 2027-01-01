@@ -461,8 +461,14 @@ test('nothing on hills, snakes and forks stops a rider or throws them off', () =
 
 test('touching three stretches of a tunnel at once is no dead stop', () => {
   const wall = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
-  const plane = (n) => ({ planes: [{ n, d: 0 }] });
-  const p = { pos: [0, 0.02, 0], vel: [300, -500, -3000] };
-  slideMove([plane(wall(-0.78, 0.61, -0.15)), plane(wall(0.78, 0.61, -0.1)), plane(wall(-0.78, 0.61, -0.153))], p, 0.01);
-  assert.ok(Math.hypot(...p.vel) > 2500, `${p.vel}`);
+  // Left and right wall, twice each, how far off, and how the rider comes: the code from before stopped all of these.
+  for (const [slopes, off, vel] of [
+    [[-0.052, -0.124, -0.056, -0.136], [0, 0, -0.012, 0.033], [-262.635, -691.13, -3000]],
+    [[-0.124, -0.096, -0.003, -0.043], [0, 0, 0.007, 0.039], [316.134, -683.18, -3000]],
+    [[-0.078, -0.091, -0.073, -0.03], [0, 0, 0.041, 0.016], [170.551, -565.602, -3000]],
+  ]) {
+    const p = { pos: [0, 0.1, 0], vel };
+    slideMove(slopes.map((z, i) => ({ planes: [{ n: wall(i % 2 ? 0.78 : -0.78, 0.61, z), d: off[i] }] })), p, 0.01);
+    assert.ok(Math.hypot(...p.vel) > 2900, `${p.vel}`);
+  }
 });
