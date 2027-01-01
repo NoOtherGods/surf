@@ -82,7 +82,7 @@ export const WILD = {
       ['The snake', [0.12, 0.18], 'Z U', 'Ride the wall the bend pushes you into.'],
       ['Quarter pipes', [0.15, 0.22], '[ ] [ N', 'Left, right, left.'],
       ['Half-pipe', [0.18, 0.24], 'U U', 'High on the wall is fast. Higher is steeper.'],
-      ['Grind rails', [0.21, 0.27], 'N W W N', 'Thin. Get off early.'],
+      ['Grind rails', [0.21, 0.27], 'B W W N', 'Thin. Get off early.'],
       ['Long snake', [0.24, 0.31], 'N Z N Z', 'Twice the bends.'],
       ['The bowl', [0.27, 0.34], 'U<30 U<30 N', 'Round the deep end.'],
       ['Stair set', [0.3, 0.37], 'N S S hS U', 'Ten steps. You only need three.'],
@@ -142,7 +142,7 @@ export const WILD = {
     acts: [
       ['The summit', [0.1, 0.15], 'P N N', 'That light at the bottom? That is where you are going.'],
       ['Snow line', [0.12, 0.18], 'K N R', 'Keep it smooth.'],
-      ['The ridge', [0.15, 0.21], 'X N', 'Change sides when it does.'],
+      ['The ridge', [0.15, 0.21], 'X N', 'One side thins out. Hop over, or hold on.'],
       ['First trees', [0.18, 0.24], 'N nN nN', 'Between them, please.'],
       ['Log flume', [0.21, 0.27], 'Z V', 'Down the chute.'],
       ['Alpine meadow', [0.24, 0.3], 'N O5 N', 'Pick your own way down.'],
@@ -175,7 +175,7 @@ export const WILD = {
       ['Push', [0.37, 0.4], 'N B N', 'Faster.'],
       ['The mill', [0.38, 0.42], 'sN N', 'Wait for nothing. Aim for the gap.'],
       ['Half-pipe', [0.4, 0.43], 'U N', 'Big walls.'],
-      ['Swap sides', [0.41, 0.45], 'X N', 'Left. Right. Left.'],
+      ['Swap sides', [0.41, 0.45], 'X N', 'Left, then right.'],
       ['The last door', [0.43, 0.48], 'nN jN N*1.2', 'Out.'],
     ],
   },
@@ -270,10 +270,10 @@ export const WILD = {
   },
   // A ridge that keeps changing its good side.
   raz: {
-    tier: 3, stages: true, tries: T3, style: 'Technical', about: 'The back of something very old. Its good side keeps changing: hop over the top and keep riding',
+    tier: 3, stages: true, tries: T3, style: 'Technical', about: 'The back of something very old. Its good side changes halfway: hop over the top, or hold on',
     acts: [
-      ['The tail', [0.3, 0.36], 'P N X N N N', 'The wide side is the good side. It swaps.'],
-      ['First spines', [0.33, 0.4], 'N X rN X N', 'Over the top, before it gets thin.'],
+      ['The tail', [0.3, 0.36], 'P N X N N N', 'The wide side becomes the thin one.'],
+      ['First spines', [0.33, 0.4], 'N X rN X N', 'Hop over the top, or hold on where it is thin.'],
       ['Ribs', [0.36, 0.43], '[ ] [ ] N N', 'From rib to rib.'],
       ['The hip', [0.38, 0.45], 'N X<25 N X N', 'Round the bone.'],
       ['Old scars', [0.41, 0.48], 'N nN X nN N', 'Thread, hop, thread.'],

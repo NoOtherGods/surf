@@ -293,11 +293,6 @@ export function playHalls(map, { hand = STEADY, seed = 1, limit = 200, look = 0.
         const own = shift ? shift[0] * r[0] + shift[2] * r[2] : 0;
         const t = Math.min(1, Math.max(0, (at - spans[riding].from) / (spans[riding].to - spans[riding].from)));
         chosen[riding] = [...lines[riding]].sort((a, b) => Math.abs(a.x(t) + own - x) - Math.abs(b.x(t) + own - x))[0];
-        if (pieces[riding].sides) {
-          // Over the top, to the side that is about to be the good one.
-          const soon = Math.min(1, t + (speed * 0.45) / pieces[riding].len);
-          chosen[riding] = [...lines[riding]].sort((a, b) => b.face(soon) - a.face(soon))[0];
-        }
       }
       const ahead = at + Math.max(420, speed * look);
       let target = spot(riding, chosen[riding], ahead, i).p;

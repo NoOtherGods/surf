@@ -43,10 +43,12 @@ export const SHAPES = {
   },
   // One wide S: two tight ones swing away faster than riders fall back onto the wall.
   Z: (hard, v, tier) => ({ name: 'Snake', type: 'valley', fine: fine(v, tier), seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => calm(v, tier) * mix(170, 220, hard) * wave(t, 1) }),
+  // It swaps once, slowly, and the thin side can still be ridden: with three quick swaps
+  // riders were in the air for most of it.
   X: (hard) => {
-    const [good, bad] = [mix(900, 620, hard), mix(420, 250, hard)];
-    const side = (t) => 0.5 - 0.5 * Math.max(-1, Math.min(1, 2.2 * Math.cos(Math.PI * 3 * t))); // 0: left is good, 1: right
-    return { name: 'Ridge hop', seconds: 4.8, tilt: [mix(8, 10, hard), 4], sides: (t) => [mix(good, bad, side(t)), mix(bad, good, side(t))] };
+    const [good, bad] = [mix(980, 700, hard), mix(640, 440, hard)];
+    const side = (t) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, (t - 0.3) / 0.4))); // 0: left is good, 1: right
+    return { name: 'Ridge hop', seconds: 4.2, tilt: [mix(8, 10, hard), 4], sides: (t) => [mix(good, bad, side(t)), mix(bad, good, side(t))] };
   },
   K: (hard) => ({ name: 'Skim', seconds: 3.4, tilt: [4.5, 3], skim: true, more: -40, air: 0.7 }),
   A: (hard) => ({ name: 'Launch', seconds: 2.6, tilt: null, launch: mix(6, 8, hard), more: 80 }),
