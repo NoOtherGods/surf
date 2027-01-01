@@ -10,6 +10,10 @@
 //   J1 the long way round or a skip, J2 with a door to a secret way
 import { PIPE } from './halls.js';
 
+// Ramps that bend as they go are made of short pieces, or riders would feel the joints:
+// how long each is, and how far it reaches under the next.
+const FINE = { hill: [150, 60], sway: [150, 60] };
+
 const mix = (a, b, t) => a + (b - a) * t;
 const rad = (d) => (d * Math.PI) / 180;
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -18,11 +22,13 @@ const wave = (t, n) => Math.sin(2 * Math.PI * n * t);
 /** A single ramp: { name, type, seconds, tilt, face, ... }, for a speed v. k flattens it at high speeds. */
 export const SHAPES = {
   R: (hard, v) => {
-    const many = 2;
-    const steep = (Math.min(0.13, (mix(0.1, 0.12, hard) * 2600) / v) * 180) / Math.PI;
-    return { name: 'Hills', seconds: 2.5 * many, hill: (t) => steep * wave(t, many), tilt: [mix(7, 9, hard), 5], more: 0 };
+    // Over the top riders only stay on if the ramp bends down slower than they would fall.
+    const many = 1.5;
+    const each = 3.8; // seconds
+    const steep = (Math.min(0.13, (mix(220, 270, hard) * each) / (2 * Math.PI * v)) * 180) / Math.PI;
+    return { name: 'Hills', seconds: each * many, fine: FINE.hill, hill: (t) => steep * wave(t, many), tilt: [mix(7, 9, hard), 5], more: 0 };
   },
-  Z: (hard) => ({ name: 'Snake', type: 'valley', seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => mix(170, 250, hard) * wave(t, 2) }),
+  Z: (hard) => ({ name: 'Snake', type: 'valley', fine: FINE.sway, seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => mix(170, 250, hard) * wave(t, 2) }),
   X: (hard) => {
     const [good, bad] = [mix(900, 620, hard), mix(420, 250, hard)];
     const side = (t) => 0.5 - 0.5 * Math.max(-1, Math.min(1, 2.2 * Math.cos(Math.PI * 3 * t))); // 0: left is good, 1: right
@@ -59,6 +65,7 @@ function way(tag, v0, flat, list, { start = 0, under = 0, out = 110 } = {}) {
     const t = Math.max(1.5, tilt * k);
     const [a, b] = [x].flat().length === 2 ? x : [x, x];
     const leg = { type, from: at, len, at: `${a}:${b}`, off: a === b ? a : (u) => mix(a, b, smooth(u)), face: Math.round(face), ...more };
+    if (sway || hills) leg.fine = sway ? FINE.sway : FINE.hill;
     if (sway) leg.sway = (u) => sway * wave(u, Math.max(1, Math.round(s / 2.7)));
     let sink = Math.tan(rad(t)) * len;
     let own = (u) => sink * u;
@@ -71,7 +78,7 @@ function way(tag, v0, flat, list, { start = 0, under = 0, out = 110 } = {}) {
       exit = -up * 0.8;
     } else exit = t;
     const begin = h;
-    const many = Math.max(1, Math.round(len / 6000));
+    const many = Math.max(1, Math.round((2 * s) / 3.2) / 2);
     leg.high = (u) => begin - own(u) + (hills ? hills * wave(u, many) : 0);
     h -= sink;
     at += len;
@@ -137,8 +144,8 @@ export function splitOf(kind, flavour, hard, v, flat, seed) {
   }
   if (kind === 'Y') {
     const [a, b] = {
-      1: [[{ type: 'slab', side: -1, s: 2.2, x: -1050, face: wide }, { type: 'slab', side: 1, gap: g + 0.35, s: 2, x: -700, face: wide }], [{ type: 'valley', s: 4.9, x: 950, face: wide, sway: 110, tint: 1 }]],
-      2: [[{ s: 2, x: -850, face: wide }, { gap: 0.4, s: 1.5, x: -950, face: wide }, { gap: 0.4, s: 1.5, x: -800, face: wide }], [{ s: 4.8, x: 950, face: wide, hills: 90, tint: 1 }]],
+      1: [[{ type: 'slab', side: -1, s: 2.2, x: -1050, face: wide }, { type: 'slab', side: 1, gap: g + 0.35, s: 2, x: -700, face: wide }], [{ type: 'valley', s: 4.9, x: 950, face: wide, sway: 65, tint: 1 }]],
+      2: [[{ s: 2, x: -850, face: wide }, { gap: 0.4, s: 1.5, x: -950, face: wide }, { gap: 0.4, s: 1.5, x: -800, face: wide }], [{ s: 4.8, x: 950, face: wide, hills: 65, tint: 1 }]],
       3: [[{ s: 2.1, x: -850, face: wide }, { gap: g, s: 2, x: -700, face: wide }], [{ s: 2, x: 850, face: mid, tint: 1 }, { gap: g + 0.1, s: 1.8, x: 700, face: slim, boost, tint: 1 }]],
     }[flavour || 1];
     return join('Fork', [make('safe', a), make('fast', b)], { ...end, reach: 950 });

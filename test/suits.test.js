@@ -18,6 +18,7 @@ import { WORLDS } from '../src/looks/toybox.js';
 import { timeAt } from '../scripts/marks.mjs';
 import { LINES, playHalls, ride } from '../src/bot.js';
 import { Game } from '../src/game.js';
+import { slideMove } from '../src/physics.js';
 import { Recorder, replay } from '../src/record.js';
 import { judge } from '../worker/index.js';
 import { CARRIED, packProgress, unpackProgress } from '../src/carry.js';
@@ -437,4 +438,31 @@ test('where there is land close below, it is under every ramp', () => {
     const map = buildLevel(id);
     for (const p of map.pieces) for (const { at: [x, y, z] } of p.at ? [p] : []) assert.ok(map.landAt(x, z) < y, id);
   }
+});
+
+test('nothing on hills, snakes and forks stops a rider or throws them off', () => {
+  // Slow and fast riders over two of each: once on it they stay on, and keep their speed.
+  for (const kind of ['R', 'Z', 'Y2']) for (const lead of ['P N N', 'P B N B N B N B N B N']) {
+    const id = `smooth-${kind}-${lead.length}`;
+    addLevels([{ id, recipe: `${lead} ${kind} N ${kind} N`, hard: 0.35, tier: 2, free: true, theme: 'saltwind' }]);
+    const map = buildLevel(id);
+    const recipe = `${lead} ${kind} N ${kind} N`.split(' ');
+    for (const line of LINES.slice(0, 6)) {
+      let [speed, riding] = [0, 0];
+      playHalls(map, { ...line, route: 1, limit: 60, enough: 1, watch: (game) => {
+        const own = recipe[map.pieces[map.nearest(game.pos).piece]?.step] === kind;
+        if (own && game.rampNormal && riding > 8) assert.ok(game.speed > speed * 0.85, `${kind}: from ${speed} to ${game.speed}`);
+        riding = own && game.rampNormal ? riding + 1 : 0;
+        speed = game.speed;
+      } });
+    }
+  }
+});
+
+test('touching three stretches of a tunnel at once is no dead stop', () => {
+  const wall = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
+  const plane = (n) => ({ planes: [{ n, d: 0 }] });
+  const p = { pos: [0, 0.02, 0], vel: [300, -500, -3000] };
+  slideMove([plane(wall(-0.78, 0.61, -0.15)), plane(wall(0.78, 0.61, -0.1)), plane(wall(-0.78, 0.61, -0.153))], p, 0.01);
+  assert.ok(Math.hypot(...p.vel) > 2500, `${p.vel}`);
 });

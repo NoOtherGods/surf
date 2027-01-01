@@ -110,6 +110,26 @@ export function clipVelocity(v, n) {
   return add(v, n, NUDGE - dot(v, n));
 }
 
+/** The fastest way on along the edge between two of the planes that none of them stops, if there is one. */
+function alongCrease(planes, v) {
+  let best = null;
+  let most = 1;
+  planes.forEach((a, i) => planes.slice(0, i).forEach((b) => {
+    const line = cross(a, b);
+    const long = Math.hypot(...line);
+    if (long < 0.05) return; // as good as one plane
+    const dir = line.map((c) => c / long);
+    const way = dir.map((c) => c * dot(dir, v));
+    const speed = Math.hypot(...way);
+    if (speed > most && planes.every((n) => dot(way, n) > -0.02 * speed)) {
+      most = speed;
+      best = way;
+    }
+  }));
+  // A hair off all of them, so that the next step is not spent on hitting them again.
+  return best && planes.reduce((w, n) => add(w, n, Math.max(0, NUDGE - dot(w, n))), best);
+}
+
 /** Slide along everything we hit this tick. Returns the contacts. */
 export function slideMove(brushes, p, dt) {
   const contacts = [];
@@ -144,11 +164,16 @@ export function slideMove(brushes, p, dt) {
     }
     if (!resolved) {
       if (planes.length !== 2) {
-        p.vel = [0, 0, 0];
-        break;
+        // At the bottom of a tunnel, where two stretches of it meet: on along the crease, not to a dead stop.
+        p.vel = alongCrease(planes, original);
+        if (!p.vel) {
+          p.vel = [0, 0, 0];
+          break;
+        }
+      } else {
+        const dir = normalize(cross(planes[0], planes[1]));
+        p.vel = dir.map((c) => c * dot(dir, p.vel));
       }
-      const dir = normalize(cross(planes[0], planes[1]));
-      p.vel = dir.map((c) => c * dot(dir, p.vel));
     }
     if (dot(p.vel, primal) <= 0) {
       p.vel = [0, 0, 0];

@@ -24,6 +24,7 @@ const rad = (d) => (d * Math.PI) / 180;
 // down, sways }: where along the piece, how far to the right, half its width and
 // how far below the start. fall is how much the path itself sinks. slope: how steep a curve's bank is. boost: a ridge that speeds riders up to this.
 // tilt can also be a function of how far along a ramp is, from 0 to 1, for hills and launches.
+// fine: [length, reach] of the shorter pieces it is made of, where a ramp bends so much that riders would feel the joints.
 // sway: the same for how far it is to the side. sides: a ridge with two faces of different
 // heights, [left, right]. pipe: a valley whose walls get steeper further up. twin: where the same
 // ramp stands a second time, mirrored. spin: bars that turn in a gap like a mill, to fly between.
@@ -53,7 +54,7 @@ function layPath(pieces) {
   const path = [{ p: [0, 0, 0], yaw: 0, piece: -1, at: 0 }];
   pieces.forEach((piece, index) => {
     const len = piece.type === 'curve' ? Math.abs(rad(piece.turn)) * piece.radius : piece.len;
-    const steps = Math.ceil(len / (piece.type === 'curve' ? 480 : typeof piece.tilt === 'function' ? 240 : 420));
+    const steps = Math.ceil(len / (piece.type === 'curve' ? 480 : piece.fine ? piece.fine[0] : typeof piece.tilt === 'function' ? 240 : 420));
     for (let i = 1; i <= steps; i++) {
       const last = path.at(-1);
       const yaw = last.yaw + (piece.turn ? rad(piece.turn) / steps : 0);
@@ -137,7 +138,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   const ways = new Map(); // lane: which way through which split it is part of
   const ramp = (lane, a, b, more) => {
     if (!runs.has(lane)) runs.set(lane, []);
-    runs.get(lane).push([a, b]);
+    runs.get(lane).push([a, b, more?.fine]);
     shapes.push({ ...here, lane, a, b, mover, ...more });
   };
   const stretch = (from, to, by) => from.map((v, i) => {
@@ -148,15 +149,18 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     for (const [lane, run] of runs) {
       const ends = run.map(([a, b]) => [a, b]);
       for (let i = 1; i < run.length; i++) {
-        const back = stretch(run[i][0], run[i][1], REACH);
+        const reach = run[i][2]?.[1] ?? REACH;
+        const back = stretch(run[i][0], run[i][1], reach);
         const last = loft(...run[i - 1]);
         // The rideable faces: steep, and leaning up.
         const faces = last.planes.filter(({ n }) => n[1] > 0.3 && n[1] < 0.95);
-        const hidden = back.slice(0, 3).every((v) => faces.every(({ n, d }) => dot(v, n) - d - hullOffset(n) < 0.05));
-        if (hidden) ends[i][0] = back;
+        const hidden = back.slice(0, 3).every((v) => faces.every(({ n, d }) => dot(v, n) - d - hullOffset(n) < (run[i][2] ? 0.001 : 0.05)));
+        // A front edge level with the ramp before it stops whoever is pressed against that one dead.
+        const under = (c) => (run[i][2] ? c.map(([x, y, z]) => [x, y - 0.08, z]) : c);
+        if (hidden) ends[i][0] = under(back);
         else {
-          ends[i - 1][1] = stretch(run[i - 1][1], run[i - 1][0], REACH);
-          ends[i][0] = stretch(run[i][0], run[i][1], -REACH / 2); // tucked under it
+          ends[i - 1][1] = stretch(run[i - 1][1], run[i - 1][0], reach);
+          ends[i][0] = under(stretch(run[i][0], run[i][1], -reach / 2)); // tucked under it
         }
       }
       for (const [a, b] of ends) {
@@ -222,7 +226,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   /** One of the newer ramps, piece by piece along the course. */
   const sweep = (leg, index, from, first, more, id = '') => {
     const { len, face, type } = leg;
-    const n = Math.ceil(len / (typeof leg.tilt === 'function' ? 240 : 420));
+    const n = Math.ceil(len / (leg.fine ? leg.fine[0] : typeof leg.tilt === 'function' ? 240 : 420));
     const value = (f, t) => (typeof f === 'function' ? f(t) : f ?? 0);
     const cut = (k) => {
       const t = k / n;
@@ -249,7 +253,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
       const [a, b] = [cut(k), cut(k + 1)];
       for (const lane of Object.keys(a)) {
         const name = `${id}/${lane}`;
-        ramp(name, a[lane], b[lane], { boost: !!leg.boost, tint: leg.tint, ...more });
+        ramp(name, a[lane], b[lane], { boost: !!leg.boost, tint: leg.tint, ...(leg.fine && { fine: leg.fine }), ...more });
         if (more?.way) ways.set(name, more.way);
       }
       if (leg.boost) {
@@ -297,7 +301,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
       (piece.lanes ?? [0]).map((lane) => lane + off).forEach((lane, k) => {
         const slim = piece.slim === k;
         const face = (s) => piece.face * (slim ? 0.6 : 1) * narrow(s);
-        ramp(lane, ridge(a, face(a), lane, size(a)), ridge(b, face(b), lane, size(b)));
+        ramp(lane, ridge(a, face(a), lane, size(a)), ridge(b, face(b), lane, size(b)), piece.fine && { fine: piece.fine });
       });
       if (piece.boost) {
         // Everything just above this stretch of the ridge pushes forward.
