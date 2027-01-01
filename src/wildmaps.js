@@ -79,7 +79,7 @@ export const WILD = {
     tier: 2, stages: true, tries: T2, style: 'Technical', about: 'A skatepark for giants: snake runs, half-pipes, and hardly a plain ramp in it',
     acts: [
       ['Drop in', [0.1, 0.15], 'P U N', 'Wall to wall. Use all of it.'],
-      ['The snake', [0.12, 0.18], 'Z U', 'Swap walls with every bend.'],
+      ['The snake', [0.12, 0.18], 'Z U', 'Ride the wall the bend pushes you into.'],
       ['Quarter pipes', [0.15, 0.22], '[ ] [ N', 'Left, right, left.'],
       ['Half-pipe', [0.18, 0.24], 'U U', 'High on the wall is fast. Higher is steeper.'],
       ['Grind rails', [0.21, 0.27], 'W W N', 'Thin. Get off early.'],
@@ -357,7 +357,7 @@ export const WILD = {
       ['The dunes', [0.33, 0.4], 'R lN R R N', 'Hot sand. Do not stop.'],
       ['The pier', [0.36, 0.43], 'N H5 N E E N', 'To the end, and off.'],
       ['Drop-in', [0.38, 0.45], 'U U N N', 'The skatepark. Same rules as the sea.'],
-      ['Snake run', [0.41, 0.48], 'Z U Z N', 'Swap walls with every bend.'],
+      ['Snake run', [0.41, 0.48], 'Z U Z N', 'Ride the wall the bend pushes you into.'],
       ['Kickers', [0.43, 0.5], 'A N A N U', 'Off the lip.'],
       ['Ticket, please', [0.45, 0.52], 'N V Z V N N', 'The water park. No running.'],
       ['Family or expert', [0.47, 0.54], 'N Y1 N Q N', 'Read the sign.'],

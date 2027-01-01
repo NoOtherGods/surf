@@ -40,7 +40,8 @@ export const SHAPES = {
     };
     return { name: 'Hills', seconds: each * many, fine: fine(v), hill: (t) => steep * bend(t), tilt: [mix(7, 9, hard), 5], more: 0 };
   },
-  Z: (hard, v) => ({ name: 'Snake', type: 'valley', fine: fine(v), seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => calm(v) * mix(170, 250, hard) * wave(t, 2) }),
+  // One wide S: two tight ones swing away faster than riders fall back onto the wall.
+  Z: (hard, v) => ({ name: 'Snake', type: 'valley', fine: fine(v), seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => calm(v) * mix(170, 220, hard) * wave(t, 1) }),
   X: (hard) => {
     const [good, bad] = [mix(900, 620, hard), mix(420, 250, hard)];
     const side = (t) => 0.5 - 0.5 * Math.max(-1, Math.min(1, 2.2 * Math.cos(Math.PI * 3 * t))); // 0: left is good, 1: right
