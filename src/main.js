@@ -454,12 +454,12 @@ function finish({ time, falls, top }) {
       return li;
     }));
     if (secrets) {
-      const li = make('li', howMany(bits) === secrets ? 'met' : '', `${howMany(bits)} of ${secrets} secret ways found${bits !== (had?.found ?? 0) ? ', one is new!' : ''}`);
+      const li = make('li', howMany(bits) === secrets ? 'met' : '', `${howMany(bits)} of ${secrets} secret ways found${bits !== (had?.found ?? 0) ? `, ${howMany(bits) - howMany(had?.found)} new` : ''}`);
       $('goals').append(li);
     }
     const line = lineOf(map, game.ways);
     if (line) {
-      const li = make('li', '', `Your line: ${line.text} `);
+      const li = make('li', line.medal === 'gold' ? 'met' : '', `Your line: ${line.text} `);
       li.append(badge(line.medal));
       $('goals').append(li);
     }

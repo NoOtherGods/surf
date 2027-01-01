@@ -10,10 +10,10 @@ const SPRINT = [1.15, 1.5];
 export const WILD = {
   // Two roads, one over the other. They meet again and again.
   hig: {
-    tier: 2, stages: true, tries: T2, style: 'Full speed', about: 'Two roads all the way: a thin fast one up high, and a wide safe one below it',
+    tier: 2, stages: true, tries: T2, style: 'Full speed', about: 'Two roads all the way: a thin one up high, and a wide safe one below it',
     acts: [
       ['The on-ramp', [0.1, 0.15], 'P N N lN N', 'Warm up. The road splits soon.'],
-      ['First split', [0.12, 0.17], 'N I N', 'Left and high is fast. Right and low is safe.'],
+      ['First split', [0.12, 0.17], 'N I N', 'Left is high and thin. Right is low and wide.'],
       ['City limits', [0.15, 0.2], 'N rN<20 V N', 'One road again, for now.'],
       ['Overpass', [0.17, 0.23], 'N I N nN', 'Up or down? Choose before you leave the ramp.'],
       ['Toll gates', [0.2, 0.26], 'N nN nV nN', 'Three gates. No coins.'],
@@ -47,7 +47,7 @@ export const WILD = {
     tier: 2, stages: true, tries: T2, ground: 1500, style: 'Full speed', about: 'Five ramps side by side on a white plain. Nobody tells you which one to take',
     acts: [
       ['The gate', [0.1, 0.15], 'P N N N', 'Out onto the flats.'],
-      ['Five lanes', [0.12, 0.17], 'N O5 N', 'Any of them will do. The outer ones are faster.'],
+      ['Five lanes', [0.12, 0.17], 'N O5 N', 'Any of them will do. Pick one and go.'],
       ['Mirage', [0.15, 0.2], 'N K N', 'Long and low. Hold your line.'],
       ['Crossed lines', [0.17, 0.23], 'N O5 N', 'Change lanes whenever you like.'],
       ['The mast', [0.2, 0.27], 'N nN<25 N nN', 'Round it, and on.'],
@@ -124,14 +124,14 @@ export const WILD = {
     acts: [
       ['Slide it open', [0.1, 0.15], 'P N N N', 'It sticks a little.'],
       ['The ruler', [0.12, 0.17], 'N N*1.8 N', 'Thirty centimeters of it.'],
-      ['Domino line', [0.15, 0.21], 'H5 N N', 'Hop from one to the next.'],
+      ['Domino line', [0.15, 0.21], 'N H5 N N', 'Hop from one to the next.'],
       ['Pencils', [0.18, 0.24], 'N lW rW N', 'Sharp at the end.'],
       ['Eraser and sharpener', [0.21, 0.27], 'bN nbN N', 'Big and solid. Go over, then through.'],
       ['The phone cord', [0.24, 0.3], 'Z N', 'Nobody knows what it is for.'],
       ['Open book', [0.27, 0.33], 'V U', 'Down the middle of the page.'],
       ['Paper planes', [0.3, 0.36], 'A N A N', 'Leave at the very tip.'],
       ['Stapler', [0.32, 0.39], 'N [ ] N', 'Stay off the teeth.'],
-      ['Building bricks', [0.35, 0.42], 'H4 bN H4 N', 'The worst thing to step on.'],
+      ['Building bricks', [0.35, 0.42], 'N H4 bN H4 N', 'The worst thing to step on.'],
       ['The clock radio', [0.38, 0.45], 'N sN N', 'The hands turn. Fly where they are not.'],
       ['Lights out', [0.4, 0.47], 'N nN A N*1.3', 'Somebody is closing the drawer.'],
     ],
@@ -162,7 +162,7 @@ export const WILD = {
       ['Right', [0.14, 0.17], 'rN N', 'And back.'],
       ['Tunnel', [0.16, 0.19], 'V N', 'Inside.'],
       ['Keyhole', [0.18, 0.21], 'nN N', 'Between the posts.'],
-      ['Hop', [0.2, 0.23], 'H4 N', 'Do not stop.'],
+      ['Hop', [0.2, 0.23], 'N H4 N', 'Do not stop.'],
       ['Wall', [0.22, 0.25], '[ N', 'Only one side.'],
       ['Hill', [0.24, 0.27], 'R N', 'Up. Down.'],
       ['Leap', [0.26, 0.29], 'jN N', 'Further than you think.'],
@@ -189,7 +189,7 @@ export const WILD = {
       ['Four', [0.17, 0.22], 'V N lN N', 'Four, with a tunnel.'],
       ['Five', [0.2, 0.26], 'E E E E N', 'Five quick ones.'],
       ['Six', [0.23, 0.3], 'N [ ] [ ] N', 'Six, off the walls.'],
-      ['Seven', [0.26, 0.33], 'N nN S S N nN N', 'Seven. Keep counting.'],
+      ['Seven', [0.26, 0.33], 'N lN nN N V rN N', 'Seven. Keep counting.'],
       ['Eight', [0.29, 0.36], 'N<20 V N<20 N W N>20 V N', 'Eight, round the houses.'],
       ['Nine', [0.32, 0.4], 'N A N nN jN lN rN V N', 'Nine. Nearly.'],
       ['Ten', [0.35, 0.45], 'N [ nN ] V W jN S N N', 'Ten. No more after this.'],
@@ -218,12 +218,12 @@ export const WILD = {
   thr: {
     tier: 3, stages: true, tries: T3, routes: true, style: 'Full speed', about: 'Green, yellow or red: three lanes at every split, and a medal for the line you take',
     acts: [
-      ['Staging lights', [0.3, 0.37], 'P N N lN rN V N N', 'Green is safe. Yellow is fast. Red is one long jump.'],
+      ['Staging lights', [0.3, 0.37], 'P N N lN rN V N N', 'Green is safe. Yellow is thin. Red is one long jump.'],
       ['First pick', [0.33, 0.41], 'N Q N rN N', 'Choose before you leave the ramp.'],
       ['Practice yard', [0.37, 0.44], 'N [ ] nN N V N', 'No choice here. Just clean lines.'],
       ['Second pick', [0.4, 0.47], 'N N<20 Q N lN N', 'Red all the way is a gold line.'],
       ['Chicane', [0.42, 0.49], 'N lN rN lN rN nN N', 'Left, right, left, right.'],
-      ['The long straight', [0.44, 0.51], 'B N Q N K N', 'You are fast. Is red still a good idea?'],
+      ['The long straight', [0.44, 0.51], 'N N<15 Q N K N', 'You are fast. Is red still a good idea?'],
       ['Rumble strips', [0.46, 0.53], 'N E E E V N N', 'Short and loud.'],
       ['Fourth pick', [0.48, 0.55], 'N nN Q N [ N', 'Gate first. Then pick.'],
       ['Hairpins', [0.5, 0.57], 'N N<35 V N>35 N rN N', 'Turn before you leave.'],

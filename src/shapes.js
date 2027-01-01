@@ -169,8 +169,9 @@ export function splitOf(kind, flavour, hard, v, flat, seed) {
     const face = Math.min(wide, 600);
     return join('Three lanes', [
       make('safe', [{ s: 2.5, x: -850, face, tint: 'green' }, { gap: g, s: 2.2, x: -800, face, tint: 'green' }]),
-      make('fast', [{ s: 2, x: 0, face: Math.min(mid, 480), tint: 'yellow' }, { gap: g, s: 1.7, x: 100, face: slim, boost, tint: 'yellow' }]),
-      make('expert', [{ s: 2.1, x: 900, face: Math.min(mid, 600), tilt: 8, up: 5, tint: 'red' }, { gap: mix(1.25, 1.5, hard), s: 1.5, x: 850, face: Math.min(mid, 600), tilt: 8, boost, spare: 90, tint: 'red' }]),
+      make('fast', [{ s: 2.1, x: 850, face: Math.min(mid, 560), tint: 'yellow' }, { gap: g, s: 1.8, x: 800, face: slim, boost: Math.round(v * 1.2), tint: 'yellow' }]),
+      // Straight down the middle, which is the shortest, with one long jump in it.
+      make('expert', [{ s: 1.7, x: 0, face: Math.min(mid, 480), tilt: 8, up: 4, tint: 'red' }, { gap: mix(1.15, 1.4, hard), s: 1.5, x: 60, face: Math.min(mid, 480), tilt: 8, boost: Math.round(v * 1.35), spare: 90, tint: 'red' }]),
     ], { face: wide * 1.25, reach: 1050 });
   }
   const first = { s: 2, x: 0, face: wide, tilt: 7 };
