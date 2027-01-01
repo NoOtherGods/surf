@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LEVELS, addLevels, buildLevel } from '../src/levels.js';
+import { LEVELS, addLevels, buildLevel, levelOf } from '../src/levels.js';
 import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, rules, starsOf } from '../src/campaign.js';
 import { boardOf, boards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
@@ -440,8 +440,8 @@ test('where there is land close below, it is under every ramp', () => {
   }
 });
 
-test('nothing on hills, snakes and forks stops a rider or throws them off', () => {
-  // Slow and fast riders over two of each: once on it they stay on, and keep their speed.
+test('nothing on hills, snakes and forks stops a rider', () => {
+  // Slow and fast riders over two of each: once on it they keep their speed.
   for (const kind of ['R', 'Z', 'Y2']) for (const lead of ['P N N', 'P B N B N B N B N B N']) {
     const id = `smooth-${kind}-${lead.length}`;
     addLevels([{ id, recipe: `${lead} ${kind} N ${kind} N`, hard: 0.35, tier: 2, free: true, theme: 'saltwind' }]);
@@ -471,4 +471,30 @@ test('touching three stretches of a tunnel at once is no dead stop', () => {
     slideMove(slopes.map((z, i) => ({ planes: [{ n: wall(i % 2 ? 0.78 : -0.78, 0.61, z), d: off[i] }] })), p, 0.01);
     assert.ok(Math.hypot(...p.vel) > 2900, `${p.vel}`);
   }
+});
+
+test('the hills of Patchwork do not throw steady riders off', () => {
+  // Bots still finish when a crest throws them into the air, so this counts how often it does.
+  // It was more than once a hill; in the air for over 0.06 s, a rider loses their hold on it.
+  const map = buildLevel('pat-map');
+  const moves = levelOf('pat-map').recipe.split(' ');
+  const path = Map.groupBy(map.path, (q) => q.piece);
+  let [hills, thrown] = [0, 0];
+  for (const line of LINES.slice(0, 2)) {
+    let [on, left, away] = [null, 0, 0];
+    playHalls(map, { ...line, limit: 200, enough: 1, watch: (game) => {
+      const i = map.nearest(game.pos).piece;
+      const piece = map.pieces[i];
+      if (!/^[a-z]*R/.test(moves[piece?.step] ?? '') || piece.type === 'gap') return void (on = null);
+      if (i !== on) [on, left, away, hills] = [i, 0, 0, hills + 1];
+      away++;
+      if (!game.rampNormal) return;
+      // Past the first third: before it they are still landing.
+      if (left > 0.3 && away > 7) thrown++;
+      const far = path.get(i).map(({ p }) => Math.hypot(p[0] - game.pos[0], p[2] - game.pos[2]));
+      [left, away] = [far.indexOf(Math.min(...far)) / far.length, 0];
+    } });
+  }
+  assert.ok(hills >= 20, `${hills} hills`);
+  assert.ok(thrown <= hills * 0.15, `thrown off ${thrown} times on ${hills} hills`);
 });
