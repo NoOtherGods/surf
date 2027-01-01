@@ -53,7 +53,7 @@ const TEAM = [0, 1, 2, 3, 5, 7, 9, 11].map((i) => LINES[i]);
 // How hard a ramp may get where people are still learning: riders made of numbers
 // think little of a narrow ramp, thumbs do not.
 const MOST = { 1: 0.38, 2: 0.62 };
-const SLOW = 700; // slower than this nobody starts a part
+const SLOW = 1000; // slower than this nobody starts a part
 const FULL = 25; // resizings of one part before it counts as impossible
 
 /** One rider on one part: clean or not, how long, how fast at every ramp, and how they came to the next one. */
@@ -108,6 +108,7 @@ function sizePart(level, part, a, v, mark, marks, tries = FULL) {
     const good = runs.filter((r) => r.clean);
     const reach = runs.reduce((sum, r) => sum + (r.clean ? to + 1 : r.lost), 0);
     if (!best || good.length > best.clean || (good.length === best.clean && reach > best.reach)) best = { clean: good.length, reach, own, runs, good, mark };
+    if (process.env.WAYS && !best.clean) console.error(`  ${part.place} ${a + 1}, try ${n}: lost at ${runs.map((r) => `${r.lost}${part.recipe.split(' ')[r.lost - 1]}`).join(' ')}, times ${runs.map((r) => Math.round(r.time))}, speeds ${runs[0].v.slice(from)}`);
     if (n > 7 && !best.clean) break;
     // Resize for the speeds they had; where they fell, try something else.
     const spots = best.runs.filter((r) => !r.clean).map((r) => r.lost);
