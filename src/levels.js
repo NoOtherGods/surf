@@ -17,6 +17,8 @@
 //   k an airlock on the way, which takes speed off: the next ramps start fresh
 //   m with a block that moves       N>20 the flight before this ridge bends 20
 //   degrees to the right            H4>60 the blocks themselves bend round
+//   s bars that turn in the gap      b a big solid block instead of a ramp in the air
+//   R Z X K A E U and the forks I Y O Q J: src/shapes.js
 //   N*2 twice as long, a curve twice as wide, or a drop twice as deep
 // The number before each recipe is how hard it is, from 0 to 1. It sets how long
 // the flights are and how short, narrow and far to the side the ramps. It was
@@ -26,6 +28,7 @@
 // finish cleanly, and writes src/baked.js with its guide line and par time.
 import { HOP_SPEED } from './game.js';
 import { buildHalls } from './halls.js';
+import { SHAPES, SPLITS, launchTilt, splitOf } from './shapes.js';
 import { MAX_VELOCITY } from './physics.js';
 import { baked } from './baked.js';
 
@@ -98,7 +101,7 @@ const rad = (d) => (d * Math.PI) / 180;
 const TUNE = { drop: 0, v: [], flip: 0 };
 const KEEP = 0.35; // share of each drop that riders turn into speed, for the guess
 
-const MOVE = /^([lrhfmgunjko]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
+const MOVE = /^([lrhfmgunjkosb]*)([A-Z()<>[\]])(\d*)(?:([<>])(\d+))?(?:\*([\d.]+))?$/;
 
 // How fast an airlock lets riders out. Where people are still learning it leaves enough
 // to cross the next gap even after a bad landing.
@@ -135,7 +138,7 @@ function blocksFor(count, v, hard, i, sways) {
 }
 
 /** Turns a recipe into pieces. */
-function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
+function read({ recipe, hard: range, hards, tier, free, steep, twin, acts }, tune) {
   const LOCK = lockOf(tier);
   const pieces = [];
   const moves = recipe.split(' ');
@@ -163,19 +166,22 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
     const curve = spiral || '<>'.includes(kind);
     const slab = '[]'.includes(kind);
     const aside = (before.includes('l') || kind === '[' ? -1 : before.includes('r') || kind === ']' ? 1 : 0);
-    const off = Math.round(aside * mix(220, slab ? 780 : 700, hard));
+    const shape = SHAPES[kind]?.(hard, v);
+    const fork = SPLITS.includes(kind) ? splitOf(kind, Number(degrees), hard, v, flat, i) : null;
+    const line = twin ? twin.apart * twin.sides[acts.findLastIndex((a) => a.from <= i)] : 0; // which of two tracks side by side this is on
+    const off = line ? Math.round(line + aside * mix(120, 300, hard)) : fork ? 0 : Math.round(aside * mix(220, slab ? 780 : shape?.short ? 260 : 700, hard));
     if (!pieces.length) pieces.push({ type: 'gap', len: 500, drop: 260 });
     else {
       const last = pieces.at(-1);
       // Crossing from one side to the other takes a longer flight.
-      const cross = Math.sqrt(Math.abs(off - (last.exit ?? last.off ?? 0)) / ((flat ? Math.min(v, 2600) : v) * mix(0.4, 0.75, hard)));
+      const cross = Math.sqrt((Math.abs(off - (last.exit ?? last.off ?? 0)) + (fork?.reach ?? 0)) / ((flat ? Math.min(v, 2600) : v) * mix(0.4, 0.75, hard)));
       // Rising air carries more than half of a rider's weight.
       const lift = before.includes('u') ? 480 : 0;
-      const time = Math.max(mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (before.includes('f') ? 1.4 : 1) * (lift ? 1.55 : 1) * (before.includes('j') ? 2 : 1) * (before.includes('n') ? mix(1.9, 1.3, hard) : 1), cross, shaft ? mix(1.8, 2.3, hard) : 0, lock ? 0.9 : 0,
+      const time = Math.max(last.launch ? mix(1.25, 1.6, hard) : 0, before.includes('s') ? mix(1.15, 1.35, hard) : 0, fork ? 0.6 : 0, (shape?.gap ?? mix(kind === 'D' ? 0.8 : 0.33, 0.95, hard) * (shape?.air ?? 1)) * (before.includes('f') ? 1.4 : 1) * (lift ? 1.55 : 1) * (before.includes('j') ? 2 : 1) * (before.includes('n') ? mix(1.9, 1.3, hard) : 1), cross, shaft ? mix(1.8, 2.3, hard) : 0, lock ? 0.9 : 0,
         bend && kind !== 'H' && by > 40 ? (rad(by) * v) / (TURN * mix(0.42, 0.55, hard)) : 0);
       const len = Math.round(Math.max(520, v * time));
-      const arc = len * Math.tan(rad(4)) + (400 - lift / 2) * (len / v) ** 2;
-      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? Math.min(260 * size, flat ? len * 0.13 : Infinity) : before.includes('j') ? mix(150, 40, hard) : mix(200, 90, hard);
+      const arc = len * Math.tan(rad(last.launch ? -last.launch * 0.8 : 4)) + (400 - lift / 2) * (len / v) ** 2;
+      const spare = before.includes('h') ? mix(-40, -75, hard) : kind === 'D' ? Math.min(260 * size, flat ? len * 0.13 : Infinity) : before.includes('j') ? mix(150, 40, hard) : mix(200, 90, hard) + (shape?.more ?? 0);
       // Off the last block riders are still bouncing up.
       const bounce = last.type === 'hops' ? HOP_SPEED * (len / v) - len * Math.tan(rad(4)) : 0;
       // A first block is long and flat, so it can hang low enough for riders who come in
@@ -186,6 +192,11 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
       const gust = before.includes('g') ? Math.round(mix(240, 640, hard)) * (i % 2 ? 1 : -1) : 0;
       if (gust || lift) gap.wind = { side: gust, up: lift };
       if (before.includes('n')) gap.needle = { at: len * 0.56, x: Math.round(((last.exit ?? last.off ?? 0) + off) / 2), half: Math.max(165, Math.round(mix(580, 165, hard ** 0.8))) };
+      if (before.includes('s')) {
+        // They turn about a hub to one side, so that there is a way past at any time.
+        const r = Math.round(mix(1500, 1250, hard));
+        gap.spin = { at: len * 0.55, x: Math.round(((last.exit ?? last.off ?? 0) + off) / 2) + (i % 2 ? 1 : -1) * Math.round(r * 0.5), y: -Math.round(gap.drop * 0.3), r, wide: 190, bars: 3, period: (i % 4 < 2 ? 1 : -1) * mix(11, 8, hard) };
+      }
       if (shaft) {
         const half = Math.round(mix(820, 430, hard) * (tier <= 2 ? 1.25 : 1));
         const long = Math.round(half * 1.05 + v * 0.22);
@@ -216,16 +227,33 @@ function read({ recipe, hard: range, hards, tier, free, steep }, tune) {
       fall(Math.tan(rad(tilt)) * Math.abs(rad(turn)) * radius);
       return;
     }
+    if (fork) {
+      pieces.push({ ...fork, move: i });
+      fall(fork.fall);
+      return;
+    }
     const ridge = (time, tilt, more) => {
       // Steps and the ramps after big drops are short as they are: any shorter and riders fly right over them.
       const short = 'SLD'.includes(kind) ? 0.85 : 0.55;
       const len = Math.round(Math.max(mix(1700, 1300, hard), v * time * mix(1, short, hard)) * (kind === 'D' ? 1 : size));
       if (flat && v > 3000) tilt = tilt.map((t) => Math.max(1.5, t * (3000 / v) ** 2));
       pieces.push({ type: 'ridge', len, tilt, face, off, ...more });
+      if (before.includes('b')) Object.assign(pieces.at(-1), { deep: 0, block: true, face: Math.round(pieces.at(-1).face * 1.15) });
+      if (line) pieces.at(-1).twin = off - 2 * line;
       if (shaft) Object.assign(pieces.at(-1), { tilt: [16, tilt[1]], face: pieces.at(-1).face + 200 }); // to be landed on from high up
       fall((Math.tan(rad(tilt[0])) + Math.tan(rad(tilt[1]))) * len * 0.5);
     };
     const down = [mix(8, 11, hard), 4];
+    if (shape) {
+      const { seconds, tilt, hill, launch, more, gap, air, short, ...own } = shape;
+      ridge(seconds / mix(1, kind === 'E' ? 0.9 : 0.55, hard) / (kind === 'E' ? 1 : mix(1, 1.45, hard)), launch ? [11, 4] : tilt, { ...own, ...(short ? { face: Math.round(face * 0.9) } : {}) });
+      const p = pieces.at(-1);
+      if (kind === 'E') p.len = Math.round(Math.max(1000, v * 1.5));
+      const [a, b] = p.tilt;
+      if (hill) p.tilt = (t) => mix(a, b, t) + hill(t);
+      if (launch) Object.assign(p, { tilt: launchTilt(a, launch), launch });
+      if (kind === 'A') v = Math.max(v * 0.97, 900);
+    }
     const boost = Math.round(mix(2000, 2400, hard));
     if (kind === 'P') ridge(6, [mix(20, 26, hard), 3], { name: 'Plunge', face: 1000, len: 4800 });
     if (kind === 'N') ridge(2.2, down, { name: 'Ridge' });
@@ -285,6 +313,26 @@ function lowNear(map, pos) {
   return low;
 }
 
+/** Land in big squares below a course, each low enough for everything that comes by over it. */
+export const SQUARE = 2600;
+function layLand(map, depth) {
+  const land = new Map();
+  const reach = 4;
+  for (const { p, piece } of map.path) {
+    const y = p[1] - depth - (map.pieces[piece]?.deep ?? 0);
+    const [i, j] = [Math.round(p[0] / SQUARE), Math.round(p[2] / SQUARE)];
+    for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) {
+      const id = `${i + a} ${j + b}`;
+      const far = Math.max(Math.abs(a), Math.abs(b));
+      const own = land.get(id);
+      // What is right above counts, and further out whatever is nearest.
+      if (!own || far < own.far || (far === own.far && y < own.y) || (far <= 1 && y < own.y)) land.set(id, { far: Math.min(far, own?.far ?? 9), y: far <= 1 && own?.far <= 1 ? Math.min(own.y, y) : y });
+    }
+  }
+  map.land = land;
+  map.landAt = (x, z) => land.get(`${Math.round(x / SQUARE)} ${Math.round(z / SQUARE)}`)?.y;
+}
+
 const markAt = ([x, y, z, a, b, c, yaw], stage) => ({ pos: [x, y, z], vel: [a, b, c], yaw, stage });
 
 /** hard: try the level at another difficulty than its own. */
@@ -294,10 +342,12 @@ export function buildLevel(id, tune = baked[id]?.tune ?? levelOf(id)?.tune, hard
   const level = { ...found, hard: hard ?? found.hard, hards: hard == null ? found.hards : undefined };
   const map = buildHalls({ id, theme: level.theme, pieces: read(level, { ...TUNE, ...tune }) });
   if (level.capped) map.cap = MAX_VELOCITY;
+  // Where there is land below, a fall ends on it.
+  if (level.ground) layLand(map, level.ground);
   // Checkpoints: where each part starts, and the ramp it starts with.
   if (level.marks) map.marks = level.marks.map((at, i) => at && markAt(at, map.steps.indexOf(level.acts[i].from)));
   // How far along each stage begins, for the rings there.
   if (level.stages) map.stages = level.acts.slice(1).map(({ from }) => map.path.find((q) => map.pieces[q.piece]?.step === from).at);
-  map.underground = (pos) => pos[1] < lowNear(map, pos) - 3400;
+  map.underground = (pos) => pos[1] < (map.landAt?.(pos[0], pos[2]) ?? lowNear(map, pos) - 3400);
   return map;
 }

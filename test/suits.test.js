@@ -6,6 +6,11 @@ import { LEVELS, addLevels, buildLevel } from '../src/levels.js';
 import { ALL, ALL_STARS, BIG, addRun, goalsOf, medal, nextLevel, openIn, openLevels, rules, starsOf } from '../src/campaign.js';
 import { boardOf, boards } from '../src/boards.js';
 import { MAPS } from '../src/maps.js';
+import { WILD } from '../src/wildmaps.js';
+import { SHAPES } from '../src/shapes.js';
+import { forksOf, found, howMany, lineOf, secretsIn } from '../src/ways.js';
+import { WILD_WORLDS } from '../src/looks/wild.js';
+import { WILD_BRICKS } from '../src/looks/wildbricks.js';
 import { PLACES, PRACTICE, SUITS, SUIT_LEVELS, levelsOf } from '../src/suits.js';
 import { IDEAS, planOf } from '../src/ideas.js';
 import { BRICKS } from '../src/looks/bricks.js';
@@ -23,7 +28,7 @@ const waiting = PLACES.filter((p) => !MAPS[p.key]); // for their maps, or the ca
 rules.allOpen = false; // these tests are about the order
 
 test('every world has a map, or short levels and marathons', () => {
-  assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'prism', 'toybox', 'painterly', 'realistic']);
+  assert.deepEqual(SUITS.map((s) => s.key), ['minimal', 'prism', 'toybox', 'wild', 'painterly', 'realistic']);
   assert.deepEqual(PLACES.filter((p) => p.campaign).map((p) => p.key), ['moon']);
   for (const p of PLACES) {
     const all = levelsOf(p);
@@ -39,30 +44,33 @@ test('every world has a map, or short levels and marathons', () => {
 
 test('maps are as long and as hard as their tier says', () => {
   const [one, two, three, four, five] = [1, 2, 3, 4, 5].map((n) => BIG.filter((l) => l.tier === n));
-  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [10, 12, 7, 5, 3]);
+  assert.deepEqual([one, two, three, four, five].map((all) => all.length), [10, 24, 16, 5, 3]);
   for (const l of one) assert.ok(l.par > 85 && l.par < 180 && l.ease < 2.1 && Math.max(...l.hards) <= 0.38, `${l.id} ${l.par} ${l.ease}`);
-  for (const l of two) assert.ok(l.par > 120 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
+  const sprints = two.filter((l) => l.sprint);
+  assert.deepEqual(sprints.map((l) => l.place).sort(), ['gla', 'pia']);
+  for (const l of sprints) assert.ok(l.par > 50 && l.par < 95 && l.ease > 0.5 && l.ease < 2 && !l.marks, `${l.id} ${l.par} ${l.ease}`);
+  for (const l of two) if (!l.sprint) assert.ok(l.par > 90 && l.par < 215 && l.ease > 0.8 && l.ease < 3.2 && Math.max(...l.hards) <= 0.62, `${l.id} ${l.par} ${l.ease}`);
   for (const l of four) assert.ok(l.par > 200 && l.ease > 3.2 && l.acts.length === 14 && l.marks.length === 14, l.id);
   for (const l of five) assert.ok(l.par > 280 && l.ease > 3.7 && l.acts.length === 18 && l.marks.length === 18, l.id);
-  for (const l of three) assert.ok(l.par > 200 && l.par < 330 && l.ease > 2 && l.acts.length === 12 && l.marks.length === 12, l.id);
+  for (const l of three) assert.ok(l.par > 200 && l.par < 330 && l.ease > 2 && l.acts.length === (l.place === 'air' ? 3 : 12) && l.marks.length === l.acts.length, `${l.id} ${l.par} ${l.ease}`);
   for (const l of BIG) {
     const map = buildLevel(l.id);
     assert.equal(l.hards.length, l.recipe.split(' ').length);
     assert.equal(map.steps.length, map.sections);
-    assert.ok(l.acts.length >= 8 && l.acts.every(({ from }) => map.steps.includes(from)), l.id);
+    assert.ok(l.acts.length >= (l.place === 'air' ? 3 : 8) && l.acts.every(({ from }) => map.steps.includes(from)), l.id);
   }
 });
 
 test('maps of stages say what to do in each, and new maps have no long curves', () => {
-  const staged = BIG.filter((l) => l.stages);
-  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [4, 7]);
+  const staged = BIG.filter((l) => l.stages && l.place !== 'air'); // three giant rides
+  assert.deepEqual([1, 2].map((n) => staged.filter((l) => l.tier === n).length), [4, 17]);
   for (const l of staged) {
     const map = buildLevel(l.id);
     assert.ok(l.acts.length >= 10 && l.acts.length <= 20 && l.acts.every((a) => a.say), l.id);
     assert.equal(l.marks.length, l.acts.length);
     assert.equal(map.stages.length, l.acts.length - 1);
     assert.ok(map.stages.every((d, i) => d > (map.stages[i - 1] ?? 0)), l.id);
-    assert.ok(map.gates.length && map.gates.every((g) => g.half >= 165), l.id);
+    assert.ok((WILD[l.place] || map.gates.length) && map.gates.every((g) => g.half >= 165), l.id);
   }
   const old = ['sky', 'arc', 'fes', 'neo', 'sal', 'roc', 'kin'];
   for (const l of BIG) if (!old.includes(l.place)) assert.ok(buildLevel(l.id).pieces.every((p) => p.type !== 'curve'), l.id);
@@ -230,7 +238,7 @@ test('maps follow each other by tier, and practice is always open', () => {
 });
 
 test('new levels have medals, goals, stars and a leaderboard each', () => {
-  assert.equal(ALL.length, 7 + 23 + 14 + 28 + 45);
+  assert.equal(ALL.length, 7 + 23 + 21 + 14 + 28 + 45);
   const results = {};
   for (const l of SUIT_LEVELS) {
     assert.equal(medal(l.id, l.par), 'gold');
@@ -252,12 +260,13 @@ test('every world has a look', () => {
 });
 
 test('the Toybox has a room for every part of its maps, and knows everything that stands there', () => {
-  for (const { key, look } of SUITS.find((s) => s.key === 'toybox').places) {
-    const { rooms, far, end } = WORLDS[look];
-    assert.equal(rooms.length, MAPS[key].acts.length, key);
-    for (const name of [...rooms.flatMap(([, big, small]) => [...big, ...small]), ...far, end[0]]) assert.ok(BRICKS[name], `${key} ${name}`);
+  const all = [...SUITS.find((s) => s.key === 'toybox').places.map((p) => [p, WORLDS, BRICKS]), ...SUITS.find((s) => s.key === 'wild').places.map((p) => [p, WILD_WORLDS, WILD_BRICKS])];
+  for (const [{ key, look }, worlds, bricks] of all) {
+    const { rooms, far, end } = worlds[look];
+    assert.equal(rooms.length, MAPS[key].acts.length / (key === 'doo' ? 2 : 1), key); // twenty doors, ten kinds of room
+    for (const name of [...rooms.flatMap(([, big, small]) => [...big, ...small]), ...far, end[0]]) assert.ok(bricks[name], `${key} ${name}`);
   }
-  for (const [name, make] of Object.entries(BRICKS)) {
+  for (const [name, make] of Object.entries(WILD_BRICKS)) {
     let seed = 7;
     const boxes = make(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
     assert.ok(boxes.length && boxes.every((b) => b.length === 7 && b.slice(0, 6).every(Number.isFinite) && /^#[0-9a-f]{6}$/.test(b[6].colour ?? '#000000')), name);
@@ -314,9 +323,9 @@ test('practice runs replay the same, and are never ranked', () => {
 });
 
 // All of them, in parts so that they can run side by side.
-for (let part = 0; part < 4; part++) {
-  test(`somebody rides every suit level without a fall (${part + 1} of 4)`, () => {
-    for (const { id } of SUIT_LEVELS.filter((_, i) => i % 4 === part)) {
+for (let part = 0; part < 8; part++) {
+  test(`somebody rides every suit level without a fall (${part + 1} of 8)`, () => {
+    for (const { id } of SUIT_LEVELS.filter((_, i) => i % 8 === part)) {
       const map = buildLevel(id);
       if (map.marks) {
         // Falls cost a part there, so every part has to be possible from its checkpoint.
@@ -356,5 +365,76 @@ test('a fall puts riders back with time to line up the next jump', () => {
   for (const l of ALL) {
     const map = buildLevel(l.id);
     map.marks?.forEach((_, a) => assert.ok(timeAt(map, a, l.acts[a].from) > 0.65, `${l.id} ${l.acts[a].name} ${timeAt(map, a, l.acts[a].from)}`));
+  }
+});
+
+test('the Wildcards are 12 maps of tier 2 and 9 of tier 3, and no two are built alike', () => {
+  const all = BIG.filter((l) => WILD[l.place]);
+  assert.deepEqual([2, 3].map((n) => all.filter((l) => l.tier === n).length), [12, 9]);
+  const letters = (l) => l.recipe.replace(/[<>*.\d]/g, '').split(' ').map((x) => x.at(-1));
+  const share = (l) => ['N', 'P', 'V'].reduce((s, k) => s + letters(l).filter((x) => x === k).length, 0) / letters(l).length;
+  const mean = (maps) => maps.reduce((s, l) => s + share(l), 0) / maps.length;
+  assert.ok(mean(all) < mean(BIG.filter((l) => !WILD[l.place])) - 0.05, 'fewer ridges than the maps before');
+  for (const k of Object.keys(SHAPES)) assert.ok(all.some((l) => letters(l).includes(k)), k);
+  for (const l of all) assert.ok(['Full speed', 'Technical'].includes(l.style) && l.about, l.id);
+});
+
+test('where a map forks every way leads on, and ends where the others do', () => {
+  let forks = 0;
+  for (const { id } of BIG.filter((l) => WILD[l.place])) {
+    const map = buildLevel(id);
+    map.pieces.forEach((p, i) => {
+      if (!p.routes) return;
+      forks++;
+      assert.ok(p.routes.length > 1 && p.routes.every((r) => r.tag && r.legs.length), `${id} ${i}`);
+      assert.equal(new Set(p.routes.map(({ legs }) => [legs.at(-1).from, legs.at(-1).len, legs.at(-1).at].join())).size, 1, `${id} ${i}`);
+      const brushes = map.shapes.filter((b) => b.way?.piece === i);
+      for (const r of p.routes) assert.ok(brushes.some((b) => b.way.tag === r.tag), `${id} ${i} ${r.tag}`);
+    });
+  }
+  assert.ok(forks >= 40, `${forks}`);
+});
+
+test('the lanes of a run earn a medal, and hidden ways stay found', () => {
+  const thr = buildLevel('thr-map');
+  const lines = forksOf(thr).filter((f) => f.kind === 'line');
+  assert.ok(lines.length >= 5);
+  const all = (tag) => Object.fromEntries(lines.map(({ piece }) => [piece, { piece, tag }]));
+  assert.deepEqual(['expert', 'fast', 'safe'].map((tag) => lineOf(thr, all(tag)).medal), ['gold', 'silver', 'bronze']);
+  assert.equal(lineOf(thr, all('expert')).text, `${lines.length} red`);
+  assert.equal(lineOf(buildLevel('ros-map'), {}), null);
+  const hei = buildLevel('hei-map');
+  const hidden = forksOf(hei).filter((f) => f.kind === 'secret');
+  assert.equal(hidden.length, 6);
+  for (const l of BIG) assert.equal(secretsIn(l), forksOf(buildLevel(l.id)).filter((f) => f.kind === 'secret').length, l.id);
+  const tag = (i) => ({ [hidden[i].piece]: { tag: hei.pieces[hidden[i].piece].routes.at(-1).tag } });
+  const bits = found(hei, tag(0));
+  assert.deepEqual([howMany(found(hei, {})), howMany(bits), howMany(found(hei, tag(3), bits)), howMany(found(hei, tag(0), bits))], [0, 1, 2, 1]);
+});
+
+test('bars that turn in mid-air stop whoever meets one, and let others by', () => {
+  const map = buildLevel('clk-map');
+  assert.ok(map.spinners.length >= 4);
+  const [s] = map.spinners;
+  const f = [-Math.sin(s.yaw), 0, -Math.cos(s.yaw)];
+  const through = (turn, up) => {
+    const game = new Game(map);
+    const seen = [];
+    game.launch();
+    game.onEvent = (e) => seen.push(e);
+    const ticks = Math.round((turn * s.period) / (2 * Math.PI) / 0.01);
+    Object.assign(game, { ticks, pos: s.p.map((c, i) => c - f[i] * 12 + (i === 1 ? up : 0)), vel: f.map((c) => c * 1500), yaw: s.yaw });
+    game.tick({ touching: true });
+    return seen.includes('bar');
+  };
+  const hits = Array.from({ length: 24 }, (_, i) => through((i * Math.PI) / 12, s.r * 0.6)).filter(Boolean).length;
+  assert.ok(hits > 1 && hits < 20, `${hits} of 24`);
+  assert.ok(!through(0, s.r + 300));
+});
+
+test('where there is land close below, it is under every ramp', () => {
+  for (const { id } of BIG.filter((l) => WILD[l.place]?.ground)) {
+    const map = buildLevel(id);
+    for (const p of map.pieces) for (const { at: [x, y, z] } of p.at ? [p] : []) assert.ok(map.landAt(x, z) < y, id);
   }
 });

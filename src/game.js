@@ -19,6 +19,21 @@ const SAVE_AFTER = 25; // ticks on a ramp before it is worth respawning on
 const SAVE_EVERY = 300; // ticks
 export const GHOST_EVERY = 5; // ticks between ghost samples
 
+/** Is a bar of a turning gate in the way of someone who passes it here at this time? */
+export function barAt({ p, yaw, r, wide, bars, period, room = 34 }, pos, time) {
+  const x = (pos[0] - p[0]) * Math.cos(yaw) - (pos[2] - p[2]) * Math.sin(yaw);
+  const y = pos[1] - p[1];
+  const far = Math.hypot(x, y);
+  if (far > r + room) return false;
+  const turn = (time * 2 * Math.PI) / period;
+  for (let k = 0; k < bars; k++) {
+    const a = turn + (k * 2 * Math.PI) / bars;
+    const along = x * Math.cos(a) + y * Math.sin(a);
+    if (along > -wide / 2 && Math.abs(y * Math.cos(a) - x * Math.sin(a)) < wide / 2 + room) return true;
+  }
+  return false;
+}
+
 /** One player, one map, fixed ticks. Emits events through onEvent(name, data). */
 export class Game {
   constructor(map, onEvent = () => {}) {
@@ -60,6 +75,7 @@ export class Game {
     this.wind = null; // the wind the player is flying through
     this.moving = false;
     this.hopping = false; // bouncing over blocks, until the next ramp
+    this.ways = { ...(from && begin.ways) }; // piece: the way last taken through it, where there are several
     this.saves = []; // recent good moments, on maps without fixed respawns
     this.riding = 0;
     this.lost = false; // fallen below the course, but not down yet
@@ -213,6 +229,8 @@ export class Game {
       this.onEvent('ramp', wall.brush);
     }
     this.flight = contacts.length ? 0 : this.flight + 1;
+    const way = contacts.find((c) => c.brush.way)?.brush.way;
+    if (way) this.ways[way.piece] = way;
     if (this.state === 'running') this.top = Math.max(this.top, this.speed);
     const airborne = contacts.length === 0;
     this.gain += ((airborne ? (this.speed - before) / TICK : 0) - this.gain) * 0.08;
@@ -290,7 +308,12 @@ export class Game {
     // Only someone in the air is carried off.
     this.wind = (this.state === 'running' && this.flight > 0 && this.map.windAt?.(this.pos)) || null;
     if (this.wind) this.vel = add(this.vel, this.wind, TICK);
-    if (!mover) return airTick(this.map.brushes, this, this.yaw, this.key);
+    if (!mover) {
+      const before = this.pos;
+      const contacts = airTick(this.map.brushes, this, this.yaw, this.key);
+      if (this.map.spinners?.length) this.meetSpinner(before);
+      return contacts;
+    }
     const from = mover.shift(this.ticks - 1);
     const to = mover.shift(this.ticks);
     const drift = add(to, from, -1).map((c) => c / TICK);
@@ -300,6 +323,19 @@ export class Game {
     this.pos = add(this.pos, to);
     this.vel = add(this.vel, drift);
     return contacts;
+  }
+
+  /** Bars that turn in mid-air stop whoever flies into one, and let them fall. */
+  meetSpinner(before) {
+    for (const s of this.map.spinners) {
+      const f = forwardOf(s.yaw);
+      const [z0, z1] = [before, this.pos].map((p) => dot(add(p, s.p, -1), f));
+      if (z0 > 0 || z1 <= 0) continue;
+      if (!barAt(s, this.pos, this.ticks * TICK)) continue;
+      this.pos = add(before, f, Math.min(0, -2 - z0));
+      this.vel = add(this.vel, f, -1.2 * dot(this.vel, f));
+      this.onEvent('bar');
+    }
   }
 
   /** Has the player come to a dead stop? Converted maps have places to stand. */

@@ -1,7 +1,7 @@
 // Draws the levels of the suits, each in the look of its world. src/scene.js
 // draws everything else. Both use the same canvas, one at a time.
 import * as THREE from 'three';
-import { dot, rightOf, EYE } from '../physics.js';
+import { dot, rightOf, EYE, TICK } from '../physics.js';
 import { Hands } from '../hands.js';
 import { Effects } from '../effects.js';
 import { AutoPitch } from '../camera.js';
@@ -25,6 +25,33 @@ export const QUALITY = {
 };
 
 const light = (name) => name === 'smooth' || name === 'ultra';
+
+/** The bars that turn in the gaps. Where they are is for the physics to say, so each is a thing of its own. */
+function mills(map, world) {
+  return (map.spinners ?? []).map((spinner, i) => {
+    const mesh = new THREE.Group();
+    const bright = new THREE.MeshBasicMaterial({ color: world.mill?.[0] ?? '#ffd23f' });
+    const dark = new THREE.MeshBasicMaterial({ color: world.mill?.[1] ?? '#ff3a4a' });
+    const bar = new THREE.BoxGeometry(spinner.r / 5, spinner.wide, 90);
+    for (let k = 0; k < spinner.bars; k++) {
+      const a = (k * 2 * Math.PI) / spinner.bars;
+      for (let j = 0; j < 5; j++) {
+        const part = new THREE.Mesh(bar, j % 2 ? dark : bright);
+        const r = ((j + 0.5) * spinner.r) / 5;
+        part.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+        part.rotation.z = a;
+        mesh.add(part);
+      }
+    }
+    const hub = new THREE.Mesh(new THREE.BoxGeometry(330, 330, 200), dark);
+    mesh.add(hub);
+    mesh.position.fromArray(spinner.p);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = spinner.yaw;
+    mesh.name = `mill ${i}`;
+    return { spinner, mesh };
+  });
+}
 
 export class View {
   constructor(r) {
@@ -128,6 +155,7 @@ export class View {
     this.ground = null;
     this.ticks = [];
     this.movers = [];
+    this.mills = [];
     this.scenery = null;
   }
 
@@ -166,6 +194,8 @@ export class View {
     this.sky.material = world.skyMaterial?.(kit) ?? paintSky(world);
     this.movers = layRamps(map, world.rampMaterial?.(kit) ?? paintedRamps(world.ramp), this.world, world.shape, world.hue?.(map));
     this.addEnds(world, kit);
+    this.mills = mills(map, world);
+    this.mills.forEach(({ mesh }) => this.world.add(mesh));
     dye.with = world.dye ?? null;
     const land = world.build(kit);
     dye.with = null;
@@ -372,6 +402,7 @@ export class View {
     const ticks = game.state === 'ready' ? 0 : game.ticks - 1 + (game.part ?? 1); // as far as pos is between two ticks
     const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
     for (const { mover, mesh } of this.movers) mesh.position.fromArray(mover.shift(ticks));
+    for (const { spinner, mesh } of this.mills) mesh.rotation.z = (ticks * TICK * 2 * Math.PI) / spinner.period;
     this.effects.update(game, pos, dt);
     const ease = (rate) => 1 - Math.exp(-rate * dt);
     air.uTime.value = this.time;

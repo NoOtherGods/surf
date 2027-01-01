@@ -64,33 +64,33 @@ export function ring(many, r, thick, deep, colours, { y = r, lie = false, spin =
 }
 
 /** Bars from the middle outwards, like a wheel's. */
-const spokes = (many, r, w, deep, colour, { y = r, spin = 0, fill = 0.5, z = 0 } = {}) => Array.from({ length: many }, (_, i) => {
+export const spokes = (many, r, w, deep, colour, { y = r, spin = 0, fill = 0.5, z = 0 } = {}) => Array.from({ length: many }, (_, i) => {
   const a = (i / many) * TAU;
   if (spin) return [0, y, z, w, deep, r, { colour, fill, face: a, spin, arm: [0, r / 2] }];
   return [(-Math.sin(a) * r) / 2, y + (Math.cos(a) * r) / 2, z, w, r, deep, { colour, fill, tip: [0, a] }];
 });
 
 /** What something stands on: a slab, and rock that gets thinner below it. */
-const ground = (w, d, top, rock = top, f = 0.3) => [box(0, -1, 0, w, 1, d, top, f, { cell: 2 }), box(0, -5, 0, w * 0.82, 4, d * 0.82, rock, 0.14, { cell: 2 }), box(0, -11, 0, w * 0.5, 6, d * 0.5, rock, 0.09), box(0, -19, 0, w * 0.22, 8, d * 0.22, rock, 0.06)];
+export const ground = (w, d, top, rock = top, f = 0.3) => [box(0, -1, 0, w, 1, d, top, f, { cell: 2 }), box(0, -5, 0, w * 0.82, 4, d * 0.82, rock, 0.14, { cell: 2 }), box(0, -11, 0, w * 0.5, 6, d * 0.5, rock, 0.09), box(0, -19, 0, w * 0.22, 8, d * 0.22, rock, 0.06)];
 
 /** A roof or a hill in steps. */
-const steps = (n, x, y, z, w, h, d, colour, { end = 0.1, f = 0.45, more } = {}) => Array.from({ length: n }, (_, i) => {
+export const steps = (n, x, y, z, w, h, d, colour, { end = 0.1, f = 0.45, more } = {}) => Array.from({ length: n }, (_, i) => {
   const k = mix(1, end, i / Math.max(1, n - 1));
   return box(x, y + (i * h) / n, z, w * k, h / n, d * k, colour, f + i * 0.03, more);
 });
 
 /** The teeth on top of a wall. */
-const teeth = (x, y, z, w, d, colour, f = 0.4) => {
+export const teeth = (x, y, z, w, d, colour, f = 0.4) => {
   const n = Math.max(2, Math.round(w / 2.6));
   return Array.from({ length: n }, (_, i) => box(x + ((i + 0.5) / n - 0.5) * w, y, z, (w / n) * 0.55, 1.1, d, colour, f));
 };
 
-const YELLOW = '#ffd93a';
-const RED = '#ff3a3a';
-const WHITE = '#f4f6ff';
-const BLACK = '#05060a';
+export const YELLOW = '#ffd93a';
+export const RED = '#ff3a3a';
+export const WHITE = '#f4f6ff';
+export const BLACK = '#05060a';
 const DARK = { fill: 0 };
-const eye = (x, y, z, w = 0.8) => [x, y, z, w, w, w, { colour: BLACK, ...DARK }];
+export const eye = (x, y, z, w = 0.8) => [x, y, z, w, w, w, { colour: BLACK, ...DARK }];
 
 // --- The pool -----------------------------------------------------------------------------
 const WATER = '#1fc8ff';
@@ -132,7 +132,7 @@ const kiosk = () => [...ground(18, 12, '#ffe9b8', '#c8a060'), box(0, 0, -1, 14, 
 const waves = () => Array.from({ length: 9 }, (_, i) => { const h = 3 + 2.6 * (1 + Math.sin(i * 1.4)); return [box((i - 4) * 3.4, 0, 0, 3.4, h, 14, i % 2 ? '#1f9aff' : WATER, 0.45, { cell: 2 }), box((i - 4) * 3.4, h, 0, 3.4, 0.7, 14, WHITE, 0.55)]; }).flat();
 const flamingo = () => [...ring(12, 4.4, 2.2, 2, ['#ff6ab8'], { lie: true, y: 1 }), box(0, 1.4, 4.6, 1.4, 7, 1.4, '#ff6ab8', 0.55), box(0, 7.4, 5.4, 1.8, 1.8, 3, '#ff6ab8', 0.6), box(0, 6.8, 7.2, 1.2, 1.4, 1.2, BLACK, 0.1), eye(1, 8.6, 6, 0.5), eye(-1, 8.6, 6, 0.5)];
 const goggles = () => sprite(['s  bbb bbb  s', 'sssbwbbbwbsss', 's  bbb bbb  s'], { s: YELLOW, b: '#2f8aff', w: WHITE }, { px: 1.4, deep: 2 });
-const signOf = (text, colour, back) => () => { const w = words(text, colour, { deep: 0.5 }); const wide = Math.max(...w.map(([x, , , q]) => x + q / 2)) * 2 + 3; return [box(0, 0, -0.6, wide, 9, 0.8, back, 0.3), ...move(w, 0, 2, 0.2), ...[-1, 1].map((s) => box(s * wide * 0.36, -16, -0.6, 0.7, 16, 0.7, back, 0.3))]; };
+export const signOf = (text, colour, back) => () => { const w = words(text, colour, { deep: 0.5 }); const wide = Math.max(...w.map(([x, , , q]) => x + q / 2)) * 2 + 3; return [box(0, 0, -0.6, wide, 9, 0.8, back, 0.3), ...move(w, 0, 2, 0.2), ...[-1, 1].map((s) => box(s * wide * 0.36, -16, -0.6, 0.7, 16, 0.7, back, 0.3))]; };
 
 // --- A sandy town --------------------------------------------------------------------------
 const SAND = '#e8bc70';
@@ -173,7 +173,7 @@ const timer = (text) => () => [box(0, 0, 0, 22, 10, 5, '#3a4048', 0.4), ...move(
 // --- Castles ---------------------------------------------------------------------------------
 /** A round tower as far as blocks can: with a pointed roof, or teeth. */
 const turret = (x, z, w, h, stone, roof, lit = '#ffd27a') => [box(x, 0, z, w, h, w, stone, 0.3, { cell: 2 }), box(x, h, z, w * 1.22, 1, w * 1.22, stone, 0.4), ...(roof ? steps(5, x, h + 1, z, w * 1.16, w * 1.7, w * 1.16, roof, { end: 0.12 }) : teeth(x, h + 1, z, w * 1.22, w * 1.22, stone)), ...[0.4, 0.68].map((k) => box(x, h * k, z + w / 2, w * 0.2, w * 0.38, 0.3, lit, 1))];
-const castle = (stone, roof, rock, flag) => (r) => {
+export const castle = (stone, roof, rock, flag) => (r) => {
   const h = mix(20, 28, r());
   return [...ground(46, 30, rock, rock, 0.26), box(0, 0, -4, 24, 12, 14, stone, 0.28, { cell: 2 }), ...(roof ? steps(4, 0, 12, -4, 25, 6, 15, roof, { end: 0.4 }) : teeth(0, 12, 2.4, 24, 1.4, stone)),
     ...turret(-15, -2, 7, h, stone, roof), ...turret(14, -5, 6, h * 0.8, stone, roof), ...turret(3, -10, 7, h * 1.35, stone, roof), ...turret(-7, 6, 4.4, h * 0.6, stone, roof), ...turret(8, 7, 4, h * 0.5, stone, roof),
@@ -241,7 +241,7 @@ const brokenBridge = (stone) => () => [-1, 1].flatMap((s) => [box(s * 20, -20, 0
 const barrel = (r) => [0, 1, 2].slice(0, 1 + Math.floor(r() * 3)).flatMap((i) => { const [x, y] = [[-2.9, 0], [2.9, 0], [0, 4.7]][i]; return [box(x, y + 0.5, 0, 5, 4, 7, '#a8622a', 0.42), box(x, y, 0, 3.6, 5, 7, '#a8622a', 0.42), box(x, y + 0.4, 2, 5.2, 4.2, 0.7, '#7a828f', 0.55), box(x, y + 0.4, -2, 5.2, 4.2, 0.7, '#7a828f', 0.55)]; });
 const DRAGON = ['            hh h     ', '           bbbbb     ', '          bbebbbbb   ', '   ww     bbbbbbbbf  ', '  wwww    bbbb  tt ff', ' wwwwwww  bbbb       ', ' wwwwwwwwbbbbb       ', '  www wwwbbbbo       ', '  w   wwbbbbbo       ', '      bbbbbboo       ', 'b    bbbbbbboo       ', 'bb   bbbbbbbo        ', ' bb bbbbbbbbb        ', '  bbbbb b  bb        ', '   bbb bb  bb        ', '       cc  cc        '];
 const dragon = (body, wing, belly) => () => sprite(DRAGON, { b: body, w: wing, o: belly, h: WHITE, e: BLACK, t: WHITE, f: '#ff7a1f', c: WHITE }, { px: 1.4, deep: 3.4 });
-const roundTree = (leaf, more) => (r) => { const w = mix(7, 12, r()); return [box(0, -16, 0, 2, 20, 2, '#8a5a34', 0.34), box(0, 4, 0, w, w * 0.6, w, leaf, 0.36), box(w * 0.1, 4 + w * 0.6, 0, w * 0.66, w * 0.36, w * 0.66, leaf, 0.44), ...(more ? [[-0.3, 0.2], [0.3, 0.42], [0, 0.1]].map(([x, y]) => box(x * w, 4 + y * w, w / 2, 1, 1, 0.6, more, 0.9)) : [])]; };
+export const roundTree = (leaf, more) => (r) => { const w = mix(7, 12, r()); return [box(0, -16, 0, 2, 20, 2, '#8a5a34', 0.34), box(0, 4, 0, w, w * 0.6, w, leaf, 0.36), box(w * 0.1, 4 + w * 0.6, 0, w * 0.66, w * 0.36, w * 0.66, leaf, 0.44), ...(more ? [[-0.3, 0.2], [0.3, 0.42], [0, 0.1]].map(([x, y]) => box(x * w, 4 + y * w, w / 2, 1, 1, 0.6, more, 0.9)) : [])]; };
 
 // --- The table and the sword ---------------------------------------------------------------------------
 const GOLD = '#ffc83a';
@@ -282,7 +282,7 @@ const lamp = () => [box(0, -18, 0, 1.2, 40, 1.2, '#7a8a98', 0.4), box(0, 22, 0, 
 const secret = () => [...ground(20, 9, '#3a5a68', '#1a3440'), box(0, 0, -1, 18, 14, 2, '#5a98a8', 0.26, { cell: 2 }), box(0, 0, 0.1, 6, 9.6, 0.3, BLACK, 0), box(0, 0, 0.2, 1, 9.6, 0.3, LIAR, 1), [5.6, 4.8, 1.6, 5.4, 9.4, 0.6, { colour: '#5a98a8', fill: 0.4, turn: 0.6 }]];
 
 // --- Dug by dwarves -------------------------------------------------------------------------------------------
-const glyph = (rows, colour, back) => () => [...sprite(rows, { '#': colour }, { px: 1.7, deep: 1.6, fill: 0.75 }), ...(back ? [box(0, -1.4, -1.6, rows[0].length * 1.7 + 3, rows.length * 1.7 + 2.8, 0.8, back, 0.3)] : [])];
+export const glyph = (rows, colour, back) => () => [...sprite(rows, { '#': colour }, { px: 1.7, deep: 1.6, fill: 0.75 }), ...(back ? [box(0, -1.4, -1.6, rows[0].length * 1.7 + 3, rows.length * 1.7 + 2.8, 0.8, back, 0.3)] : [])];
 const AT = [' ##### ', '#     #', '# ### #', '# # # #', '# #### ', '#      ', ' ##### '];
 const SUN = ['#  #  #', ' ##### ', ' #   # ', '## # ##', ' #   # ', ' ##### ', '#  #  #'];
 const TILDE = [' ##   #', '#  ### ', '       ', ' ##   #', '#  ### '];
@@ -395,7 +395,7 @@ const lasers = (r) => [box(0, -2, 0, 5, 3, 5, '#2a1a4a', 0.5), ...[-2, -1, 0, 1,
   const a = i * 0.3 + (r() - 0.5) * 0.1;
   return [Math.sin(-a) * 27, 1 + Math.cos(a) * 27, 0, 0.45, 54, 0.45, { colour: [PINK, CYAN, '#5aff8a', YELLOW, '#ff5a3a'][i + 2], fill: 1, tip: [0, a] }];
 })];
-const neon = (text, c) => () => { const w = words(text, c, { deep: 0.7, fill: 1 }); const wide = Math.max(...w.map(([x, , , q]) => x + q / 2)) * 2 + 3; return [...w.map((b) => [b[0], b[1] + 9, 0.8, ...b.slice(3)]), box(0, 7.6, 0, wide, 7.8, 0.6, '#1a0c34', 0.3), ...[-1, 1].flatMap((s) => [box(s * wide * 0.35, -8, -0.4, 0.9, 16, 0.9, VIOLET, 0.5), box(s * wide * 0.5, 7.4, 0.3, 0.5, 8.2, 0.7, CYAN, 0.9)]), ...[7.2, 15.4].map((y) => box(0, y, 0.3, wide, 0.5, 0.7, CYAN, 0.9))]; };
+export const neon = (text, c) => () => { const w = words(text, c, { deep: 0.7, fill: 1 }); const wide = Math.max(...w.map(([x, , , q]) => x + q / 2)) * 2 + 3; return [...w.map((b) => [b[0], b[1] + 9, 0.8, ...b.slice(3)]), box(0, 7.6, 0, wide, 7.8, 0.6, '#1a0c34', 0.3), ...[-1, 1].flatMap((s) => [box(s * wide * 0.35, -8, -0.4, 0.9, 16, 0.9, VIOLET, 0.5), box(s * wide * 0.5, 7.4, 0.3, 0.5, 8.2, 0.7, CYAN, 0.9)]), ...[7.2, 15.4].map((y) => box(0, y, 0.3, wide, 0.5, 0.7, CYAN, 0.9))]; };
 const star = (r) => { const c = [YELLOW, PINK, CYAN][Math.floor(r() * 3)]; return [0, 0.785].map((a) => [0, 6, 0, 7, 7, 1.4, { colour: c, fill: 0.75, tip: [0, a], turn: 0 }]).concat([[0, 6, 0.6, 3.4, 3.4, 1.4, { colour: WHITE, fill: 0.95, tip: [0, 0.4] }]]); };
 const glass = (r) => [...ground(8, 8, '#c81a8a', '#4a1a6a'), box(0, 0, 0, 5, 0.6, 5, '#e8f4ff', 0.6), box(0, 0.6, 0, 0.7, 6, 0.7, '#e8f4ff', 0.7), ...[1.6, 3.4, 5.2, 7].map((w, i) => box(0, 6.6 + i * 1.1, 0, w, 1.1, w, r() < 0.5 ? PINK : '#ff8a2a', 0.6)), [1, 11, 0, 0.4, 7, 0.4, { colour: YELLOW, fill: 0.9, tip: [0, -0.45] }], box(-2, 11, 0, 1.6, 1.6, 1.6, RED, 0.8)];
 

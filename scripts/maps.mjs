@@ -85,6 +85,9 @@ function ridePart(map, level, a, rider, limit = 120, from = null) {
   return { clean: !run.game.falls && (next ? !!mark : run.finished), time: run.time, top: run.top, v, mark, lost: on + 1 };
 }
 
+/** How many ways there are through one part. */
+const waysIn = (map, from, to) => Math.max(1, ...map.pieces.filter((p) => p.routes && p.step >= from && p.step < to).map((p) => p.routes.length));
+
 /** Resizes one part until most riders get through it from its checkpoint. */
 function sizePart(level, part, a, v, mark, marks, tries = FULL) {
   const from = level.acts[a].from;
@@ -99,7 +102,9 @@ function sizePart(level, part, a, v, mark, marks, tries = FULL) {
   let best = null;
   for (let n = 0; n < tries && !(best?.clean >= needed(part)); n++) {
     const map = buildLevel(part.id, { drop: 0, v: [...v, ...own], flip: 0 });
-    const runs = TEAM.map((rider, i) => ridePart(map, part, a, rider, 120, each?.[i]));
+    // They spread over the ways there are, so that what comes after a fork fits all of them.
+    const many = waysIn(map, from, to);
+    const runs = TEAM.map((rider, i) => ridePart(map, part, a, { ...rider, route: i % many }, 120, each?.[i]));
     const good = runs.filter((r) => r.clean);
     const reach = runs.reduce((sum, r) => sum + (r.clean ? to + 1 : r.lost), 0);
     if (!best || good.length > best.clean || (good.length === best.clean && reach > best.reach)) best = { clean: good.length, reach, own, runs, good, mark };
@@ -157,12 +162,20 @@ function byParts(level) {
         part.marks = a ? [...marks.slice(0, a), each ? each[0] : sized.mark] : [];
         addLevels([part]);
         const map = buildLevel(part.id, { drop: 0, v: [...v, ...sized.own], flip: 0 });
-        const people = Array.from({ length: PEOPLE * (goal > 8 ? 25 : 9) }, (_, k) => ridePart(map, part, a, { hand: HUMAN, seed: k + 100 }, 120, each?.[k % each.length]));
+        // Where there are several ways through, each of them has to be one that riders get through.
+        const many = waysIn(map, from, to);
+        let shut = 0;
+        for (let route = 1; route < many; route++) {
+          const tried = TEAM.map((rider, i) => ridePart(map, part, a, { ...rider, route }, 120, each?.[i]));
+          if (process.env.WAYS) console.error(`  way ${route}: ${tried.filter((r) => r.clean).length} of 8, lost at ${tried.filter((r) => !r.clean).map((r) => r.lost)}, hard ${at(0)}`);
+          if (tried.filter((r) => r.clean).length < 2) shut++;
+        }
+        const people = Array.from({ length: PEOPLE * (goal > 8 ? 25 : 9) }, (_, k) => ridePart(map, part, a, { hand: HUMAN, seed: k + 100, route: k % many }, 120, each?.[k % each.length]));
         const need = people.length / Math.max(0.5, people.filter((r) => r.clean).length);
         // One jump that most people miss is no fun: the falls should come from all over.
         const falls = people.filter((r) => !r.clean).map((r) => r.lost);
         const worst = Math.max(0, ...falls.map((k) => falls.filter((q) => q === k).length));
-        const off = (falls.length > 40 ? Math.max(0, worst / falls.length - 0.5) * 2 : 0) + Math.abs(Math.log((need + 0.5) / (goal + 0.5))) + (sized.clean < 3 || need > goal * 2.5 ? 2 : 0);
+        const off = (falls.length > 40 ? Math.max(0, worst / falls.length - 0.5) * 2 : 0) + Math.abs(Math.log((need + 0.5) / (goal + 0.5))) + (sized.clean < 3 || need > goal * 2.5 ? 2 : 0) + shut * (many > 3 ? 0.3 : 1);
         if (!best || off < best.off) best = { ...sized, off, need, shift, part, hards: tried.slice(0, to + 1) };
         if (off < 0.22) break;
         if (need > goal !== step < 0) step = -step / 2;

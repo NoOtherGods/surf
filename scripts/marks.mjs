@@ -189,13 +189,14 @@ export function betterMarks(level, enough = Infinity) {
 
 const levelFor = (key) => mapOf(PLACES.find((p) => p.key === key));
 
-if (process.argv[2] === '--worker') {
+const main = process.argv[1] === fileURLToPath(import.meta.url); // and not one of maps.mjs
+if (main && process.argv[2] === '--worker') {
   process.on('message', ({ key, enough }) => {
     const level = levelFor(key);
     addLevels([level]);
     process.send({ key, ...betterMarks(level, enough) });
   });
-} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
+} else if (main) {
   const keys = Object.keys(mapsMade).filter((k) => mapsMade[k].marks);
   if (process.argv[2] === '--look') {
     for (const key of keys) {

@@ -246,7 +246,7 @@ export function runsOf(map) {
     if (!open.has(id)) {
       const piece = map.pieces[s.piece];
       const lane = piece.lanes?.findIndex((l) => l + (piece.off ?? 0) === s.lane);
-      const run = { list: [], mover: s.mover, boost: !!boost && (piece.slim === undefined || lane === piece.slim), type: piece.type };
+      const run = { list: [], mover: s.mover, boost: s.boost ?? (!!boost && (piece.slim === undefined || lane === piece.slim)), tint: s.tint, type: piece.type };
       open.set(id, run);
       runs.push(run);
     }
@@ -399,7 +399,7 @@ export function layRamps(map, material, group, shape, hue) {
   for (const run of runsOf(map)) {
     const g = rampGeometry(run, shape);
     // A colour for each part of the map, in the worlds that have one.
-    if (hue) g.setAttribute('hue', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => hue(run.list[0].piece ?? 0).toArray()).flat(), 3));
+    if (hue) g.setAttribute('hue', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => tinted(hue(run.list[0].piece ?? 0), run.tint).toArray()).flat(), 3));
     if (run.mover) {
       const mesh = new THREE.Mesh(g, material);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -421,6 +421,17 @@ export function layRamps(map, material, group, shape, hue) {
 
 // --- Where things are --------------------------------------------------------
 
+const SIGNS = { green: '#2fe06a', yellow: '#ffd83a', red: '#ff3a4a', gold: '#ffc22a' };
+/** The colour of one of several ways through: one of its own, or next to that of the others. */
+function tinted(hue, tint) {
+  if (!tint) return hue;
+  if (SIGNS[tint]) return rgb(SIGNS[tint]);
+  const c = new THREE.Color(...hue.toArray());
+  const { h, s, l } = c.getHSL({});
+  c.setHSL((h + 0.42 * tint) % 1, Math.max(0.55, s), clamp(l, 0.45, 0.68));
+  return v(c.r, c.g, c.b);
+}
+
 /** Answers about a course's path, for placing scenery that never gets in the way. */
 const CELL = 4000;
 export class Way {
@@ -428,6 +439,9 @@ export class Way {
     this.path = map.path;
     this.length = map.path.at(-1).at;
     this.low = Math.min(...map.path.map((s) => s.p[1]));
+    // Where ramps stand side by side a course needs more room than elsewhere.
+    this.wide = map.pieces.map((p) => Math.max(0, Math.abs(p.twin ?? 0) - 400, ...(p.routes ?? []).flatMap((r) => r.legs.map((l) => Math.max(...[0, 1].map((t) => Math.abs(typeof l.off === 'function' ? l.off(t) : l.off))) + l.face * 0.78 - 500))));
+    this.widest = Math.max(...this.wide);
     this.size = this.length / 45000; // scenery is planned for a course this long
     // Points by where they are, so that long courses stay quick to ask about.
     this.cells = new Map();
@@ -482,9 +496,9 @@ export class Way {
 
   /** Whether something round, from low to high, stays out of the riders' way. */
   clear(p, radius, low, high, room = 1150) {
-    return this.around(p.x, p.z, radius + room).every(({ p: q }) => {
+    return this.around(p.x, p.z, radius + room + this.widest).every(({ p: q, piece }) => {
       const d = Math.hypot(p.x - q[0], p.z - q[2]);
-      return d > radius + room || q[1] - 1300 > high || q[1] + 1900 < low;
+      return d > radius + room + (this.wide[piece] ?? 0) || q[1] - 1300 > high || q[1] + 1900 < low;
     });
   }
 

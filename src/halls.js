@@ -23,6 +23,12 @@ const rad = (d) => (d * Math.PI) / 180;
 // boosts. hops: flat blocks that riders bounce over, each { from, to, x, half,
 // down, sways }: where along the piece, how far to the right, half its width and
 // how far below the start. fall is how much the path itself sinks. slope: how steep a curve's bank is. boost: a ridge that speeds riders up to this.
+// tilt can also be a function of how far along a ramp is, from 0 to 1, for hills and launches.
+// sway: the same for how far it is to the side. sides: a ridge with two faces of different
+// heights, [left, right]. pipe: a valley whose walls get steeper further up. twin: where the same
+// ramp stands a second time, mirrored. spin: bars that turn in a gap like a mill, to fly between.
+// split: a stretch with several ways through, each { tag, legs }: its ramps, which are pieces
+// with from, how far into the stretch they begin, and lift, how far above the path they are.
 const SLOPE = 52; // degrees, of every ramp face
 const HALL = 1650; // half the width of the ledge and the gate
 const FLOOR = 1250; // below the path
@@ -31,6 +37,7 @@ const NOSE = 1500; // how long a ridge takes to reach full size
 const BLOCK = 110; // how thick a block is
 const POST = { wide: 300, deep: 170, low: -2300, high: 1250 }; // of a gate in mid-air
 const PLATE = { wide: 1500, thick: 50 }; // of a shaft's floors, from the middle of the hole
+export const PIPE = { low: 48.5, high: 65, part: 0.6 }; // the lower part of a wall, the rest, and how much is which
 const DIP = 380; // how far the front of a curve, a tunnel or a slab dips
 
 /** How far below the path a ramp hangs, a distance after its start. */
@@ -46,7 +53,7 @@ function layPath(pieces) {
   const path = [{ p: [0, 0, 0], yaw: 0, piece: -1, at: 0 }];
   pieces.forEach((piece, index) => {
     const len = piece.type === 'curve' ? Math.abs(rad(piece.turn)) * piece.radius : piece.len;
-    const steps = Math.ceil(len / (piece.type === 'curve' ? 480 : 420));
+    const steps = Math.ceil(len / (piece.type === 'curve' ? 480 : typeof piece.tilt === 'function' ? 240 : 420));
     for (let i = 1; i <= steps; i++) {
       const last = path.at(-1);
       const yaw = last.yaw + (piece.turn ? rad(piece.turn) / steps : 0);
@@ -55,6 +62,7 @@ function layPath(pieces) {
       if (piece.type === 'gap') down = (piece.drop * (2 * i - 1)) / (steps * steps);
       else if (piece.type === 'hops') down = piece.fall / steps;
       else if (piece.type === 'end') down = 0;
+      else if (typeof piece.tilt === 'function') down = Math.tan(rad(piece.tilt(t))) * (len / steps);
       else {
         const [a, b] = [piece.tilt].flat();
         down = Math.tan(rad(b === undefined ? a : a + (b - a) * t)) * (len / steps);
@@ -106,6 +114,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
 
   const movers = [];
   const gates = [];
+  const spinners = [];
   const boxes = []; // floors and towers, as { p, size, yaw }
   const holes = []; // in the floors
   const locks = [];
@@ -125,17 +134,18 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   const REACH = 80;
   let here = {}; // the stretch being built
   const runs = new Map(); // lane: the outlines of a ramp so far
-  const ramp = (lane, a, b) => {
+  const ways = new Map(); // lane: which way through which split it is part of
+  const ramp = (lane, a, b, more) => {
     if (!runs.has(lane)) runs.set(lane, []);
     runs.get(lane).push([a, b]);
-    shapes.push({ ...here, lane, a, b, mover });
+    shapes.push({ ...here, lane, a, b, mover, ...more });
   };
   const stretch = (from, to, by) => from.map((v, i) => {
     const d = add(v, to[i], -1);
     return add(v, d, by / Math.hypot(...d));
   });
   const closeRamps = () => {
-    for (const run of runs.values()) {
+    for (const [lane, run] of runs) {
       const ends = run.map(([a, b]) => [a, b]);
       for (let i = 1; i < run.length; i++) {
         const back = stretch(run[i][0], run[i][1], REACH);
@@ -149,7 +159,10 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
           ends[i][0] = stretch(run[i][0], run[i][1], -REACH / 2); // tucked under it
         }
       }
-      for (const [a, b] of ends) collide(a, b);
+      for (const [a, b] of ends) {
+        const brush = collide(a, b);
+        if (ways.has(lane)) brush.way = ways.get(lane);
+      }
     }
     runs.clear();
     if (mover) {
@@ -206,6 +219,50 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     }
   };
 
+  /** One of the newer ramps, piece by piece along the course. */
+  const sweep = (leg, index, from, first, more, id = '') => {
+    const { len, face, type } = leg;
+    const n = Math.ceil(len / (typeof leg.tilt === 'function' ? 240 : 420));
+    const value = (f, t) => (typeof f === 'function' ? f(t) : f ?? 0);
+    const cut = (k) => {
+      const t = k / n;
+      const s = station(from + len * t, first);
+      const p = add(s.p, [0, 1, 0], value(leg.lift, t) - dipOf(leg, len * t));
+      const size = 1 - 0.32 * Math.max(0, 1 - (len * t) / Math.min(NOSE, len / 2));
+      const x = value(leg.off, t) + value(leg.sway, t);
+      const k1 = 1 - (1 - (leg.taper ?? 1)) * t;
+      const q = { ...s, p };
+      if (type === 'ridge') {
+        const [l, r] = leg.sides?.(t) ?? [face * k1, face * k1];
+        const top = -face / 2 + face * size;
+        return { 0: [at(q, x - (l / tan) * size, top - l * size), at(q, x, top), at(q, x + (r / tan) * size, top - r * size)] };
+      }
+      if (type === 'slab') return { 0: bank(q, face, leg.side, SLOPE, x) };
+      if (!leg.pipe) return Object.fromEntries([-1, 1].map((side) => [side, bank(q, face, side, SLOPE, x + (side * face) / tan / 2)]));
+      const [low, high] = [face * PIPE.part, face * (1 - PIPE.part)];
+      const [a, b] = [low / Math.tan(rad(PIPE.low)), high / Math.tan(rad(PIPE.high))];
+      const wall = (side, x0, x1, y0, y1) => [at(q, x + side * x0, y0), at(q, x + side * x1, y1), at(q, x + side * (x1 + 30), y1), at(q, x + side * (x1 + 30), y0)];
+      return Object.fromEntries([-1, 1].flatMap((side) => [[side, wall(side, 0, a, -face / 2, low - face / 2)], [side * 2, wall(side, a, a + b, low - face / 2, face / 2)]]));
+    };
+    here = { piece: index, from, to: from + len };
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [cut(k), cut(k + 1)];
+      for (const lane of Object.keys(a)) {
+        const name = `${id}/${lane}`;
+        ramp(name, a[lane], b[lane], { boost: !!leg.boost, tint: leg.tint, ...more });
+        if (more?.way) ways.set(name, more.way);
+      }
+      if (leg.boost) {
+        const [c, d] = [k, k + 1].map((j) => {
+          const s = station(from + (len * j) / n, first);
+          return { ...s, p: add(s.p, [0, 1, 0], value(leg.lift, j / n)) };
+        });
+        const box = (s, t) => [[-420, -700], [420, -700], [420, 700], [-420, 700]].map(([x, y]) => at(s, value(leg.off, t) + x, y));
+        pushes.push({ planes: loft(box(c, k / n), box(d, (k + 1) / n)).planes, dir: normalize(add(d.p, c.p, -1)), speed: leg.boost, rate: 14 });
+      }
+    }
+  };
+
   const began = pieces.map((_, k) => path[path.findIndex((s) => s.piece === k) - 1].at);
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1];
@@ -219,7 +276,21 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     here = { piece: b.piece, from: a.at, to: b.at };
     const low = (s) => ({ ...s, p: add(s.p, [0, -1, 0], dipOf(piece, s.at - began[b.piece])) });
     // Ramps
-    if (piece.type === 'ridge' || piece.type === 'lanes') {
+    const fresh = b.piece !== path[i - 1].piece;
+    if (piece.twin !== undefined && fresh) sweep({ ...piece, off: piece.twin, side: -piece.side, twin: undefined }, b.piece, began[b.piece], i, { twin: true }, 'twin');
+    if (piece.type === 'split') {
+      if (!fresh) continue;
+      // A ramp that two ways share is there once, and is no sign of either.
+      const legs = new Map();
+      piece.routes.forEach(({ tag, legs: own }, r) => own.forEach((leg) => {
+        const key = [leg.from, leg.len, leg.at].join();
+        legs.set(key, { leg, way: legs.has(key) ? null : { piece: b.piece, route: r, tag } });
+      }));
+      let n = 0;
+      for (const { leg, way } of legs.values()) sweep(leg, b.piece, began[b.piece] + leg.from, i, { way }, `${b.piece}.${n++}`);
+    } else if (piece.sway || piece.sides || piece.pipe) {
+      if (fresh) sweep(piece, b.piece, began[b.piece], i, {}, 'own');
+    } else if (piece.type === 'ridge' || piece.type === 'lanes') {
       if (piece.moves && !mover) mover = { solids: [], from: began[b.piece], to: 0, right: rightOf(b.yaw), ...piece.moves };
       if (mover) mover.to = b.at;
       const narrow = (s) => 1 - (1 - (piece.taper ?? 1)) * Math.min(1, Math.max(0, (s.at - began[b.piece]) / piece.len));
@@ -275,6 +346,10 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
           pushes.push({ planes: loft(box(from), box(to)).planes, dir: forwardOf(from.yaw), speed: 0, most: piece.lock.speed });
           locks.push({ p: from.p, to: to.p, yaw: from.yaw });
         }
+      }
+      if (piece.spin && fresh) {
+        const s = station(began[b.piece] + piece.spin.at, i);
+        spinners.push({ ...piece.spin, p: at(s, piece.spin.x, piece.spin.y), yaw: s.yaw });
       }
       if (piece.type === 'hops' && b.piece !== path[i - 1].piece) addBlocks(piece, b.piece, i);
     }
@@ -384,6 +459,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     path,
     movers,
     gates,
+    spinners,
     boxes,
     holes,
     locks,
@@ -406,7 +482,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
     /** Below here only the ground is left to land on, or a ramp further down. */
     tooLow: (pos) => {
       const s = nearest(pos);
-      return pos[1] < s.p[1] - (pieces[s.piece]?.type === 'hops' ? 480 : FLOOR - 330);
+      return pos[1] < s.p[1] - (pieces[s.piece]?.type === 'hops' ? 480 : FLOOR - 330 + (pieces[s.piece]?.deep ?? 0));
     },
     /** Under everything. */
     underground: (pos) => pos[1] < sea,

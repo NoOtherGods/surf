@@ -63,7 +63,7 @@ and kept the same way:
 
 ## The worlds
 
-`src/suits.js` lists the suits (Minimal, Prism, Toybox, Painterly, Realistic) and their worlds. Each
+`src/suits.js` lists the suits (Minimal, Prism, Toybox, Wildcards, Painterly, Realistic) and their worlds. Each
 world is a tier, from 1 (beaten with twenty minutes of learning to surf) to 5 (a project
 of several days), and one long map, written by hand in `src/maps.js` as a list of acts.
 After changing one:
@@ -82,6 +82,12 @@ one thing, with a line of text that says what to do there, and a checkpoint at t
 The others flow (`flows: true`): nothing is saved, and a fall costs one ramp. New maps have
 no spirals and no long curves, which on a phone are all holding on. What they have instead:
 gates to thread in mid-air (`n` in a recipe) and jumps that take speed (`j`).
+
+The Wildcards (`src/wildmaps.js`) each have one idea of their own, and ramps that the other maps do
+not: hills, snakes, half-pipes, launches, skims, hops over the ridge and short ones on a beat
+(`src/shapes.js`). Their roads can fork (`I`, `Y`, `O`, `Q`, `J`): every way has a tag, riders are sent
+down all of them while a map is sized, and each has to be one that people get through. A run is
+then also worth a medal for the lanes it took, and hidden ways stay found (`src/ways.js`).
 
 There is no speed limit (`map.cap`; Counter-Strike stops at 3500 on each axis, and Prism Classic,
 which is marked `capped`, still does). So that long maps stay rideable, their

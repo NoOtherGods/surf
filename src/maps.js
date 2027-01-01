@@ -9,6 +9,7 @@
 // how often a person would fall, and writes src/mapsmade.js. tries is how many a
 // person should need for the first part and for the last; a map that flows is sized
 // by them as well, but has no checkpoints: a fall costs one ramp there.
+import { WILD } from './wildmaps.js';
 import { mapsMade } from './mapsmade.js';
 
 export const TIERS = [
@@ -721,6 +722,7 @@ export const MAPS = {
       ['The last battle', [0.6, 0.7], 'N nN lM H5 ] [ D N<30 jN nN N*1.3 N', 'Let the wheel turn.'],
     ],
   },
+  ...WILD,
 };
 
 /**
@@ -733,6 +735,7 @@ export function mapOf(place, asPlanned = false) {
   const moves = map.acts.map(([, , ramps]) => ramps.split(' '));
   return {
     ...mapsMade[place.key], id: `${place.key}-map`, place: place.key, theme: 'saltwind', name: place.name, about: map.about, tier: map.tier, big: true, demo: !!map.demo, free: !map.capped, capped: !!map.capped, steep: !!map.steep, stages: !!map.stages,
+    ...(WILD[place.key] && { style: map.style, sprint: !!map.sprint, routes: !!map.routes, ground: map.ground, twin: map.twin }),
     recipe: moves.flat().join(' '),
     hards: (!asPlanned && mapsMade[place.key]?.hards) || moves.flatMap((list, a) => list.map((_, i) => map.acts[a][1][0] + ((map.acts[a][1][1] - map.acts[a][1][0]) * i) / Math.max(1, list.length - 1))),
     acts: map.acts.map(([name, , , say], a) => ({ name, say, from: moves.slice(0, a).flat().length })),

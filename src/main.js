@@ -27,6 +27,7 @@ import { Locker } from './locker.js';
 import { readyPictures } from './gallery.js';
 import { covered } from './parade.js';
 import { Beat, hit } from './beat.js';
+import { found, howMany, lineOf, secretsIn } from './ways.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'thumbsurf.v1.';
@@ -201,6 +202,9 @@ const game = new Game(map, (event, data) => {
     sound.fall();
     if (map.id === 'tutorial') lesson(game.stage, true);
     else if (!prefs.learned && map.id === 'sunset') hint(prefs.mode === 'one' ? 'Aim for the painted line.' : 'Hold the key that points into the ramp.');
+  } else if (event === 'bar') {
+    buzz(30);
+    sound.hop();
   } else if (event === 'rescue') {
     buzz(40);
     $('split').textContent = 'Rescued';
@@ -257,7 +261,7 @@ const isPractice = () => !!game.begin && !game.begin.ticks;
 /** Saves how far this run is, so that closing the game loses only the part. */
 function keepRun() {
   if (!map.marks || game.state !== 'running' || isPractice() || !game.mark) return;
-  save(runKey(), { mark: game.mark, ticks: game.ticks, falls: game.falls, top: Math.round(game.top), splits });
+  save(runKey(), { mark: game.mark, ticks: game.ticks, falls: game.falls, top: Math.round(game.top), ways: game.ways, splits });
 }
 
 function markReached(n) {
@@ -317,12 +321,12 @@ function titleOf(level) {
 const fallsText = (n) => (n === 0 ? 'no falls' : n === 1 ? '1 fall' : `${n} falls`);
 const numberOf = (level) => (level.marathon && level.place !== CAMPAIGN.key ? `marathon ${level.n - SHORT}` : `level ${level.n}`);
 
-const NEWS = 11; // raised when there is something new to say to everyone
+const NEWS = 12; // raised when there is something new to say to everyone
 let news = crashed ? 'The last level was too much for this phone, so graphics are now on Smooth.' : '';
 /** Says what there is to know before a run, such as that runs are shared, until one has been. */
 function showNotice() {
   if (news) $('notice').textContent = news;
-  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: Mirrorball, a disco that keeps to the beat. Your own song works too: tap along.';
+  else if (prefs.seen !== NEWS && prefs.learned) $('notice').textContent = 'New: the Wildcards. 21 maps with forks, hills, half-pipes and secret ways, and no two alike.';
   else $('notice').textContent = canRecord && prefs.share && !prefs.told ? 'Your runs are saved for the leaderboard. You can turn that off in settings.' : '';
 }
 
@@ -438,7 +442,9 @@ function finish({ time, falls, top }) {
     const shut = waits && levelsIn(level.place).filter((l) => l.marathon && !openIn(level.place, done).has(l.id));
     const before = starsOf(results);
     const had = results[map.id];
-    results[map.id] = addRun(map.id, had, { time, falls, top });
+    const secrets = secretsIn(level);
+    const bits = found(map, game.ways, had?.found);
+    results[map.id] = { ...addRun(map.id, had, { time, falls, top }), ...(bits && { found: bits }) };
     keep('results', results);
     const after = starsOf(results);
     $('goals').replaceChildren(...goalsOf(map.id).map((g, i) => {
@@ -447,6 +453,16 @@ function finish({ time, falls, top }) {
       li.textContent = g.text + (g.met({ time, falls, top }) && !had?.goals?.[i] ? ', done!' : '');
       return li;
     }));
+    if (secrets) {
+      const li = make('li', howMany(bits) === secrets ? 'met' : '', `${howMany(bits)} of ${secrets} secret ways found${bits !== (had?.found ?? 0) ? ', one is new!' : ''}`);
+      $('goals').append(li);
+    }
+    const line = lineOf(map, game.ways);
+    if (line) {
+      const li = make('li', '', `Your line: ${line.text} `);
+      li.append(badge(line.medal));
+      $('goals').append(li);
+    }
     const opened = newTrails(most, after);
     most = Math.max(most, after);
     save('stars', most);
@@ -640,7 +656,7 @@ function bigCard(p, shelf = 'maps') {
   const { time } = results[level.id] ?? {};
   const score = make('span', '', time != null ? `Best ${clock(time)}` : level.marks ? `${styleOf(p)}, ${level.acts.length} ${partWord(level).toLowerCase()}s` : `${styleOf(p)}, ${minutes(level)}`);
   if (time != null) score.append(badge(medal(level.id, time)));
-  const card = worldCard(p, [make('span', 'about', level.about), score]);
+  const card = worldCard(p, [make('span', 'about', level.about), ...(level.style ? [make('span', 'style', `${level.style}${secretsIn(level) ? `, ${howMany(results[level.id]?.found)} of ${secretsIn(level)} secrets` : ''}`)] : []), score]);
   card.id = 'map-' + level.id;
   card.className = 'big';
   if (level.marks) card.setAttribute('aria-expanded', p.key === tab.place);
