@@ -166,8 +166,8 @@ function read({ recipe, hard: range, hards, tier, free, steep, twin, acts }, tun
     const curve = spiral || '<>'.includes(kind);
     const slab = '[]'.includes(kind);
     const aside = (before.includes('l') || kind === '[' ? -1 : before.includes('r') || kind === ']' ? 1 : 0);
-    const shape = SHAPES[kind]?.(hard, v);
-    const fork = SPLITS.includes(kind) ? splitOf(kind, Number(degrees), hard, v, flat, i) : null;
+    const shape = SHAPES[kind]?.(hard, v, tier);
+    const fork = SPLITS.includes(kind) ? splitOf(kind, Number(degrees), hard, v, flat, i, tier) : null;
     const line = twin ? twin.apart * twin.sides[acts.findLastIndex((a) => a.from <= i)] : 0; // which of two tracks side by side this is on
     const off = line ? Math.round(line + aside * mix(120, 300, hard)) : fork ? 0 : Math.round(aside * mix(220, slab ? 780 : shape?.short ? 260 : 700, hard));
     if (!pieces.length) pieces.push({ type: 'gap', len: 500, drop: 260 });

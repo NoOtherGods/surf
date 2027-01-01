@@ -13,10 +13,11 @@ import { PIPE } from './halls.js';
 // Ramps that bend as they go are made of short pieces: how long each is, and how far it
 // reaches under the next. At every joint over a crest riders are in the air for a moment,
 // and past 0.06 s (RAMP_MEMORY in autostrafe.js) they lose their hold on the ramp.
-const fine = (v) => [Math.max(60, Math.round(quick(v) * 0.03)), 40];
-// How fast good riders really come, for a ramp planned for v: always ahead of the plan.
-const quick = (v) => v * 1.25 + 500;
-const calm = (v) => Math.min(1, 1.6 * (v / quick(v)) ** 2); // how much smaller a bend must be for that
+const fine = (v, tier) => [Math.max(60, Math.round(quick(v, tier) * 0.03)), 40];
+// How fast good riders really come, for a ramp planned for v: always ahead of the plan,
+// and most of all on the harder maps.
+const quick = (v, tier) => (tier > 2 ? v * 1.15 + 1500 : v * 1.25 + 500);
+const calm = (v, tier) => Math.min(1, 1.6 * (v / quick(v, tier)) ** 2); // how much smaller a bend must be for that
 
 const mix = (a, b, t) => a + (b - a) * t;
 const rad = (d) => (d * Math.PI) / 180;
@@ -25,23 +26,23 @@ const wave = (t, n) => Math.sin(2 * Math.PI * n * t);
 
 /** A single ramp: { name, type, seconds, tilt, face, ... }, for a speed v. k flattens it at high speeds. */
 export const SHAPES = {
-  R: (hard, v) => {
+  R: (hard, v, tier) => {
     // Over the top riders only stay on if the ramp bends down slower than they would fall.
     // A dip presses them onto it, so it can be shorter. In seconds:
     const [top, dip] = [2.5, 1.3];
     const many = 1.5;
     const each = top + dip;
-    const steep = (Math.min(0.13, (mix(280, 320, hard) * top * v) / (Math.PI * quick(v) ** 2)) * 180) / Math.PI;
+    const steep = (Math.min(0.13, (mix(280, 320, hard) * top * v) / (Math.PI * quick(v, tier) ** 2)) * 180) / Math.PI;
     const bend = (t) => {
       let s = t * many * each;
       if (s < top / 2) return Math.sin((Math.PI * s) / top);
       s = (s - top / 2) % each;
       return s < dip ? Math.cos((Math.PI * s) / dip) : -Math.cos((Math.PI * (s - dip)) / top);
     };
-    return { name: 'Hills', seconds: each * many, fine: fine(v), hill: (t) => steep * bend(t), tilt: [mix(7, 9, hard), 5], more: 0 };
+    return { name: 'Hills', seconds: each * many, fine: fine(v, tier), hill: (t) => steep * bend(t), tilt: [mix(7, 9, hard), 5], more: 0 };
   },
   // One wide S: two tight ones swing away faster than riders fall back onto the wall.
-  Z: (hard, v) => ({ name: 'Snake', type: 'valley', fine: fine(v), seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => calm(v) * mix(170, 220, hard) * wave(t, 1) }),
+  Z: (hard, v, tier) => ({ name: 'Snake', type: 'valley', fine: fine(v, tier), seconds: 5.4, tilt: [mix(7, 9, hard), 4], face: Math.round(mix(980, 680, hard)), sway: (t) => calm(v, tier) * mix(170, 220, hard) * wave(t, 1) }),
   X: (hard) => {
     const [good, bad] = [mix(900, 620, hard), mix(420, 250, hard)];
     const side = (t) => 0.5 - 0.5 * Math.max(-1, Math.min(1, 2.2 * Math.cos(Math.PI * 3 * t))); // 0: left is good, 1: right
@@ -63,7 +64,7 @@ const drop = (len, v, exit, spare) => Math.max(40, len * Math.tan(rad(exit)) + 4
  * One way through a split. Each ramp: type, s: seconds on it, gap: seconds in the air before it,
  * x: where it is to the side, at its start and its end, face, and how steep it is.
  */
-function way(tag, v0, flat, list, { start = 0, under = 0, out = 110 } = {}) {
+function way(tag, v0, flat, list, { start = 0, under = 0, out = 110, tier = 1 } = {}) {
   let [at, h, v] = [start, -under, v0];
   let exit = 4;
   const legs = list.map(({ type = 'ridge', s, gap, x, face, tilt = 7, up, fast = 1, spare = 110, sway, hills, ...more }, i) => {
@@ -78,8 +79,8 @@ function way(tag, v0, flat, list, { start = 0, under = 0, out = 110 } = {}) {
     const t = Math.max(1.5, tilt * k);
     const [a, b] = [x].flat().length === 2 ? x : [x, x];
     const leg = { type, from: at, len, at: `${a}:${b}`, off: a === b ? a : (u) => mix(a, b, smooth(u)), face: Math.round(face), ...more };
-    if (sway || hills) leg.fine = fine(v);
-    if (sway) leg.sway = (u) => calm(v0) * sway * wave(u, Math.max(1, Math.round(s / 2.7)));
+    if (sway || hills) leg.fine = fine(v, tier);
+    if (sway) leg.sway = (u) => calm(v0, tier) * sway * wave(u, Math.max(1, Math.round(s / 2.7)));
     let sink = Math.tan(rad(t)) * len;
     let own = (u) => sink * u;
     if (up) {
@@ -92,7 +93,7 @@ function way(tag, v0, flat, list, { start = 0, under = 0, out = 110 } = {}) {
     } else exit = t;
     const begin = h;
     const many = Math.max(1, Math.round((2 * s) / 3.2) / 2);
-    leg.high = (u) => begin - own(u) + (hills ? calm(v0) * hills * wave(u, many) : 0);
+    leg.high = (u) => begin - own(u) + (hills ? calm(v0, tier) * hills * wave(u, many) : 0);
     h -= sink;
     at += len;
     return leg;
@@ -141,12 +142,12 @@ function join(name, routes, { face, reach = 0 }) {
 }
 
 /** The splits, by letter and number. */
-export function splitOf(kind, flavour, hard, v, flat, seed) {
+export function splitOf(kind, flavour, hard, v, flat, seed, tier) {
   const wide = mix(900, 620, hard);
   const mid = mix(760, 520, hard);
   const slim = mix(560, 400, hard);
   const g = mix(0.45, 0.62, hard);
-  const make = (tag, list, more) => way(tag, v, flat, list, more);
+  const make = (tag, list, more) => way(tag, v, flat, list, { ...more, tier });
   const boost = Math.round(v * 1.12);
   const end = { face: wide * 1.15 };
   if (kind === 'I') {

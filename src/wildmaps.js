@@ -82,7 +82,7 @@ export const WILD = {
       ['The snake', [0.12, 0.18], 'Z U', 'Ride the wall the bend pushes you into.'],
       ['Quarter pipes', [0.15, 0.22], '[ ] [ N', 'Left, right, left.'],
       ['Half-pipe', [0.18, 0.24], 'U U', 'High on the wall is fast. Higher is steeper.'],
-      ['Grind rails', [0.21, 0.27], 'W W N', 'Thin. Get off early.'],
+      ['Grind rails', [0.21, 0.27], 'N W W N', 'Thin. Get off early.'],
       ['Long snake', [0.24, 0.31], 'N Z N Z', 'Twice the bends.'],
       ['The bowl', [0.27, 0.34], 'U<30 U<30 N', 'Round the deep end.'],
       ['Stair set', [0.3, 0.37], 'N S S hS U', 'Ten steps. You only need three.'],
