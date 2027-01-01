@@ -13,7 +13,7 @@ const suits = new Set(SUIT_LEVELS.map((l) => l.id));
 // The same for levels of the suits, which start at 1. A rebuilt one gets a number above
 // every NEWEST so far, so that players' old times for it are dropped.
 // The Wildcards with hills and snakes in them, which were made smoother after a day.
-const SMOOTHED = ['pat', 'del', 'fla', 'smr', 'und', 'doo', 'dan', 'sum', 'air', 'clk', 'cnc', 'dsk', 'hei', 'raz'];
+const SMOOTHED = ['pat', 'del', 'fla', 'smr', 'und', 'doo', 'dan', 'sum', 'air', 'clk', 'cnc', 'dsk', 'hei', 'raz', 'bac'];
 const SUITS = Object.fromEntries(SUIT_LEVELS.filter((l) => l.big && !l.demo).map((l) => [l.id, SMOOTHED.includes(l.place) ? 9 : 8]));
 export const layoutOf = (id) => (suits.has(id) ? SUITS[id] ?? 1 : NEWER[id] ?? LAYOUT);
 /** What a player's saved results are brought up to. */
