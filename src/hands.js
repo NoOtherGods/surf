@@ -6,7 +6,7 @@ import { DIGITS, WRIST } from './skeleton.js';
 import { KINDS, Sparks, live } from './alive.js';
 import { buildKnife, finish, paints } from './knives.js';
 import { MOVES } from './moves/index.js';
-import { ANGLES, REST, sample } from './moves/rig.js';
+import { ANGLES, REST, poseAt } from './moves/rig.js';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const GLOVE = '#33203f';
@@ -529,7 +529,7 @@ export class Hands {
     }
     const tookOff = before < TAKEOFF && this.air >= TAKEOFF;
     if (tookOff && !this.clip && this.random() < CHANCE) this.inspect();
-    const goal = this.clip ? sample(this.clip, this.t) : REST;
+    const goal = this.clip ? poseAt(this.clip, this.t) : REST;
     this.blend = Math.min(1, this.blend + dt / SETTLE);
     const u = this.blend * this.blend * (3 - 2 * this.blend);
     for (const k in REST) this.pose[k] = this.from[k] + (goal[k] - this.from[k]) * u;

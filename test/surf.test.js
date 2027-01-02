@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TICK, airTick, rightOf, dot, trace, makeBrush, add } from '../src/physics.js';
+import { TICK, airTick, rightOf, dot, trace, makeBrush, add, hullOffset } from '../src/physics.js';
 import { buildMap } from '../src/map.js';
 import { Game, HOP_SPEED } from '../src/game.js';
 import { buildHalls } from '../src/halls.js';
@@ -19,8 +19,7 @@ import { AutoPitch, predictLanding } from '../src/camera.js';
 import { Flick } from '../src/flick.js';
 import { HUMAN, LINES, playRun, playHalls, ride } from '../src/bot.js';
 import { buildLevel } from '../src/levels.js';
-import { readMap, unpackMap } from '../src/bsp.js';
-import { gzipSync } from 'node:zlib';
+import { BrushTree } from '../src/tree.js';
 import { Route, routeFor, routes } from '../src/route.js';
 import { Hands } from '../src/hands.js';
 import { putOn, read } from '../src/looks/hand.js';
@@ -344,6 +343,34 @@ test('a run through a whole map can be sent and ranked', async () => {
   assert.equal((await sent.json()).rank, 1);
 });
 
+test('a page left open over an update starts again rather than failing', async () => {
+  const get = (path) => worker.fetch(new Request('https://x' + path), {});
+  for (const path of ['/app/OLD12345.js', '/src/looks/index.js']) {
+    const r = await get(path);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /javascript/);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.match(await r.text(), /location\.reload/);
+  }
+  for (const path of ['/nope', '/app/x.css', '/app/../x.js']) assert.equal((await get(path)).status, 404);
+});
+
+test('the packed game has everything, under names that change with it', async () => {
+  const { bundle } = await import('../scripts/bundle.mjs');
+  const files = await bundle();
+  const page = files['/index.html'][1];
+  const asked = [...page.matchAll(/(?:href|src)="(\/app\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(asked.length > 2);
+  for (const path of asked) assert.ok(files[path], path);
+  assert.ok(!page.includes('importmap') && !page.includes('/src/main.js'));
+  for (const [path, [, code]] of Object.entries(files)) {
+    if (!path.startsWith('/app/')) continue;
+    assert.ok(!code.includes('import.meta'), `${path} finds its pictures by where it is itself`);
+    for (const [, to] of code.matchAll(/(?:from|import)\s*\(?"\.\/([^"]+\.js)"/g)) assert.ok(files['/app/' + to], to);
+    for (const [, file] of code.matchAll(/new URL\(["'`](\/[^"'`$?]+)["'`?]/g)) assert.ok(files[file] || existsSync(new URL('..' + file, import.meta.url)), file);
+  }
+});
+
 test('the bigger files of the worlds come out of the database whole', async () => {
   const { env, call } = site();
   const add = env.DB.db.prepare('INSERT INTO assets VALUES (?, ?, ?, ?)');
@@ -376,10 +403,10 @@ test('the site turns away what it should not store', async () => {
   assert.equal(await send('gz:AAAA', { player }), 400);
   assert.equal(await send('{"id":"x"}', { player }), 400);
   assert.equal(await send('x'.repeat(1_900_001), { player }), 413);
-  // surf_utopia needs the code.
-  assert.equal(await send(good('utopia', 'utopia'), { player }), 400);
-  assert.equal(await send(good('utopia', 'utopia'), { player, code: 'abc124' }), 400);
-  assert.equal(await send(good('utopia', 'utopia'), { player, code: 'abc123' }), 204);
+  // A map that has no board needs the code.
+  assert.equal(await send(good('old', 'old'), { player }), 400);
+  assert.equal(await send(good('old', 'old'), { player, code: 'abc124' }), 400);
+  assert.equal(await send(good('old', 'old'), { player, code: 'abc123' }), 204);
   // Nobody can overwrite another player's run.
   assert.equal(await send(good('sunset', 'sunset').replace('100', '900'), { player: PLAYERS[1] }), 204);
   assert.equal(env.DB.db.prepare('SELECT ticks FROM runs').get().ticks, 100);
@@ -402,41 +429,20 @@ test('leaderboard names are tidied, and rude ones refused', () => {
   for (const fine of ['Kensington', 'Peacock', 'Spicy', 'Nigel', 'Surfer 1234', 'Grape']) assert.ok(tidyName(fine), fine);
 });
 
-// A made-up converted map: a floor of boxes, and a trigger volume.
-function fakeMap() {
-  const box = (lo, hi) => [0, 1, 2].flatMap((a) => [1, -1].map((s) => {
-    const n = [0, 0, 0];
-    n[a] = s;
-    return [...n, s > 0 ? hi[a] : -lo[a]];
-  }));
+// A floor of boxes, and a volume a little way on.
+function boxes() {
+  const box = (lo, hi) => ({ kind: 'world', lo, hi, planes: [0, 1, 2].flatMap((a) => [1, -1].map((s) => {
+    const n = [0, 1, 2].map((i) => (i === a ? s : 0));
+    return { n, d: (s > 0 ? hi[a] : -lo[a]) - hullOffset(n) };
+  })) });
   const solids = [];
-  for (let x = -10; x < 10; x++) for (let z = -10; z < 10; z++) solids.push(box([x * 100, -20, z * 100], [x * 100 + 100, x % 3, z * 100 + 100]));
-  const planes = [...solids, box([-50, 0, -900], [50, 50, -800])].flat();
-  const parts = {
-    planes: new Float32Array(planes.flat()),
-    counts: new Uint8Array(solids.length).fill(6),
-    sides: new Uint32Array(solids.length * 6).map((_, i) => i),
-  };
-  const blobs = [];
-  const table = {};
-  let at = 0;
-  for (const [name, a] of Object.entries(parts)) {
-    const b = Buffer.concat([Buffer.from(a.buffer), Buffer.alloc(-a.byteLength & 3)]);
-    table[name] = [at, a.length];
-    at += b.length;
-    blobs.push(b);
-  }
-  const first = solids.length * 6;
-  let head = JSON.stringify({ version: 1, parts: table, meshes: [], spots: [], triggers: [{ class: 'trigger_teleport', planes: [0, 1, 2, 3, 4, 5].map((i) => first + i) }] });
-  head = head.padEnd(Math.ceil(head.length / 4) * 4);
-  const size = Buffer.alloc(4);
-  size.writeUInt32LE(head.length);
-  return { file: Buffer.concat([Buffer.from('SURF'), size, Buffer.from(head), ...blobs]), solids };
+  for (let x = -10; x < 10; x++) for (let z = -10; z < 10; z++) solids.push(box([x * 100, -20, z * 100], [x * 100 + 100, ((x % 3) + 3) % 3, z * 100 + 100]));
+  return { brushes: new BrushTree(solids), volumes: [box([-50, 0, -900], [50, 50, -800])] };
 }
 const bare = { pushes: [], fails: [], ends: [], sections: 1, sectionAt: () => -1 };
 
-test('a converted map collides the same with and without the lookup tree', async () => {
-  const loaded = readMap(await unpackMap(gzipSync(fakeMap().file).toString('base64')));
+test('solids collide the same with and without the lookup tree', () => {
+  const loaded = boxes();
   const all = loaded.brushes.brushes;
   let hits = 0;
   for (let i = 0; i < 400; i++) {
@@ -451,9 +457,8 @@ test('a converted map collides the same with and without the lookup tree', async
   assert.ok(hits > 50 && hits < 400);
 });
 
-test('on a converted map a held thumb walks, and volumes end the run', () => {
-  const file = fakeMap().file;
-  const { brushes, triggers } = readMap(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+test('on flat ground a held thumb walks, and volumes end the run', () => {
+  const { brushes, volumes: triggers } = boxes();
   const play = (volumes, touching) => {
     const events = [];
     const game = new Game({ ...bare, id: 'x', brushes, start: { pos: [0, 5, 0], yaw: 0 }, run: 100, ...volumes }, (e) => events.push(e));
@@ -475,46 +480,6 @@ test('falling again and again comes back faster, from further back', () => {
     return [game.pos[0], Math.round(game.speed)];
   });
   assert.deepEqual(seen, [[3, 1000], [2, 1350], [2, 1700], [1, 2050]]);
-});
-
-test('the converted map is only served to devices with the code', async () => {
-  const env = {
-    TRACK_CODE: 'secret',
-    DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [{ part: 'ab' }, { part: 'cd' }] }) }) }) },
-  };
-  const get = (headers) => worker.fetch(new Request('https://x/api/maps/utopia', { headers }), env);
-  assert.equal((await get({})).status, 401);
-  assert.equal((await get({ 'x-track-code': 'wrong!' })).status, 401);
-  assert.equal(await (await get({ 'x-track-code': 'secret' })).text(), 'abcd');
-  assert.equal((await worker.fetch(new Request('https://x/api/maps/kitsune', { headers: {} }), env)).status, 401);
-});
-
-test('a map of rooms: a door leads on, and a fall goes back to the start of that room', () => {
-  const box = (lo, hi) => ({ planes: [0, 1, 2].flatMap((a) => [1, -1].map((s) => ({ n: [0, 1, 2].map((i) => (i === a ? s : 0)), d: s > 0 ? hi[a] : -lo[a] }))) });
-  const map = {
-    id: 'rooms', start: { pos: [0, 0, 0], yaw: 0 }, run: 800, bottom: -20000, brushes: [], pushes: [], sections: 2, sectionAt: () => -1,
-    rooms: [{ pos: [0, 0, 0], yaw: 0 }, { pos: [5000, -9500, 0], yaw: Math.PI / 2 }],
-    doors: [{ ...box([-200, -900, -1200], [200, 900, -1100]), to: 1 }],
-    fails: [box([4000, -9900, -9000], [6000, -9800, 9000]), box([-9000, -9900, -9000], [4000, -9800, 9000])],
-    ends: [box([3000, -9700, -900], [3900, -9300, 900])],
-  };
-  const seen = [];
-  const game = new Game(map, (e) => seen.push(e));
-  game.launch();
-  for (let i = 0; i < 200 && game.stage < 1; i++) game.tick();
-  assert.equal(game.stage, 1);
-  assert.equal(game.falls, 0);
-  assert.deepEqual(game.pos, [5000, -9500, 0]);
-  assert.ok(game.vel[0] < -790, 'off in the direction of the new room');
-  game.pos = [5500, -9790, 0];
-  game.vel = [0, -900, 0];
-  game.tick();
-  game.tick();
-  assert.equal(game.falls, 1);
-  assert.equal(game.stage, 1);
-  game.pos = [3500, -9500, 0];
-  game.tick();
-  assert.equal(game.state, 'finished');
 });
 
 test('the body does not hit what the camera has clearly passed', () => {

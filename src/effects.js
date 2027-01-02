@@ -33,8 +33,10 @@ export class Effects {
   /** The next ribbon: from a on along `way`, facing the eye and fading out towards its end. */
   line(ax, ay, az, wx, wy, wz, width, colour, alpha) {
     // Relative to the player, so far from the start the lines stay steady.
-    const [ex, ey, ez] = [ax, ay - EYE, az];
-    let [sx, sy, sz] = [wy * ez - wz * ey, wz * ex - wx * ez, wx * ey - wy * ex];
+    const ey = ay - EYE;
+    let sx = wy * az - wz * ey;
+    let sy = wz * ax - wx * az;
+    let sz = wx * ey - wy * ax;
     const l = Math.sqrt(sx * sx + sy * sy + sz * sz) / width || 1;
     sx /= l;
     sy /= l;
@@ -45,7 +47,9 @@ export class Effects {
     let j = this.shown * 16;
     this.shown++;
     for (let end = 0; end < 2; end++) {
-      const [x, y, z] = [ax + wx * end, ay + wy * end, az + wz * end];
+      const x = ax + wx * end;
+      const y = ay + wy * end;
+      const z = az + wz * end;
       for (let s = -1; s < 2; s += 2) {
         p[k++] = x + sx * s;
         p[k++] = y + sy * s;

@@ -1,5 +1,5 @@
 import { TICK, FRICTION, WALKABLE, WISH_SPEED, airTick, forwardOf, dot, add } from './physics.js';
-import { inside } from './bsp.js';
+import { inside } from './tree.js';
 import { AutoStrafe } from './autostrafe.js';
 
 export const RUN_SPEED = 600;
@@ -148,11 +148,6 @@ export class Game {
       this.respawned();
       return;
     }
-    if (this.map.rooms) {
-      this.enter(Math.max(0, this.stage));
-      this.respawned();
-      return;
-    }
     const since = (this.lost ? this.lostAt : this.ticks) - this.respawnedAt;
     this.retries = since < 1200 ? this.retries + 1 : 0;
     if (this.retries % 2 === 1) for (let n = 1 + (this.retries >> 2); n > 0 && this.saves.length > 1; n--) this.saves.pop();
@@ -172,14 +167,6 @@ export class Game {
     this.riding = 0;
     this.hopping = !!save.hop;
     this.respawned();
-  }
-
-  /** To the start of a room, with the same run-up and jump as at the start of a map. */
-  enter(n) {
-    const { pos, yaw } = this.map.rooms[n];
-    const vel = forwardOf(yaw).map((c) => c * (this.map.run ?? RUN_SPEED));
-    vel[1] = JUMP_SPEED;
-    Object.assign(this, { pos: [...pos], vel, yaw, stage: n, rampNormal: null, teleported: true });
   }
 
   respawned() {
@@ -399,13 +386,6 @@ export class Game {
     }
     if (caught) this.lost = false;
     if (this.lost) return;
-    const door = map.doors?.find((t) => t.to > this.stage && inside(t, this.pos));
-    if (door) {
-      this.enter(door.to);
-      this.auto.reset();
-      this.onEvent('stage', { stage: door.to, time: this.time });
-      return;
-    }
     const section = map.sectionAt(this.pos);
     if (section > this.stage) {
       this.stage = section;

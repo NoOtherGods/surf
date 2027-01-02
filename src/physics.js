@@ -37,6 +37,9 @@ export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const hullOffset = (n) =>
   -Math.abs(n[0]) * HULL_HALF - Math.abs(n[2]) * HULL_HALF + (n[1] < 0 ? n[1] * HULL_HEIGHT : 0);
 
+// Every brush has these six, so they share them.
+const AXES = [0, 1, 2].flatMap((axis) => [1, -1].map((s) => [0, 1, 2].map((k) => (k === axis ? s : 0))));
+
 /** Convex brush from its faces (each a list of at least 3 points). */
 export function makeBrush(verts, faces, extra = {}) {
   const centre = verts.reduce((s, v) => add(s, v, 1 / verts.length), [0, 0, 0]);
@@ -51,13 +54,7 @@ export function makeBrush(verts, faces, extra = {}) {
     push(n, dot(n, a));
   }
   // Axial bevels keep the swept box from catching on phantom corners.
-  for (let axis = 0; axis < 3; axis++) {
-    for (const s of [1, -1]) {
-      const n = [0, 0, 0];
-      n[axis] = s;
-      push(n, Math.max(...verts.map((v) => dot(v, n))));
-    }
-  }
+  for (const n of AXES) push(n, Math.max(...verts.map((v) => dot(v, n))));
   return { verts, faces, planes, ...extra };
 }
 

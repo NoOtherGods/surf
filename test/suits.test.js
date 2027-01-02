@@ -20,6 +20,8 @@ import { LINES, playHalls, ride } from '../src/bot.js';
 import { Game } from '../src/game.js';
 import { slideMove } from '../src/physics.js';
 import { Recorder, replay } from '../src/record.js';
+import { MOVES } from '../src/moves/index.js';
+import { REST, clip, pack, poseAt, sample } from '../src/moves/rig.js';
 import { judge } from '../worker/index.js';
 import { CARRIED, packProgress, unpackProgress } from '../src/carry.js';
 
@@ -497,4 +499,24 @@ test('the hills of Patchwork do not throw steady riders off', () => {
   }
   assert.ok(hills >= 20, `${hills} hills`);
   assert.ok(thrown <= hills * 0.15, `thrown off ${thrown} times on ${hills} hills`);
+});
+
+test('the knives move the same out of plain rows of numbers, which is all that is kept', () => {
+  const made = clip([[0, { x: 2, flip: 1 }], [0.3, { x: -4, tip: 0.2 }, 'hit'], [0.7, { x: -5, tip: 0.5 }], [1, {}]]);
+  const small = pack(made);
+  assert.deepEqual([...small.moving].sort(), ['flip', 'tip', 'x']);
+  for (let t = -0.1; t < 1.1; t += 0.013) assert.deepEqual(poseAt(small, t), sample(made, t));
+  for (const [id, { draw, inspects }] of Object.entries(MOVES)) {
+    for (const c of [draw, ...inspects]) {
+      assert.ok(c.table instanceof Float64Array && !c.poses, id);
+      assert.deepEqual(Object.keys(poseAt(c, c.length / 2)), Object.keys(REST));
+    }
+  }
+});
+
+test('a picture that came late says how much of it the game itself took', () => {
+  const r = new Recorder();
+  r.start(new Game(buildLevel('sto-map')), {});
+  for (const [ms, work] of [[17, 2], [70, 4.4], [16, 1], [52, 48]]) r.frame(ms, work);
+  assert.deepEqual(r.pack('left').frames.late.map(([, ms, work]) => [ms, work]), [[70, 4], [52, 48]]);
 });

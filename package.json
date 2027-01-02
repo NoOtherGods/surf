@@ -16,7 +16,8 @@
   "homepage": "https://github.com/NoOtherGods/surf#readme",
   "type": "module",
   "devDependencies": {
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
   },
   "private": true
 }

@@ -5,9 +5,6 @@ import { TIERS as TIER } from './maps.js';
 import { ALL, ALL_STARS, BIG, CAMPAIGN, addRun, goalsOf, levelsIn, medal, nextLevel, nextMedal, openIn, openLevels, rebuilt, rules, starsBefore, starsOf } from './campaign.js';
 import { earnedBefore, newTrails, nextTrail, openCase, trailOf } from './unlocks.js';
 import { spin } from './case.js';
-import { buildUtopia } from './utopia.js';
-import { buildKitsune } from './kitsune.js';
-import { unpackMap } from './bsp.js';
 import { Game } from './game.js';
 import { packTrack, unpackTrack } from './ghost.js';
 import { Route, routeFor } from './route.js';
@@ -138,7 +135,7 @@ const loot = upgrade(load('loot', null) ?? { owned: earnedBefore(most), shut: Ob
 save('loot', loot);
 if (typeof prefs.wear.knife === 'string' && !prefs.wear.knife.includes('/')) prefs.wear = { ...prefs.wear, knife: `butterfly/${prefs.wear.knife}` };
 const sound = new Sound();
-const classic = new View($('view'), map); // draws the ported maps, and Sunset when nothing else will do
+const classic = new View($('view'), map); // draws the Tutorial, and Sunset when nothing else will do
 let worlds = null; // draws everything else, once it is here
 let view = classic;
 let hold = false; // while a world goes up there is nothing to draw
@@ -433,7 +430,7 @@ function finish({ time, falls, top }) {
   $('won').replaceChildren();
   $('goals').replaceChildren();
   $('earned').textContent = $('rank').textContent = '';
-  $('see-board').hidden = !canRecord || !!PORTS[map.id];
+  $('see-board').hidden = !canRecord;
   if (game.begin && canRecord) $('rank').textContent = 'Only runs played in one go are ranked on the leaderboard.';
   prefs.told = true;
   showNotice();
@@ -910,7 +907,7 @@ async function showBoard(open, level, kind) {
 }
 
 function pick(id, begin) {
-  if (!PORTS[id] || ports.has(id)) showLevels(false);
+  showLevels(false);
   chooseCourse(id, begin);
 }
 
@@ -1011,9 +1008,6 @@ function restyle() {
   chooseCourse(map.id, isPractice() ? game.begin : undefined, true);
 }
 
-// Maps by other people, only for whoever has the private code. See CREDITS.md.
-const PORTS = { utopia: buildUtopia, kitsune: buildKitsune };
-const ports = new Map(); // those fetched so far
 let wanted = 'sunset';
 
 /** begin: which part of a map with checkpoints to start at. Left out, a run that waits there goes on. */
@@ -1021,25 +1015,6 @@ async function chooseCourse(id, begin, anew = false) {
   keepRun();
   if (begin === undefined) begin = keptRun(id); // null: from the start
   wanted = id;
-  if (PORTS[id] && !ports.has(id)) {
-    $('map-status').textContent = `Loading surf_${id}…`;
-    document.body.dataset.loading = '';
-    showState();
-    try {
-      const r = await fetch(`/api/maps/${id}`, { headers: { 'x-track-code': prefs.code } });
-      if (!r.ok) throw new Error(r.status);
-      ports.set(id, PORTS[id](await unpackMap(await r.text())));
-    } catch {
-      $('map-status').textContent = `surf_${id} did not load. Try again.`;
-      if (wanted === id) showCourse();
-      return;
-    } finally {
-      delete document.body.dataset.loading;
-      showState();
-    }
-    if (wanted !== id) return; // changed their mind while it loaded
-  }
-  if (PORTS[id] && !$('levels').hidden) showLevels(false);
   if (id === map.id && view === worlds && !hold && !anew) {
     // It is still standing.
     restart(begin);
@@ -1078,7 +1053,7 @@ async function open(id, place, begin = null) {
   input.clear();
   keepRun();
   game.restart(); // ends a recording under the old course
-  const next = course(id) ?? ports.get(id);
+  const next = course(id);
   if (place) {
     hold = true;
     const looks = await import('./looks/index.js');
@@ -1110,7 +1085,6 @@ async function open(id, place, begin = null) {
   game.setMap(map, begin);
   splits = begin?.splits ?? [];
   window.surf.map = map;
-  $('map-status').textContent = '';
   delete document.body.dataset.loading;
   hold = false;
   showCourse();
@@ -1129,8 +1103,6 @@ function showSharing(message) {
   uploader.share = canRecord && prefs.share;
   uploader.code = canRecord ? prefs.code : '';
   uploader.player = prefs.player;
-  // The ports may not be shared publicly, so only the code opens them.
-  $('ports').hidden = !canRecord || !prefs.code;
   $('open-board').hidden = $('share-row').hidden = $('share-status').hidden = $('code-row').hidden = !canRecord;
   $('share').checked = prefs.share;
   $('share-status').textContent = message ?? (prefs.share
@@ -1138,7 +1110,7 @@ function showSharing(message) {
     : prefs.code ? 'Off, but the private code still sends your runs.' : 'Off. Nothing is sent.');
   $('code-form').hidden = !!prefs.code;
   $('code-off').hidden = !prefs.code;
-  $('code-status').textContent = prefs.code ? 'On. Every skin is open in the Locker, surf_utopia and surf_kitsune are in Levels, and every run is sent.' : '';
+  $('code-status').textContent = prefs.code ? 'On. Every skin is open in the Locker, and every run is sent.' : '';
   showNotice();
 }
 
@@ -1181,8 +1153,6 @@ $('share').addEventListener('change', (e) => {
 $('code-off').addEventListener('click', () => {
   prefs.code = '';
   uploader.clear();
-  if (PORTS[map.id] || PORTS[wanted]) chooseCourse('sunset');
-  ports.clear();
   save('prefs', prefs);
   wear(); // back to what is in the locker
   showSharing();
@@ -1330,7 +1300,7 @@ for (const mode of ['one', 'pro']) {
     splits = begin?.splits ?? [];
   });
 }
-for (const id of ['tutorial', 'sunset', ...Object.keys(PORTS)]) $('map-' + id).addEventListener('click', () => pick(id));
+for (const id of ['tutorial', 'sunset']) $('map-' + id).addEventListener('click', () => pick(id));
 $('sens').addEventListener('input', (e) => {
   prefs.sens = Number(e.target.value);
   applyPrefs();
@@ -1437,8 +1407,15 @@ function put(id, value) {
   $(id).textContent = value;
 }
 
+let work = 0; // ms the last picture took the game itself
+function loop(now) {
+  requestAnimationFrame(loop);
+  const began = performance.now();
+  frame(now);
+  work = performance.now() - began;
+}
+
 function frame(now) {
-  requestAnimationFrame(frame);
   const real = Math.max(0, now - last);
   const dt = pace.step(now) / 1000;
   last = now;
@@ -1453,7 +1430,7 @@ function frame(now) {
       // is as smooth at 60 fps as at 120.
       // Rounded to what the recording stores, so replays match exactly.
       const dyaw = Math.fround(input.takeTurn() / ticks);
-      if (game.state === 'running') recorder.frame(real);
+      if (game.state === 'running') recorder.frame(real, work);
       for (let i = 0; i < ticks; i++) {
         previous = game.pos;
         game.teleported = false;
@@ -1506,9 +1483,9 @@ showState();
 uploader.flush();
 window.surf = { game, map, input, sound, chooseCourse, get view() { return view; } }; // for tests and the console
 save('prefs', prefs); // keeps a new player the same player
-requestAnimationFrame(frame);
+requestAnimationFrame(loop);
 
-if (scene(prefs.course) || (prefs.code && canRecord && PORTS[prefs.course])) chooseCourse(prefs.course);
+if (scene(prefs.course)) chooseCourse(prefs.course);
 
 const linked = location.hash.match(/^#track-([a-z0-9]+)$/);
 if (linked && canRecord) {

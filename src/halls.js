@@ -2,7 +2,7 @@
 // ride on either side, banked curves, split paths, boosts and drops, under
 // open sky. src/levels.js has the lists and src/looks draws them.
 import { TICK, add, dot, forwardOf, rightOf, makeBrush, hullOffset, normalize, cross } from './physics.js';
-import { BrushTree } from './bsp.js';
+import { BrushTree } from './tree.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -94,6 +94,13 @@ function loft(a, b, extra) {
   return makeBrush(verts, faces, extra);
 }
 
+/** One to ride on: only what the player can touch, as a map has thousands. */
+function solid(a, b, kind) {
+  const all = [...a, ...b];
+  const [lo, hi] = [Math.min, Math.max].map((most) => [0, 1, 2].map((k) => most(...all.map((v) => v[k]))));
+  return { kind, planes: loft(a, b).planes, lo, hi };
+}
+
 export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   const path = layPath(pieces);
   const pushes = [];
@@ -103,11 +110,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
   const at = (s, right, up) => add(add(s.p, rightOf(s.yaw), right), [0, 1, 0], up);
   let mover = null; // the moving ramp being built, if any
   const collide = (a, b) => {
-    const brush = loft(a, b, { kind: 'world' });
-    for (let k = 0; k < 3; k++) {
-      (brush.lo ??= [])[k] = Math.min(...brush.verts.map((v) => v[k]));
-      (brush.hi ??= [])[k] = Math.max(...brush.verts.map((v) => v[k]));
-    }
+    const brush = solid(a, b, 'world');
     if (mover) mover.solids.push(brush);
     else brushes.push(brush);
     return brush;
@@ -212,11 +215,7 @@ export function buildHalls({ id, pieces, theme, respawnSpeed = 1300 }) {
       for (let k = 1; k <= bars; k++) {
         const [a, b] = [cut(k - 1), cut(k)];
         const box = (c) => [c(-w, 0), c(w, 0), c(w, BLOCK), c(-w, BLOCK)];
-        const brush = loft(box(a), box(b), { kind: 'hop' });
-        for (let c = 0; c < 3; c++) {
-          (brush.lo ??= [])[c] = Math.min(...brush.verts.map((v) => v[c]));
-          (brush.hi ??= [])[c] = Math.max(...brush.verts.map((v) => v[c]));
-        }
+        const brush = solid(box(a), box(b), 'hop');
         (own?.solids ?? brushes).push(brush);
         shapes.push({ piece: index, hop: true, first: k === 1, last: k === bars, a: box(a), b: box(b), mover: own });
       }

@@ -23,7 +23,10 @@ There is no build step.
 three.js 0.187.0 is copied into `vendor/`, so nothing but the web font comes from another site.
 
 Live at https://thumb-surf.pages.dev. To redeploy, set `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN`, then run `node scripts/deploy.mjs`.
+`CLOUDFLARE_API_TOKEN`, then run `npm install` once and `node scripts/deploy.mjs`. It packs
+the scripts first (`scripts/bundle.mjs`, with esbuild): the live site has fewer, smaller files
+that browsers keep. The same game runs from `src/` unpacked. To try the packed one, run
+`node scripts/bundle.mjs dist` and serve `dist/` with `src/` next to what is in it.
 
 ## Runs and leaderboards
 
@@ -43,23 +46,6 @@ replay it. To read runs and check records, with the same two variables set:
 
 The newest 3,000 runs are kept, plus every record and all runs sent with the
 private code.
-
-## surf_utopia
-
-surf_utopia is **by Panzerhandschuh** and licensed CC BY-NC-ND 4.0
-([original](https://gamebanana.com/mods/72161), [full credits](CREDITS.md)). It may
-not be shared in modified form without permission, so the map is not in this
-repository and the live site only gives it to devices with the private code.
-To convert your own copy of a Source map (BSP version 19 to 21):
-
-    python3 -I scripts/import_bsp.py surf_utopia_v3.bsp utopia.bin --above -8400
-    node scripts/upload_map.mjs utopia utopia.bin
-
-surf_kitsune is **by Arblarg**, under the same license ([original](https://gamebanana.com/mods/122382))
-and kept the same way:
-
-    python3 -I scripts/import_bsp.py surf_kitsune.bsp kitsune.bin
-    node scripts/upload_map.mjs kitsune kitsune.bin
 
 ## The worlds
 
@@ -196,7 +182,7 @@ The guide line shows in the tutorial. Elsewhere it is off until turned on in set
 - `src/boards.js`: which leaderboards there are
 - `worker/`: serves the site, stores runs and ranks them
 - `src/map.js`: Sunset and the tutorial, one entry per ramp
-- `src/bsp.js`, `src/utopia.js`, `src/kitsune.js`: loading a converted map, and how surf_utopia and surf_kitsune are played
+- `src/tree.js`: finds the solids near a moving player
 - `src/game.js`: run state, checkpoints, timing
 - `src/input.js`, `src/scene.js`, `src/sound.js`, `src/main.js`: the browser side
 - `src/bot.js`: players that can only turn: a steady one to prove a course can be beaten, and one as clumsy as a person

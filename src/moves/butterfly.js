@@ -1,6 +1,6 @@
 // How the butterfly knife moves.
 import * as THREE from 'three';
-import { ANGLES, REST, clip } from './rig.js';
+import { ANGLES, REST, clip, pack } from './rig.js';
 
 const STEP = 1 / 60;
 const STAND = 4.6; // height in the hand where blade and handle meet, as in hands.js
@@ -41,7 +41,7 @@ function moves(length, { onThumb = [], onIndex = [], ...tracks }) {
     return [name, clip(full.map(([t, value, hit]) => [t, { x: value }, hit]))];
   });
   const n = Math.round(length / STEP);
-  return clip(Array.from({ length: n + 1 }, (_, i) => {
+  return pack(clip(Array.from({ length: n + 1 }, (_, i) => {
     const t = (i / n) * length;
     const pose = { ...REST };
     for (const [name, track] of all) pose[name] = read(track, t);
@@ -56,7 +56,7 @@ function moves(length, { onThumb = [], onIndex = [], ...tracks }) {
       ['kx', 'ky', 'kz'].forEach((k, j) => (pose[k] += (axle.at[j] - AT.getComponent(j) - (j === 1 ? STAND : 0)) * w));
     }
     return [t, pose];
-  }));
+  })));
 }
 
 // The draw: up from below still closed, flicked open, the loose handle swung

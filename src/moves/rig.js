@@ -89,6 +89,36 @@ export function sample({ times, poses, slopes }, t) {
   return out;
 }
 
+/**
+ * The same animation as one plain row of numbers. There are hundreds of thousands of them in all,
+ * and as objects they would make every tidying of the memory, which stops the game, twice as long.
+ */
+export function pack({ times, poses, slopes, length }) {
+  const moving = KEYS.filter((k) => poses.some((p) => p[k] !== REST[k]) || slopes[k].some(([a, b]) => a || b));
+  const wide = moving.length * 3;
+  const table = new Float64Array(times.length * wide); // of every value: what it is, and its speed in and out
+  times.forEach((_, i) => moving.forEach((k, j) => table.set([poses[i][k], ...slopes[k][i]], i * wide + j * 3)));
+  return { times: Float64Array.from(times), moving, table, length };
+}
+
+const now = { ...REST };
+/** The pose of a packed animation at a time. The next call writes over it. */
+export function poseAt({ times, moving, table }, t) {
+  let i = 0;
+  while (i < times.length - 2 && t > times[i + 1]) i++;
+  const h = times[i + 1] - times[i];
+  const u = Math.min(1, Math.max(0, (t - times[i]) / h));
+  const u2 = u * u;
+  const u3 = u * u * u;
+  const wide = moving.length * 3;
+  for (const k in REST) now[k] = REST[k];
+  for (let j = 0, a = i * wide; j < moving.length; j++, a += 3) {
+    const b = a + wide;
+    now[moving[j]] = (2 * u3 - 3 * u2 + 1) * table[a] + (u3 - 2 * u2 + u) * h * table[a + 2] + (3 * u2 - 2 * u3) * table[b] + (u3 - u2) * h * table[b + 1];
+  }
+  return now;
+}
+
 // A raised hand, turned palm to the left, for showing a knife off.
 export const UP = { hold: 0, x: -4, y: 6, z: 3 };
 export const LOW = { ...UP, y: -1 };

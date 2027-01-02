@@ -1,7 +1,7 @@
 // Serves the game, stores everyone's runs, and keeps the leaderboards.
 // A player is a random id their device made up. It works as their password, so
 // it is never sent back out. Whole runs can only be read from the Cloudflare
-// account. surf_utopia and surf_kitsune, and runs on them, need the private code.
+// account.
 import files from './files.js';
 import build from './build.js';
 import boards from './boards.js';
@@ -179,13 +179,6 @@ async function api(request, env, path) {
   if (path === '/api/player' && (method === 'PUT' || method === 'DELETE')) return profile(request, env);
   if (!allowed(request, env)) return reply(401);
   if (path === '/api/track' && method === 'GET') return reply(204);
-  const port = path.match(/^\/api\/maps\/(utopia|kitsune)$/)?.[1];
-  if (port && method === 'GET') {
-    // Licensed to share only with permission, so this stays behind the code.
-    const { results } = await env.DB.prepare('SELECT part FROM maps WHERE name = ?1 ORDER BY n').bind(port).all();
-    if (!results.length) return reply(404);
-    return new Response(results.map((r) => r.part).join(''), { headers: { 'content-type': 'text/plain', 'cache-control': 'private, no-store' } });
-  }
   return reply(404);
 }
 
@@ -200,6 +193,14 @@ async function asset(env, path, type) {
   });
 }
 
+// A page left open over an update asks for scripts that are gone. It starts again with the new
+// ones, unless it has just done so.
+const RENEW = `const t = +(sessionStorage.renewed ?? 0);
+if (Date.now() - t < 60000) throw new Error('This part of the game is missing');
+sessionStorage.renewed = Date.now();
+location.reload();
+await new Promise(() => {});`;
+
 export default {
   async fetch(request, env) {
     let path = new URL(request.url).pathname;
@@ -209,10 +210,14 @@ export default {
       const kind = KINDS[path.split('.').pop()];
       if (kind) return asset(env, path, kind);
     }
-    if (!Object.hasOwn(files, path)) return reply(404, 'Not found');
+    if (!Object.hasOwn(files, path)) {
+      if (!/^\/(app|src)\/[\w/-]+\.js$/.test(path)) return reply(404, 'Not found');
+      return new Response(RENEW, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     const [type, text, encoding] = files[path];
     const body = encoding === 'base64' ? Uint8Array.from(atob(text), (c) => c.charCodeAt(0)) : text;
-    const cache = path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
+    // The name of a packed script changes with what is in it, so it is good for ever.
+    const cache = path.startsWith('/app/') ? 'public, max-age=31536000, immutable' : 'no-cache';
     return new Response(body, {
       headers: { 'content-type': type, 'cache-control': cache, 'x-content-type-options': 'nosniff' },
     });

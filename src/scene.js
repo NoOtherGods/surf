@@ -122,7 +122,6 @@ export class View {
     this.scene.add(sun);
 
     this.addSky();
-    this.movers = [];
     this.world = new THREE.Group();
     this.scene.add(this.world);
     this.addCourse();
@@ -235,10 +234,6 @@ export class View {
   }
 
   addCourse() {
-    if (this.map.meshes) {
-      this.addMeshes();
-      return;
-    }
     const shade = new THREE.MeshLambertMaterial({ color: '#6b2850' });
     for (const brush of this.map.brushes) {
       if (brush.kind === 'ramp') {
@@ -279,75 +274,15 @@ export class View {
     this.world.add(gate);
   }
 
-  /** A converted map: baked light and flat colour, with panel lines for speed. */
-  addMeshes() {
-    const material = (extra = {}) =>
-      new THREE.ShaderMaterial({
-        uniforms: { haze: { value: this.map.sky ? rgb(this.map.sky.low) : new THREE.Color(HAZE) }, lift: { value: new THREE.Vector3(...(this.map.ramp ?? [0.36, 0.24, 0.13])) } },
-        vertexShader: `attribute vec3 tint;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
-          void main(){c=tint;p=position;n=normal;vec4 v=modelViewMatrix*vec4(position,1.);far=-v.z;gl_Position=projectionMatrix*v;}`,
-        fragmentShader: `uniform vec3 haze;uniform vec3 lift;varying vec3 c;varying vec3 p;varying vec3 n;varying float far;
-          float lines(vec2 q,float size){vec2 w=fwidth(q)*1.2+1.5;vec2 g=abs(fract(q/size-.5)-.5)*size;
-            vec2 l=(1.-smoothstep(w*.5,w*1.5,g))*clamp(size*.12/w,0.,1.);return max(l.x,l.y);}
-          void main(){vec3 a=abs(n);
-            vec2 q=a.y>a.x&&a.y>a.z?p.xz:a.x>a.z?vec2(p.z,p.y):vec2(p.x,p.y);
-            // Lift the slopes that can be surfed out of the walls around them.
-            float slope=step(.25,n.y)*step(n.y,.7);
-            vec3 k=mix(c,c*.7+lift,slope)*(1.-.45*lines(q,256.));
-            k=mix(k,haze,smoothstep(3000.,20000.,far)*.8);
-            gl_FragColor=vec4(k,OPACITY);}`.replace('OPACITY', extra.transparent ? '.28' : '1.'),
-        ...extra,
-      });
-    const solid = material();
-    const clear = material({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    // Black tiles with an edge that shines, and light spilling from it.
-    const neon = new THREE.ShaderMaterial({
-      vertexShader: `attribute vec3 tint;attribute vec2 tile;varying vec3 c,n,e;varying vec2 q;varying float far;
-        void main(){c=tint;q=tile;n=normal;e=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;vec4 v=modelViewMatrix*vec4(position,1.);far=-v.z;gl_Position=projectionMatrix*v;}`,
-      fragmentShader: `varying vec3 c,n,e;varying vec2 q;varying float far;
-        void main(){vec2 g=.5-abs(fract(q)-.5),w=fwidth(q);
-          vec2 l=(1.-smoothstep(vec2(.0176),vec2(.0176)+max(w*1.3,vec2(.0005)),g));
-          // Too far off to tell the tiles apart, only their share of light is left.
-          l=mix(l,vec2(.06),smoothstep(.25,.9,w));
-          float line=1.-(1.-l.x)*(1.-l.y);float near=min(g.x,g.y);
-          float spill=exp(-near*26.)*.30+.035;float edge=pow(1.-abs(dot(normalize(e),normalize(n))),3.);
-          vec3 k=c*(line+spill*(1.-line)+edge*.10)+vec3(line*.10);
-          if(c.r+c.g+c.b<.01)k=.55+.45*cos(6.2832*(q.y+vec3(0.,.33,.67))); // black stands for a rainbow
-          gl_FragColor=vec4(k*(1.-.6*smoothstep(5000.,22000.,far)),1.);}`,
-    });
-    const place = (list, group) => {
-      for (const m of list) {
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
-        geo.setAttribute('tint', new THREE.BufferAttribute(m.colour, 3, true));
-        geo.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3, true));
-        if (m.tile) geo.setAttribute('tile', new THREE.BufferAttribute(m.tile, 2));
-        geo.setIndex(new THREE.BufferAttribute(m.index, 1));
-        geo.computeBoundingSphere();
-        const mesh = new THREE.Mesh(geo, m.tile ? neon : m.kind ? clear : solid);
-        mesh.renderOrder = m.kind && !m.tile ? 4 : 0;
-        group.add(mesh);
-      }
-    };
-    place(this.map.meshes, this.world);
-    this.movers = (this.map.movers ?? []).map((mover) => {
-      const group = new THREE.Group();
-      place(mover.meshes, group);
-      this.world.add(group);
-      return { mover, group };
-    });
-  }
-
   /** Sky, sea and haze for the course. */
   setLook() {
-    const { sky, sea, meshes } = this.map;
+    const { sky, sea } = this.map;
     const look = { ...SKY, ...sky };
     const u = this.sky.material.uniforms;
     for (const k of ['low', 'mid', 'high', 'glow', 'sun']) u[k].value.copy(rgb(look[k]));
     u.at.value.set(...look.at).normalize();
     this.scene.fog.color.set(look.low);
-    this.rocks.visible = !meshes;
-    this.sea.visible = !meshes || sea != null;
+    this.rocks.visible = this.sea.visible = true;
     this.sea.position.set(0, sea ?? SEA_Y, -12000);
   }
 
@@ -355,7 +290,6 @@ export class View {
   leave() {
     this.world.traverse((o) => o.geometry?.dispose());
     this.world.clear();
-    this.movers = [];
   }
 
   setMap(map) {
@@ -390,7 +324,6 @@ export class View {
     const flying = game.state === 'running' && !game.rampNormal;
     const ticks = game.state === 'ready' ? 0 : game.ticks - 1 + (game.part ?? 1); // as far as pos is between two ticks
     const land = flying ? landingFor(this.map, pos, game.vel, ticks) : null;
-    for (const { mover, group } of this.movers) group.position.set(...mover.shift(ticks));
     this.effects.update(game, pos, dt);
 
     const pitch = this.autoPitch.update({ state: game.state, pos, vel: game.vel, land, flying, hopping: game.hopping }, dt);

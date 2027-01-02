@@ -5,7 +5,7 @@
 // to where it turns freely (1), and past the fingertip from about 3.5 on. spin
 // is counted from the fist: at -0.5 the handle points out of the palm, at -1 to
 // the thumb's side and at -1.5 over the back of the hand.
-import { REST, clip, sample } from './rig.js';
+import { REST, clip, pack, sample } from './rig.js';
 
 /**
  * An animation in layers. The arm, the fingers, the knife and the free hand each
@@ -45,7 +45,7 @@ function layers(length, { arm, fingers, knife, left }) {
     pose.tip -= 0.07 * pull * Math.sin(lead);
     pose.turn += 0.07 * pull * Math.cos(lead);
   });
-  return clip(keys);
+  return pack(clip(keys));
 }
 
 const FIST = { point: 0, f0: 0, f1: 0, f2: 0, f3: 0, f4: 0 };

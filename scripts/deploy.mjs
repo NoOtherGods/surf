@@ -1,28 +1,21 @@
 // Deploys the game to Cloudflare Pages. The files travel inside a small worker,
 // which avoids the separate asset upload and its short-lived token.
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/deploy.mjs
-// Add TRACK_CODE=... to set or change the private code, which opens surf_utopia.
+// Needs `npm install` once, for the packer.
+// Add TRACK_CODE=... to set or change the private code.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { boards } from '../src/boards.js';
 import { COLUMNS, INDEXES, TABLES } from '../worker/schema.js';
+import { bundle } from './bundle.mjs';
 
 const PROJECT = 'thumb-surf';
 const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
 const cloud = `https://api.cloudflare.com/client/v4/accounts/${account}`;
 const base = `${cloud}/pages/projects`;
 const root = new URL('../', import.meta.url);
-const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', webmanifest: 'application/manifest+json' };
-
-const files = {};
-const list = (d) => readdirSync(new URL(d, root), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => d + f);
-for (const f of ['index.html', 'style.css', 'manifest.webmanifest', ...list('src/'), ...list('vendor/')]) {
-  files['/' + f] = [`${types[f.split('.').pop()]}; charset=utf-8`, readFileSync(new URL(f, root), 'utf8')];
-}
-for (const f of readdirSync(new URL('icons/', root)).filter((f) => f.endsWith('.png'))) {
-  files['/icons/' + f] = ['image/png', readFileSync(new URL('icons/' + f, root), 'base64'), 'base64'];
-}
+const files = await bundle();
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const build = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain') ? '-dirty' : '');
 const modules = {

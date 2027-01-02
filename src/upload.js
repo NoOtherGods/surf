@@ -67,7 +67,7 @@ export class Uploader {
 
   /** The runs that may be sent as things stand. */
   waiting() {
-    return read().filter((r) => this.code || (this.share && r.shared && !['utopia', 'kitsune'].includes(r.info?.map)));
+    return read().filter((r) => this.code || (this.share && r.shared));
   }
 
   async flush() {

@@ -371,6 +371,7 @@ export function world(own, things = BRICKS) {
       const p = way.landmark(s, 17000, 0, 0, 6500, -9000, 12000);
       list.push(...put(way, things[end[0]](dice(5)), p.add(v(0, -3800, 0)), s.yaw, end[1], hue(way.length), way.length, 0));
       group.add(blocks(list, { face: deep(0.28), edge: 14, base: 0.55, wave: 0.6, grid: 0.2, sunny: 0.3, tools, more: lights }));
+      list.length = 0; // it is all on the graphics card now, and what moves the sky would keep it
     },
   };
 }

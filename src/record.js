@@ -3,6 +3,7 @@
 import { Game } from './game.js';
 
 export const STATE_EVERY = 10; // ticks
+const SLOW = 45; // ms; a picture that took longer is noted by itself
 const AUTO = 3; // stored key when auto-strafe was deciding
 
 const toBase64 = (typed) => {
@@ -19,7 +20,7 @@ export class Recorder {
   start(game, info) {
     this.run = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`,
-      info, yaw: game.yaw, turns: [], flags: [], states: [], thumb: [], events: [], frames: [],
+      info, yaw: game.yaw, turns: [], flags: [], states: [], thumb: [], events: [], frames: [], work: {},
     };
   }
 
@@ -45,8 +46,11 @@ export class Recorder {
     if (this.run?.thumb.length < 60000) this.run.thumb.push(kind, Math.round(ms), Math.round(x * 10) / 10);
   }
 
-  frame(ms) {
-    this.run?.frames.push(ms);
+  /** ms: since the picture before. work: how much of it the game itself was busy, to tell its own pauses from the browser's. */
+  frame(ms, work = 0) {
+    if (!this.run) return;
+    if (ms > SLOW) this.run.work[this.run.frames.length] = Math.round(work);
+    this.run.frames.push(ms);
   }
 
   /** The run so far, ready to send. */
@@ -62,7 +66,7 @@ export class Recorder {
     r.frames.forEach((ms, i) => {
       t += ms;
       part.push(ms);
-      if (ms > 45) late.push([Math.round(t / 100) / 10, Math.round(ms)]);
+      if (ms > SLOW) late.push([Math.round(t / 100) / 10, Math.round(ms), r.work[i]]);
       if (t < (each.length + 1) * 5000 && i < r.frames.length - 1) return;
       each.push(Math.round(part.sort((a, b) => a - b)[part.length >> 1]));
       part = [];

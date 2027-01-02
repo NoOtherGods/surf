@@ -1,6 +1,6 @@
 // How the fin and the prism move. In every score each part of the hand has its
 // own keys, so the arm leads, the wrist follows and the fingers come last.
-import { ANGLES, REST, clip } from './rig.js';
+import { ANGLES, REST, clip, pack } from './rig.js';
 
 /**
  * Makes an animation from a list of keys for each pose value: [seconds, value],
@@ -44,7 +44,7 @@ function score(length, parts) {
       return last < 0 ? [speed, speed] : slopes[last];
     });
   }
-  return all;
+  return pack(all);
 }
 
 // The fin breaches like something coming up for air, turns over, and the hand

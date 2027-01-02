@@ -11,7 +11,7 @@
 // On top of the values in rig.js, the knife can be held by a point along it:
 //   at         that point, in centimetres above the guard (below is negative)
 //   gx gy gz   moves it. The knife turns about it, whatever the angles.
-import { REST, clip } from './rig.js';
+import { REST, clip, pack } from './rig.js';
 
 const START = { ...REST, at: 0, gx: 0, gy: 0, gz: 0 };
 const FRAME = 1 / 60;
@@ -69,7 +69,7 @@ function layered(length, ...parts) {
     tracks[k] = track(own);
   }
   const count = Math.round(length / FRAME);
-  return clip(Array.from({ length: count + 1 }, (_, i) => {
+  return pack(clip(Array.from({ length: count + 1 }, (_, i) => {
     const t = (length * i) / count;
     const pose = {};
     for (const k in START) pose[k] = tracks[k](t);
@@ -81,7 +81,7 @@ function layered(length, ...parts) {
     rest.ky += gy + at * (1 - y * Math.cos(p) + z * Math.sin(p));
     rest.kz += gz - at * (y * Math.sin(p) + z * Math.cos(p));
     return [t, rest];
-  }));
+  })));
 }
 
 // The M9: heavy. It swings up wide and slams into the palm.

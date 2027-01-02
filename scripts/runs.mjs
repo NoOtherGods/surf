@@ -16,7 +16,6 @@ const open = (body) => JSON.parse(body.startsWith('gz:') ? gunzipSync(Buffer.fro
 // game's source from the commit that was live at the time.
 const root = new URL('../', import.meta.url);
 const versions = new Map();
-const ports = {};
 async function version(build, course = 'sunset') {
   const key = `${build} ${course}`;
   if (versions.has(key)) return versions.get(key);
@@ -34,13 +33,7 @@ async function version(build, course = 'sunset') {
   }
   const record = await import(new URL('src/record.js', base));
   let map;
-  if (['utopia', 'kitsune'].includes(course)) {
-    // The map's data is only in the database. See CREDITS.md.
-    const { unpackMap } = await import(new URL('src/bsp.js', base));
-    const [build] = Object.values(await import(new URL(`src/${course}.js`, base)));
-    ports[course] ??= (await query('SELECT part FROM maps WHERE name = ? ORDER BY n', [course])).map((r) => r.part).join('');
-    map = build(await unpackMap(ports[course]));
-  } else if (existsSync(new URL('src/levels.js', base)) && !['sunset', 'tutorial'].includes(course)) {
+  if (existsSync(new URL('src/levels.js', base)) && !['sunset', 'tutorial'].includes(course)) {
     // The worlds' maps join the levels in a file of their own.
     if (existsSync(new URL('src/suits.js', base))) await import(new URL('src/suits.js', base));
     map = (await import(new URL('src/levels.js', base))).buildLevel(course);
@@ -139,7 +132,7 @@ async function detail(row, run) {
   console.log(`${row.id}  ${row.created}  build ${row.build}`);
   console.log(`${run.info.map ?? 'sunset'}, ${run.outcome} after ${run.ticks / 100} s, ${info.mode}, turn speed ${info.sens}, flick ${info.flick}, screen ${info.screen.join(' x ')}`);
   console.log(`frames: median ${run.frames.median} ms, p95 ${run.frames.p95} ms, worst ${run.frames.worst} ms`);
-  if (run.frames.each) console.log(`  every 5 s: ${run.frames.each.join(' ')}\n  longest: ${run.frames.late.map(([t, ms]) => `${ms} ms at ${t} s`).join(', ') || 'none'}`);
+  if (run.frames.each) console.log(`  every 5 s: ${run.frames.each.join(' ')}\n  longest: ${run.frames.late.map(([t, ms, work]) => `${ms} ms at ${t} s${work == null ? '' : ` (${work} of them ours)`}`).join(', ') || 'none'}`);
   console.log(`top speed ${num(a.top)}, manual resets ${a.resets}, replay drift ${num(a.drift, 3)} units\n`);
   console.log('ramp  reached  speed in  landed at  avg height off line  speed out  release up  left at  falls');
   a.ramps.forEach((r, i) => {
