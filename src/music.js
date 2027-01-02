@@ -1,6 +1,8 @@
-// Plays the long tracks without a break. Each comes in parts of a few bars, which
-// are fetched one ahead and laid end to end; whatever the game does, the music
-// carries on from where it was. scripts/music.py makes the parts.
+// Plays the long tracks without a break. Each comes in parts of some 20 seconds, which
+// are fetched one ahead. Unpacked, a part would be 9 MB, and every one of those may make the
+// browser stop to tidy its memory. So only a slice of two bars is unpacked at a time, and the
+// slices are laid end to end; whatever the game does, the music carries on from where it was.
+// scripts/music.py makes the parts.
 import { DELAY, LAST, RATE, SPARE, TRACKS } from './tracks.js';
 
 const PLACE = 'thumbsurf.v1.music'; // where the music had got to: { at: track, [track]: part }
@@ -13,20 +15,44 @@ export const urlOf = (id, part) => `src/music/${id}-${String(part).padStart(2, '
 /** How open the music is. heat: 0 riding slowly to 1 flat out. */
 export const openness = (heat) => ({ gain: 0.88 + 0.12 * clamp(heat * 1.4), cut: 5200 * 3.6 ** clamp(heat * 1.4) });
 
+const FRAME = 1152; // samples in a frame of MP3
+const BYTES = 384; // and how long one is in the file
+const EARLY = 4; // frames before a slice: what MP3 needs to get going
+
+/** How many slices a part has. */
+export const slicesOf = ({ bpm, seconds }) => Math.round((seconds * bpm) / 60 / 8);
+
+/** The frames of a part that hold its slice n: from, to, and where in them the slice begins, in samples. */
+export function sliceOf(track, part, n) {
+  const last = part === track.parts - 1;
+  const count = slicesOf(track);
+  const long = (track.seconds * RATE) / count;
+  const at = (SPARE * RATE) + n * long;
+  const all = (last ? track.wholeLast : track.whole) / FRAME;
+  const from = Math.max(0, Math.floor(at / FRAME) - EARLY);
+  const to = Math.min(all, Math.ceil((at + long + (last && n === count - 1 ? LAST : SPARE) * RATE + DELAY) / FRAME) + 1);
+  return { from, to, begins: at + DELAY - from * FRAME };
+}
+
 /**
- * Where the sound begins in a decoded file, in seconds. MP3 puts a little silence first, and most
- * browsers cut it off again. Where one leaves it in, the file is as long as all its frames, `whole`.
+ * How many samples a browser left out at the start: some cut the silence off that MP3 puts
+ * first, some drop the first frame, and some add one.
  */
-export const leadIn = (duration, whole) => {
-  const over = Math.round(duration * RATE) - whole;
-  return Math.abs(over) < 64 ? DELAY / RATE : Math.abs(over - 1152) < 64 ? (DELAY + 1152) / RATE : 0;
-};
+export function cutOff(duration, frames) {
+  const less = Math.round(frames * FRAME - duration * RATE);
+  const whole = Math.round(less / FRAME) * FRAME;
+  const odd = [0, 529, DELAY, DELAY - FRAME, 529 - FRAME].reduce((a, b) => (Math.abs(less - whole - b) < Math.abs(less - whole - a) ? b : a));
+  return Math.abs(less - whole - odd) < 40 ? whole + odd : less;
+}
 
 export class Music {
   style = 'off'; // a track, or 'mix' for all of them in turn
-  now = null; // the part playing: { id, index, start, seconds, from, buffer, fade, source, again }
+  now = null; // the slice playing: { id, part, n, start, seconds, from, buffer, fade, source, again }
   next = null; // the one to follow, already waiting its turn
   asked = null; // the one being fetched
+  files = new Map(); // address to the bytes of a part: the one playing and the next
+  here = new Set(); // those of them that have come
+  later = 0; // no new attempt to fetch ahead before this time
   tries = 0;
   wait = 0; // no new attempt before this time
 
@@ -92,20 +118,46 @@ export class Music {
     if (!now || ctx.state !== 'running') return null;
     const { bpm, seconds } = trackOf(now.id);
     const t = ctx.currentTime - (ctx.outputLatency || 0) - now.start; // over headphones it is heard later
-    return t < 0 ? null : ((now.index * seconds + t) * bpm) / 60;
+    return t < 0 ? null : ((now.part * seconds + now.n * now.seconds + t) * bpm) / 60;
   }
 
-  /** The part to play next. */
+  /** The slice to play next. */
   following() {
     const { now, places } = this;
     if (now && this.fits(now.id)) {
-      const last = now.index + 1 >= trackOf(now.id).parts;
-      const id = last && this.style === 'mix' ? TRACKS[(TRACKS.findIndex((t) => t.id === now.id) + 1) % TRACKS.length].id : now.id;
-      return { id, index: last ? 0 : now.index + 1 };
+      if (now.n + 1 < slicesOf(trackOf(now.id))) return { id: now.id, part: now.part, n: now.n + 1 };
+      // Without a signal the part that is here goes round.
+      const after = this.partAfter(now);
+      return { ...(this.here.has(urlOf(after.id, after.part)) ? after : { id: now.id, part: now.part }), n: 0 };
     }
     // Pick up where it was left.
     const id = this.style !== 'mix' ? this.style : (trackOf(places.at) ?? TRACKS[0]).id;
-    return { id, index: Number.isInteger(places[id]) && places[id] < trackOf(id).parts ? places[id] : 0 };
+    return { id, part: Number.isInteger(places[id]) && places[id] < trackOf(id).parts ? places[id] : 0, n: 0 };
+  }
+
+  partAfter({ id, part }) {
+    if (part + 1 < trackOf(id).parts) return { id, part: part + 1 };
+    return { id: this.style === 'mix' ? TRACKS[(TRACKS.findIndex((t) => t.id === id) + 1) % TRACKS.length].id : id, part: 0 };
+  }
+
+  /** The bytes of a part. Those no longer needed are dropped. */
+  file({ id, part }) {
+    const url = urlOf(id, part);
+    if (!this.files.has(url)) {
+      const asked = fetch(url).then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.arrayBuffer();
+      }).then((bytes) => {
+        if (this.files.get(url) === asked) this.here.add(url);
+        return bytes;
+      });
+      asked.catch(() => this.files.get(url) === asked && this.files.delete(url));
+      this.files.set(url, asked);
+      const { now } = this;
+      const wanted = new Set([url, now && urlOf(now.id, now.part), now && urlOf(...Object.values(this.partAfter(now)))]);
+      for (const k of this.files.keys()) if (!wanted.has(k)) this.files.delete(k), this.here.delete(k);
+    }
+    return this.files.get(url);
   }
 
   /** Keeps a part ready ahead of the one playing. Safe to call at any time. */
@@ -118,9 +170,12 @@ export class Music {
       this.note();
     }
     const { now } = this;
-    if (this.next || this.asked || t < this.wait) return;
+    if (t < this.wait) return;
+    // The next part is fetched long before its first slice is due.
+    if (now && this.fits(now.id) && t > now.start + 1 && t > this.later) this.file(this.partAfter(now)).catch(() => (this.later = this.ctx.currentTime + 4));
+    if (this.next || this.asked) return;
     // The one before is let go first, so there are never more than two in memory.
-    if (now && this.fits(now.id) && t < now.start + LAST) return;
+    if (now && this.fits(now.id) && t < now.start + 0.5) return;
     const asked = (this.asked = this.following());
     this.load(asked).then(
       (buffer) => {
@@ -138,26 +193,28 @@ export class Music {
     );
   }
 
-  async load({ id, index }) {
-    const r = await fetch(urlOf(id, index));
-    if (!r.ok) throw new Error(`${r.status}`);
-    const bytes = await r.arrayBuffer();
+  async load({ id, part, n }) {
+    const { from, to } = sliceOf(trackOf(id), part, n);
+    // The first frame of a file only tells about the others.
+    const bytes = (await this.file({ id, part })).slice((from + 1) * BYTES, (to + 1) * BYTES);
     // The old way of asking works in every browser.
     return new Promise((done, fail) => this.ctx.decodeAudioData(bytes, done, fail));
   }
 
   /** Remembers the place. */
   note() {
-    this.places = { ...this.places, at: this.now.id, [this.now.id]: this.now.index };
+    this.places = { ...this.places, at: this.now.id, [this.now.id]: this.now.part };
+    if (this.now.n) return; // once a part is enough
     try {
       localStorage.setItem(PLACE, JSON.stringify(this.places));
     } catch {}
   }
 
-  receive({ id, index }, buffer) {
+  receive({ id, part: index, n }, buffer) {
     const { ctx, now } = this;
-    const { seconds, parts, whole, wholeLast } = trackOf(id);
-    const part = { id, index, seconds, buffer, from: leadIn(buffer.duration, index === parts - 1 ? wholeLast : whole) + SPARE };
+    const track = trackOf(id);
+    const { from, to, begins } = sliceOf(track, index, n);
+    const part = { id, part: index, n, seconds: track.seconds / slicesOf(track), buffer, from: (begins - cutOff(buffer.duration, to - from)) / RATE };
     const t = ctx.currentTime;
     if (now && this.fits(now.id)) {
       // At the end of the one playing; or if that has passed, at the end of its repeat.

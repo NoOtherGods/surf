@@ -7,27 +7,38 @@ const HIGHEST = 0.24;
 const FALLING = 350; // u/s of fall before the landing gets its full glance
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
+const P = [0, 0, 0];
+const Q = [0, 0, 0];
+const V = [0, 0, 0];
+
 /** Where the player lands if they fly straight, when, and the
  * share of speed the impact takes. Null if never. windAt: how the air pushes at a place. */
 export function predictLanding(brushes, pos, vel, windAt = null) {
-  let p = pos;
-  let v = vel;
+  // Every picture asks this, up to 40 steps ahead, so the steps share their lists.
+  let p = P;
+  let next = Q;
+  for (let k = 0; k < 3; k++) {
+    p[k] = pos[k];
+    V[k] = vel[k];
+  }
   const dt = 0.08;
   for (let i = 0; i < 40; i++) {
-    const wind = windAt?.(p);
-    if (wind) v = add(v, wind, dt / 2);
-    const next = [p[0] + v[0] * dt, p[1] + v[1] * dt - (GRAVITY * dt * dt) / 2, p[2] + v[2] * dt];
+    const wind = windAt?.([...p]); // a list of its own: a map knows a place again by its list
+    if (wind) for (let k = 0; k < 3; k++) V[k] += (wind[k] * dt) / 2;
+    next[0] = p[0] + V[0] * dt;
+    next[1] = p[1] + V[1] * dt - (GRAVITY * dt * dt) / 2;
+    next[2] = p[2] + V[2] * dt;
     const hit = trace(brushes, p, next);
     if (hit.startSolid) return null;
     if (hit.normal) {
-      const into = [v[0], v[1] - GRAVITY * dt * hit.fraction, v[2]];
+      const into = [V[0], V[1] - GRAVITY * dt * hit.fraction, V[2]];
       const speed = Math.hypot(...into);
       const lost = 1 - Math.sqrt(Math.max(0, 1 - (dot(into, hit.normal) / speed) ** 2));
       return { point: add(p, add(next, p, -1), hit.fraction), normal: hit.normal, time: (i + hit.fraction) * dt, lost };
     }
-    p = next;
-    v = [v[0], v[1] - GRAVITY * dt, v[2]];
-    if (wind) v = add(v, wind, dt / 2);
+    [p, next] = [next, p];
+    V[1] -= GRAVITY * dt;
+    if (wind) for (let k = 0; k < 3; k++) V[k] += (wind[k] * dt) / 2;
   }
   return null;
 }

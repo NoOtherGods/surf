@@ -32,8 +32,12 @@ export class BrushTree {
   near(p, q) {
     const { found, stack } = this;
     found.length = 0;
-    const [x0, y0, z0] = [Math.min(p[0], q[0]) - REACH, Math.min(p[1], q[1]) - REACH, Math.min(p[2], q[2]) - REACH];
-    const [x1, y1, z1] = [Math.max(p[0], q[0]) + REACH, Math.max(p[1], q[1]) + REACH, Math.max(p[2], q[2]) + REACH];
+    const x0 = Math.min(p[0], q[0]) - REACH;
+    const y0 = Math.min(p[1], q[1]) - REACH;
+    const z0 = Math.min(p[2], q[2]) - REACH;
+    const x1 = Math.max(p[0], q[0]) + REACH;
+    const y1 = Math.max(p[1], q[1]) + REACH;
+    const z1 = Math.max(p[2], q[2]) + REACH;
     stack.push(this.root);
     while (stack.length) {
       const n = stack.pop();

@@ -520,3 +520,37 @@ test('a picture that came late says how much of it the game itself took', () => 
   for (const [ms, work] of [[17, 2], [70, 4.4], [16, 1], [52, 48]]) r.frame(ms, work);
   assert.deepEqual(r.pack('left').frames.late.map(([, ms, work]) => [ms, work]), [[70, 4], [52, 48]]);
 });
+
+test('a run that is sent never holds the page up to be written down, and one that is not is kept', async () => {
+  const kept = {};
+  const fakes = {
+    localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; writes++; }, removeItem: (k) => delete kept[k] },
+    fetch: async () => { if (!online) throw new Error('no signal'); sent++; return { ok: true, status: 204 }; },
+  };
+  let [writes, sent, online] = [0, 0, true];
+  const real = Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  for (const k in fakes) Object.defineProperty(globalThis, k, { value: fakes[k], configurable: true, writable: true });
+  try {
+    const { Uploader, keepQueue } = await import('../src/upload.js');
+    const up = new Uploader();
+    up.share = true;
+    up.add({ id: 'one', ticks: 100 });
+    await up.flush();
+    assert.deepEqual([writes, sent, up.waiting().length], [0, 1, 0]);
+    online = false;
+    up.add({ id: 'two', ticks: 100 });
+    up.add({ id: 'two', ticks: 200 });
+    await up.flush();
+    assert.deepEqual(JSON.parse(kept['thumbsurf.v1.queue']).map((r) => [r.id, r.ticks, r.shared]), [['two', 200, true]]);
+    online = true;
+    await up.flush();
+    assert.deepEqual([sent, kept['thumbsurf.v1.queue']], [2, undefined]);
+    up.add({ id: 'three', ticks: 5 });
+    keepQueue(); // the page closes
+    assert.equal(JSON.parse(kept['thumbsurf.v1.queue'])[0].id, 'three');
+    up.clear();
+    assert.equal(kept['thumbsurf.v1.queue'], undefined);
+  } finally {
+    for (const [k, d] of real) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
+  }
+});

@@ -60,16 +60,25 @@ export function makeBrush(verts, faces, extra = {}) {
 
 /** Sweep the player hull from a to b. */
 export function trace(brushes, a, b) {
-  let best = { fraction: 1, normal: null, brush: null, startSolid: false };
-  for (const brush of brushes.near ? brushes.near(a, b) : brushes) {
+  // Asked hundreds of times a second, so nothing is made on the way but the answer.
+  let first = 1;
+  let on = null;
+  let met = null;
+  const [ax, ay, az] = a;
+  const [bx, by, bz] = b;
+  const list = brushes.near ? brushes.near(a, b) : brushes;
+  for (let i = 0; i < list.length; i++) {
+    const brush = list[i];
+    const { planes } = brush;
     let enter = -1;
     let leave = 1;
     let normal = null;
     let startOut = false;
     let miss = false;
-    for (const { n, d } of brush.planes) {
-      const d1 = dot(a, n) - d;
-      const d2 = dot(b, n) - d;
+    for (let k = 0; k < planes.length; k++) {
+      const { n, d } = planes[k];
+      const d1 = ax * n[0] + ay * n[1] + az * n[2] - d;
+      const d2 = bx * n[0] + by * n[1] + bz * n[2] - d;
       if (d1 > 0) startOut = true;
       if (d1 > 0 && (d2 >= EPS || d2 >= d1)) {
         miss = true;
@@ -87,15 +96,14 @@ export function trace(brushes, a, b) {
       }
     }
     if (miss) continue;
-    if (!startOut) {
-      best = { fraction: 0, normal: null, brush, startSolid: true };
-      break;
-    }
-    if (normal && enter < leave && enter < best.fraction) {
-      best = { fraction: enter, normal, brush, startSolid: false };
+    if (!startOut) return { fraction: 0, normal: null, brush, startSolid: true };
+    if (normal && enter < leave && enter < first) {
+      first = enter;
+      on = normal;
+      met = brush;
     }
   }
-  return best;
+  return { fraction: first, normal: on, brush: met, startSolid: false };
 }
 
 // Leave a surface by a hair. Without this, rounding can leave the clipped

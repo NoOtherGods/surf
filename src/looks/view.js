@@ -53,6 +53,10 @@ function mills(map, world) {
   });
 }
 
+// Worked with every picture, so they are made once.
+const [AIM, SIDE, NOWHERE, UPWARD] = [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0), v(0, 1, 0)];
+const [TURNED, BACK, LOOK] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Matrix4()];
+
 export class View {
   constructor(r) {
     this.renderer = r;
@@ -441,10 +445,11 @@ export class View {
 
     // Shadows cover what is ahead, in whole steps so that they never crawl.
     if (this.sun.castShadow) {
-      const aim = camera.position.clone().add(v(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y)).multiplyScalar(this.box * 0.72)).add(v(0, -500, 0));
-      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.sunAt, v(0, 0, 0), v(0, 1, 0)));
+      const aim = AIM.copy(camera.position).addScaledVector(SIDE.set(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y)), this.box * 0.72);
+      aim.y -= 500;
+      const q = TURNED.setFromRotationMatrix(LOOK.lookAt(this.sunAt, NOWHERE, UPWARD));
       const texel = (this.box * 2) / this.sun.shadow.mapSize.x;
-      aim.applyQuaternion(q.clone().invert());
+      aim.applyQuaternion(BACK.copy(q).invert());
       aim.x = Math.round(aim.x / texel) * texel;
       aim.y = Math.round(aim.y / texel) * texel;
       aim.applyQuaternion(q);

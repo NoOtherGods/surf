@@ -3,25 +3,34 @@
 const KEY = 'thumbsurf.v1.queue';
 const MOST = 15;
 
-let spare = []; // runs too long for the browser to keep, until they are sent
+// Runs are long texts, and storage holds the page up while it writes. So they are kept in memory,
+// and written down only when they could not be sent or the page may be about to close.
+let runs = null; // { run, text }, oldest first
+let kept = null; // whether the storage holds the same
 const read = () => {
-  if (spare.length) return spare;
+  if (runs) return runs;
+  runs = [];
   try {
-    return JSON.parse(localStorage.getItem(KEY)) ?? [];
-  } catch {
-    return [];
-  }
+    runs = (JSON.parse(localStorage.getItem(KEY)) ?? []).map((run) => ({ run, text: JSON.stringify(run) }));
+  } catch {}
+  kept = true;
+  return runs;
 };
 const write = (queue) => {
-  spare = [];
-  const all = [...queue];
+  runs = queue;
+  kept = false;
+};
+/** Puts the runs that wait into storage. */
+export const keepQueue = () => {
+  const queue = [...read()];
+  if (kept) return;
+  kept = true;
   while (queue.length) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(queue));
+      localStorage.setItem(KEY, `[${queue.map((q) => q.text).join()}]`);
       return;
     } catch {
-      queue.shift(); // full: drop the oldest
-      spare = all;
+      queue.shift(); // full: the oldest is only in memory
     }
   }
   try {
@@ -62,29 +71,31 @@ export class Uploader {
 
   add(run) {
     // Only runs made while sharing was on may be shared without the code.
-    write([...read().filter((r) => r.id !== run.id), { ...run, shared: this.share }].slice(-MOST));
+    const whole = { ...run, shared: this.share };
+    write([...read().filter((q) => q.run.id !== run.id), { run: whole, text: JSON.stringify(whole) }].slice(-MOST));
   }
 
   /** The runs that may be sent as things stand. */
   waiting() {
-    return read().filter((r) => this.code || (this.share && r.shared));
+    return read().filter(({ run }) => this.code || (this.share && run.shared));
   }
 
   async flush() {
     if (this.busy) return;
     this.busy = true;
     try {
-      for (let run; (run = this.waiting()[0]); ) {
-        const sent = JSON.stringify(run);
+      for (let first; (first = this.waiting()[0]); ) {
+        const { text: sent } = first;
         const r = await fetch('/api/runs', { method: 'POST', headers: this.headers(), body: await squeeze(sent) });
         // 400 and 413 will never succeed, so don't let them block the rest.
         if (!r.ok && r.status !== 400 && r.status !== 413) break;
-        write(read().filter((q) => q.id !== run.id || JSON.stringify(q) !== sent));
+        write(read().filter((q) => q !== first)); // a longer copy may have come meanwhile
         if (r.status === 200) this.onRank(await r.json());
       }
     } catch {
       // Offline. Try again after the next run.
     }
+    keepQueue(); // whatever is left, or that nothing is
     this.busy = false;
     this.onStatus(this.waiting().length);
   }
@@ -106,10 +117,11 @@ export class Uploader {
   async forget() {
     const r = await fetch('/api/player', { method: 'DELETE', headers: this.headers() });
     if (!r.ok) throw new Error(r.status);
-    write([]);
+    this.clear();
   }
 
   clear() {
     write([]);
+    keepQueue();
   }
 }

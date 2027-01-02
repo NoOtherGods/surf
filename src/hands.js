@@ -103,6 +103,13 @@ const SPUN = new THREE.Quaternion();
 const BEND = new THREE.Quaternion();
 const STRAIGHT = new THREE.Quaternion();
 const EULER = new THREE.Euler();
+// Worked with every picture, so they are made once.
+const HAND = new THREE.Quaternion();
+const TOWARD = new THREE.Vector3();
+const DOWN = new THREE.Vector3();
+const OFF = new THREE.Vector3();
+const LOOSE = [0, 0, 0, 0, 0];
+const FINGER = ['f0', 'f1', 'f2', 'f3', 'f4'];
 
 const CHANCE = 0.12; // of a flourish at each take-off, which fills about a fifth of a run
 const TAKEOFF = 0.12; // seconds off the ramp before it counts as flying
@@ -358,23 +365,25 @@ export class Hands {
 
   /** Bends the fingers of the knife hand, each from gripping (0) to loose (1). */
   curl(digits, loose) {
-    digits.forEach((bones, i) => {
-      const [grip, free] = [this.own?.bends[i] ?? GRIP[i][0], GRIP[i][1]];
-      bones.forEach((bone, k) => {
-        const [a, side = 0] = [grip[k] + (free[k] - grip[k]) * loose[i], k === 0 ? grip[3] + (free[3] - grip[3]) * loose[i] : 0];
-        BEND.setFromEuler(EULER.set(a, 0, side, 'ZXY'));
+    for (let i = 0; i < digits.length; i++) {
+      const grip = this.own?.bends[i] ?? GRIP[i][0];
+      const free = GRIP[i][1];
+      for (let k = 0; k < digits[i].length; k++) {
+        const bone = digits[i][k];
+        const side = k === 0 ? (grip[3] + (free[3] - grip[3]) * loose[i]) || 0 : 0;
+        BEND.setFromEuler(EULER.set(grip[k] + (free[k] - grip[k]) * loose[i], 0, side, 'ZXY'));
         if (k === 0) bone.quaternion.copy(bone.userData.rest).multiply(BEND);
         else bone.quaternion.copy(BEND);
-      });
-    });
+      }
+    }
   }
 
   /** Points the arm where it goes, rolled along with the hand so the sleeve never wrings. */
   twist() {
     const { joint, frame, up } = this.sleeve;
-    const toward = up.clone().lerp(this.own?.arm ?? ARM_ACROSS, this.pose.hold).normalize();
-    const hand = this.wrist.quaternion.clone().multiply(frame);
-    const down = v(0, -1, 0).applyQuaternion(hand);
+    const toward = TOWARD.copy(up).lerp(this.own?.arm ?? ARM_ACROSS, this.pose.hold).normalize();
+    const hand = HAND.copy(this.wrist.quaternion).multiply(frame);
+    const down = DOWN.set(0, -1, 0).applyQuaternion(hand);
     BEND.setFromUnitVectors(down, toward).multiply(hand);
     joint.quaternion.copy(frame).invert().multiply(BEND);
   }
@@ -435,7 +444,7 @@ export class Hands {
     group.position.set(shift[0] * u, out[0] + (out[1] - out[0]) * p.hook, shift[1] * u).applyQuaternion(bone.quaternion).add(bone.position);
     group.position.applyMatrix4(FRAME);
     group.quaternion.premultiply(SPUN.setFromRotationMatrix(FRAME));
-    group.position.sub(RING.set(...pivot, 0).applyQuaternion(group.quaternion));
+    group.position.sub(RING.set(pivot[0], pivot[1], 0).applyQuaternion(group.quaternion));
     group.position.x += p.kx;
     group.position.y += p.ky + p.rise;
     group.position.z += p.kz;
@@ -448,9 +457,10 @@ export class Hands {
     group.rotation.set(p.kp, p.kw, (p.spin + p.flip) * Math.PI);
     // At rest the edge runs along the knuckles; a raised hand shows the flat.
     group.rotateY((p.whirl - p.hold / 2) * Math.PI);
-    const centre = p.flip || p.at || p.by ? [p.by, p.at] : pivot;
-    RING.set(centre[0], STAND + centre[1] + (floats ? 0 : p.rise), 0);
-    group.position.copy(RING).sub(v(...centre, 0).applyEuler(group.rotation));
+    const own = p.flip || p.at || p.by;
+    OFF.set(own ? p.by : pivot[0], own ? p.at : pivot[1], 0);
+    RING.set(OFF.x, STAND + OFF.y + (floats ? 0 : p.rise), 0);
+    group.position.copy(RING).sub(OFF.applyEuler(group.rotation));
     const [sx, sy, sz] = this.seat;
     group.position.x += p.kx + sx * p.hold;
     group.position.y += p.ky + sy * (p.hold + 3 * p.hold * (1 - p.hold));
@@ -586,7 +596,8 @@ export class Hands {
     this.left.rotation.y += p.lw;
     // Smaller hands shrink towards their own corner of the screen.
     const s = this.size;
-    for (const [arm, side] of [[this.right, 1], [this.left, -1]]) {
+    for (let side = 1; side > -2; side -= 2) {
+      const arm = side > 0 ? this.right : this.left;
       arm.scale.setScalar(this.full * s);
       arm.position.x = side * this.reach + (arm.position.x - side * this.reach) * s;
       arm.position.y = (arm.position.y + this.floor) * s - this.floor;
@@ -638,21 +649,26 @@ export class Hands {
 
   /** Bends the fingers of the knife hand to match a pose. */
   bendRight(p, turning) {
-    const ripple = (i) => p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
-    this.curl(this.fingers, DIGITS.map((_, i) => Math.max(0, Math.min(1, p.open + p[`f${i}`] + ripple(i) + Math.max(this.slack[i], GIVE[i] * turning)))));
+    for (let i = 0; i < DIGITS.length; i++) {
+      const ripple = p.wave * 0.45 * Math.sin(this.clock * 17 - i * 1.1);
+      LOOSE[i] = Math.max(0, Math.min(1, p.open + p[FINGER[i]] + ripple + Math.max(this.slack[i], GIVE[i] * turning)));
+    }
+    this.curl(this.fingers, LOOSE);
     // The index finger alone can point.
     if (p.point > 0) this.fingers[0].forEach((bone, k) => bone.quaternion.slerp(k ? STRAIGHT : BEND.copy(bone.userData.rest), p.point));
     if (p.thumb > 0) this.fingers[4].forEach((bone, k) => bone.quaternion.slerp(k ? THUMB_OUT[k] : BEND.copy(bone.userData.rest).multiply(THUMB_OUT[0]), p.thumb));
   }
 
   bendLeft() {
-    this.spread.forEach((bones, i) => {
+    for (let i = 0; i < this.spread.length; i++) {
+      const bones = this.spread[i];
       const idle = this.calm ? 0 : Math.sin(this.clock * 1.3 - i * 0.5) * 0.05 + this.bump * 0.25 - this.lift * 0.12;
-      bones.forEach((bone, k) => {
+      for (let k = 0; k < bones.length; k++) {
+        const bone = bones[k];
         BEND.setFromEuler(EULER.set(RELAXED[i][k] + idle + this.pose.lf * (i < 4 ? 1.1 : 0.4), 0, k ? 0 : RELAXED[i][3] * (1 + Math.max(0, this.lift)), 'ZXY'));
         if (k === 0) bone.quaternion.copy(bone.userData.rest).multiply(BEND);
         else bone.quaternion.copy(BEND);
-      });
-    });
+      }
+    }
   }
 }

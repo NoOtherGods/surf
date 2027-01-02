@@ -13,7 +13,7 @@ import { Input } from './input.js';
 import { Sound } from './sound.js';
 import { TRACKS } from './tracks.js';
 import { Recorder } from './record.js';
-import { Uploader } from './upload.js';
+import { Uploader, keepQueue } from './upload.js';
 import { View } from './scene.js';
 import { CARRIED, packProgress, unpackProgress } from './carry.js';
 import { NEWEST, boardOf, layoutOf } from './boards.js';
@@ -1066,6 +1066,7 @@ async function open(id, place, begin = null) {
     view = worlds;
     applyPrefs();
     await view.show(world, next);
+    next.shapes = []; // only the drawing needs them
     // Falling ends in the mist, or on the ground where a world has any.
     const { underground } = next;
     const { ground } = view;
@@ -1270,7 +1271,9 @@ document.addEventListener('visibilitychange', () => {
   keepRun();
   const partial = recorder.pack('left');
   if (partial?.ticks >= 50) uploader.add(partial);
+  keepQueue();
 });
+addEventListener('pagehide', keepQueue);
 
 function openPanel(open) {
   paused = open;

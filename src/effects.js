@@ -62,6 +62,14 @@ export class Effects {
     }
   }
 
+  send(a, count) {
+    const range = (a.range ??= { start: 0, count });
+    range.count = count;
+    a.updateRanges.length = 0;
+    a.updateRanges.push(range);
+    a.needsUpdate = true;
+  }
+
   update(game, pos, dt) {
     const { vel } = game;
     const { points, sparks, colours, lines } = this;
@@ -70,11 +78,16 @@ export class Effects {
     const speed = Math.hypot(vel[0], vel[1], vel[2]);
     const strength = this.calm || game.state !== 'running' ? 0 : Math.max(0, Math.min(1, (speed - 1300) / 1200));
     const by = Math.max(1, speed);
-    const [dx, dy, dz] = [vel[0] / by, vel[1] / by, vel[2] / by];
+    const dx = vel[0] / by;
+    const dy = vel[1] / by;
+    const dz = vel[2] / by;
     // Two directions across the way we fly.
     const flat = Math.hypot(dx, dz) || 1;
-    const [rx, rz] = [-dz / flat, dx / flat];
-    const [ux, uy, uz] = [(-dx * dy) / flat, flat, (-dz * dy) / flat];
+    const rx = -dz / flat;
+    const rz = dx / flat;
+    const ux = (-dx * dy) / flat;
+    const uy = flat;
+    const uz = (-dz * dy) / flat;
     // Too slow to see any: they are spread out anew once there is something to see.
     if (!strength) this.spread = false;
     else {
@@ -88,7 +101,8 @@ export class Effects {
           const turn = Math.random() * Math.PI * 2;
           const wide = 130 + Math.random() * 420;
           const ahead = fresh ? Math.random() * 2400 : 1500 + Math.random() * 900;
-          const [c, s] = [Math.cos(turn) * wide, Math.sin(turn) * wide];
+          const c = Math.cos(turn) * wide;
+          const s = Math.sin(turn) * wide;
           p[0] = pos[0] + dx * ahead + rx * c + ux * s;
           p[1] = pos[1] + dy * ahead + uy * s;
           p[2] = pos[2] + dz * ahead + rz * c + uz * s;
@@ -124,10 +138,7 @@ export class Effects {
     lines.visible = shown > 0;
     lines.geometry.setDrawRange(0, shown * 6);
     if (!shown) return;
-    for (const [a, size] of [[this.position, 12], [this.colour, 16]]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, shown * size);
-      a.needsUpdate = true;
-    }
+    this.send(this.position, shown * 12);
+    this.send(this.colour, shown * 16);
   }
 }

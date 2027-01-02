@@ -27,7 +27,7 @@ import { PLAIN } from '../src/plain.js';
 import { KINDS, PATTERNS, isGem, live, patternOf, pulse } from '../src/alive.js';
 import { PRICE, add as gain, chances, dressed, found, piles, spare, trade, upgrade } from '../src/inventory.js';
 import { ITEMS, MODELS, START, TIERS, earnedBefore, itemOf, openCase, patterned, reel } from '../src/unlocks.js';
-import { Music, leadIn, openness, trackOf } from '../src/music.js';
+import { Music, cutOff, openness, sliceOf, slicesOf, trackOf } from '../src/music.js';
 import { DELAY, LAST, RATE, SPARE, TRACKS } from '../src/tracks.js';
 import { baked } from '../src/baked.js';
 import { LEVELS } from '../src/levels.js';
@@ -1074,16 +1074,28 @@ test('every track is about ten minutes, in parts a phone can hold', () => {
   assert.equal(TRACKS.length, 4);
   for (const { id, parts, seconds, whole, wholeLast } of TRACKS) {
     assert.ok(parts * seconds >= 570 && parts * seconds <= 660, id);
-    // Two at a time, two channels of four-byte samples each.
-    assert.ok((seconds * 2 + LAST + SPARE * 3) * RATE * 4 * 2 < 24e6, id);
+    // Two slices at a time, two channels of four-byte samples each.
+    const count = slicesOf(trackOf(id));
+    assert.ok(((seconds / count) * 2 + LAST + SPARE * 3) * RATE * 4 * 2 < 7e6, id);
+    assert.ok(seconds / count >= 3, id);
+    // Every slice has all its sound, and a little more at both ends, inside the file.
+    for (const part of [0, parts - 1]) for (let n = 0; n < count; n++) {
+      const { from, to, begins } = sliceOf(trackOf(id), part, n);
+      const end = part === parts - 1 && n === count - 1 ? LAST : SPARE;
+      assert.ok(from >= 0 && to <= (part ? wholeLast : whole) / 1152 && Number.isInteger(from) && Number.isInteger(to), id);
+      assert.ok(from === 0 || begins >= 1152 * 4, 'MP3 needs a few frames to get going');
+      assert.ok((to - from) * 1152 - begins >= (seconds / count + end) * RATE, `${id} ${part} ${n}`);
+    }
     assert.ok(seconds > LAST * 2, id);
     // The files hold what they should, whether the browser cuts the silence off or not.
     for (const [w, more] of [[whole, SPARE], [wholeLast, LAST]]) {
       const want = Math.round((SPARE + seconds + more) * RATE);
       assert.ok(w - want >= DELAY && w - want < DELAY + 2400, `${id} ${w - want}`);
-      assert.equal(leadIn(want / RATE, w), 0);
-      assert.equal(leadIn(w / RATE, w), DELAY / RATE);
     }
+  }
+  // However a browser treats the silence, rounded to its own rate.
+  for (const rate of [44100, 48000]) for (const less of [0, DELAY, 529, 1152, -1152, DELAY + 1152]) {
+    assert.equal(cutOff(Math.round(((170 * 1152 - less) / RATE) * rate) / rate, 170), less);
   }
   assert.ok(openness(0).cut > 4000 && openness(1).cut > 16000 && openness(0).gain > 0.8);
 });
@@ -1134,14 +1146,15 @@ function session(slow, places = {}) {
       while (!hidden && jobs[0]?.at <= t) {
         const { url, done, fail, lost } = jobs.shift();
         const [, id, n] = url.match(/music\/(\w+)-(\d+)\./);
-        const { seconds: long, parts } = trackOf(id);
+        const { parts } = trackOf(id);
         assert.ok(Number(n) < parts, url);
         if (lost) fail(new Error('no signal'));
-        else done({ ok: true, arrayBuffer: async () => ({ duration: SPARE + long + (Number(n) === parts - 1 ? LAST : SPARE) }) });
+        else done({ ok: true, arrayBuffer: async () => ({ slice: (a, b) => ({ duration: ((b - a) / 384) * 1152 / RATE }) }) });
         for (let i = 0; i < 8; i++) await null;
       }
       if (!hidden) for (const s of sources) if (s.to <= t && !s.done) (s.done = true), s.onended?.();
       if (!hidden) music.update(0.5);
+      if (!hidden) for (let i = 0; i < 6; i++) await null; // unpacking a slice
       const sum = sources.reduce((a, s) => a + (s.from <= t && s.to > t ? s.fade.gain.at(t) : 0), 0);
       if (t > session.from) assert.ok(sum > 0.65 && sum < 2.01, `${sum.toFixed(2)} at ${t.toFixed(2)}`);
       most = Math.max(most, new Set([music.now, music.next].filter((x) => x?.buffer)).size);
@@ -1161,10 +1174,10 @@ test('the music plays on without a gap, round one track or through them all', as
       assert.ok(s.music.loading);
       const { heard, most } = await s.pass(120);
       assert.ok(most <= 2 && !s.music.loading);
-      assert.deepEqual(heard.slice(0, 4).map((h) => `${h.part.id} ${h.part.index}`), ['undertow 30', 'undertow 31', ...(style === 'mix' ? ['lowtide 0', 'lowtide 1'] : ['undertow 0', 'undertow 1'])]);
+      assert.deepEqual(heard.map((h) => `${h.part.id} ${h.part.part}.${h.part.n}`).filter((h) => h.endsWith('.0')).slice(0, 4), ['undertow 30.0', 'undertow 31.0', ...(style === 'mix' ? ['lowtide 0.0', 'lowtide 1.0'] : ['undertow 0.0', 'undertow 1.0'])]);
       // Each begins exactly where the one before ends.
       for (let i = 1; i < heard.length; i++) assert.ok(Math.abs(heard[i].t - heard[i - 1].t - heard[i - 1].part.seconds) < 1e-6, `part ${i}`);
-      assert.deepEqual([s.music.saved.at, s.music.saved[s.music.now.id]], [s.music.now.id, s.music.now.index]);
+      assert.deepEqual([s.music.saved.at, s.music.saved[s.music.now.id]], [s.music.now.id, s.music.now.part]);
     } finally {
       s.done();
     }

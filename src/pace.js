@@ -10,6 +10,7 @@ export class Pace {
   shown = 0; // when that frame really was, as far as can be told
   each = 1000 / 60;
   gaps = [];
+  order = []; // the same by size
 
   /** How much time to let pass in the frame of this moment, in ms. */
   step(now) {
@@ -26,7 +27,14 @@ export class Pace {
       this.shown = now;
       return real;
     }
-    const typical = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+    const { order } = this;
+    order.length = gaps.length;
+    for (let i = 0; i < gaps.length; i++) {
+      let k = i;
+      for (; k > 0 && order[k - 1] > gaps[i]; k--) order[k] = order[k - 1];
+      order[k] = gaps[i];
+    }
+    const typical = order[gaps.length >> 1];
     this.each = SCREENS.find((s) => Math.abs(typical - s) < s * 0.06) ?? typical;
     // Whole turns of the screen, drawn gently towards the clock so that the two never part.
     const turns = Math.max(1, Math.round((now - this.shown) / this.each - 0.1));
